@@ -35,17 +35,28 @@ def _default_camera() -> "mujoco.MjvCamera":
 class PandaSim:
     """Franka Panda 的 MuJoCo 仿真封装：步进 + 渲染 + 状态读取。"""
 
-    def __init__(self, scene_path: str | Path | None = None):
-        self.scene_path = Path(scene_path) if scene_path else DEFAULT_SCENE
-        if not self.scene_path.exists():
-            raise FileNotFoundError(
-                f"找不到场景文件: {self.scene_path}\n"
-                "请先运行 scripts/fetch_assets.sh 拉取 mujoco_menagerie 模型。"
-            )
-        self.model = mujoco.MjModel.from_xml_path(str(self.scene_path))
+    def __init__(
+        self,
+        scene_path: str | Path | None = None,
+        model: mujoco.MjModel | None = None,
+    ):
+        if model is not None:
+            self.scene_path = None
+            self.model = model
+        else:
+            self.scene_path = Path(scene_path) if scene_path else DEFAULT_SCENE
+            if not self.scene_path.exists():
+                raise FileNotFoundError(
+                    f"找不到场景文件: {self.scene_path}\n"
+                    "请先运行 scripts/fetch_assets.sh 拉取 mujoco_menagerie 模型。"
+                )
+            self.model = mujoco.MjModel.from_xml_path(str(self.scene_path))
         self.data = mujoco.MjData(self.model)
         self._renderer: mujoco.Renderer | None = None
         self._renderer_size: tuple[int, int] | None = None
+        self._scene_option = mujoco.MjvOption()
+        self._scene_option.sitegroup[:] = 0  # 不渲染 tcp 等 site 标记
+        self.render_shadows = True
         self.reset()
 
     # ---- 生命周期 -------------------------------------------------
@@ -79,17 +90,24 @@ class PandaSim:
 
     # ---- 状态读取 -------------------------------------------------
     def get_state(self) -> dict:
-        hand_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, "hand")
-        hand_pos = (
-            self.data.xpos[hand_id].copy() if hand_id >= 0 else np.zeros(3)
-        )
+        hand_pos = self.get_body_pos("hand")
+        cube_pos = self.get_body_pos("cube")
         return {
             "time": float(self.data.time),
             "qpos": self.data.qpos.copy(),
             "qvel": self.data.qvel.copy(),
             "ctrl": self.data.ctrl.copy(),
             "hand_pos": hand_pos,
+            "cube_pos": cube_pos,
         }
+
+    def get_body_pos(self, name: str) -> np.ndarray:
+        body_id = mujoco.mj_name2id(
+            self.model, mujoco.mjtObj.mjOBJ_BODY, name
+        )
+        if body_id < 0:
+            return np.zeros(3)
+        return self.data.xpos[body_id].copy()
 
     # ---- 离屏渲染 -------------------------------------------------
     def _get_renderer(self, width: int, height: int) -> mujoco.Renderer:
@@ -100,12 +118,25 @@ class PandaSim:
                 self.model, height=height, width=width
             )
             self._renderer_size = (width, height)
+            self._renderer.scene.flags[
+                mujoco.mjtRndFlag.mjRND_SHADOW
+            ] = int(self.render_shadows)
         return self._renderer
+
+    def set_shadows(self, enabled: bool) -> None:
+        """开启/关闭实时阴影（关闭可大幅提速，后续推流用）。"""
+        self.render_shadows = bool(enabled)
+        if self._renderer is not None:
+            self._renderer.scene.flags[
+                mujoco.mjtRndFlag.mjRND_SHADOW
+            ] = int(self.render_shadows)
 
     def render(self, width: int = 640, height: int = 480, camera=None) -> np.ndarray:
         """离屏渲染一帧，返回 (H, W, 3) uint8 RGB。"""
         renderer = self._get_renderer(width, height)
         if camera is None:
             camera = _default_camera()
-        renderer.update_scene(self.data, camera=camera)
+        renderer.update_scene(
+            self.data, camera=camera, scene_option=self._scene_option
+        )
         return renderer.render()

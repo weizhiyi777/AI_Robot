@@ -1,0 +1,311 @@
+"""M2 抓放技能：pick / place / pick_and_place，以及命令行入口。
+
+用法:
+    python -m ai_robot.skills.pick_place --cmd "把方块放进箱子"
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from ..sim.env import PROJECT_ROOT, PandaSim
+from ..sim.scene import (
+    BIN_CENTER_XY,
+    BIN_HALF,
+    BIN_WALL,
+    TABLE_TOP_Z,
+    build_task_model,
+)
+from .controller import SkillController
+from .ik import mat_to_quat, top_down_quat
+
+# 几何常量
+LIFT_Z = TABLE_TOP_Z + 0.20   # 搬运高度（TCP z ≈ 0.42）
+PLACE_Z = TABLE_TOP_Z + 0.09  # 释放高度（TCP z ≈ 0.31，略高于箱沿）
+APPROACH_DZ = 0.10            # 抓取前在方块上方 10cm
+
+
+def cube_in_bin(sim: PandaSim) -> bool:
+    """判断方块是否落在目标箱内。"""
+    cube = sim.get_body_pos("cube")
+    bx, by = BIN_CENTER_XY
+    inner = BIN_HALF - BIN_WALL
+    return bool(
+        abs(cube[0] - bx) < inner
+        and abs(cube[1] - by) < inner
+        and TABLE_TOP_Z < cube[2] < TABLE_TOP_Z + 0.12
+    )
+
+
+class PickPlaceSkill:
+    """抓放技能序列（每个阶段都是平滑运动，可被新目标打断重规划）。"""
+
+    def __init__(self, controller: SkillController, *, on_event=None):
+        self.c = controller
+        self.on_event = on_event or (lambda phase: None)
+
+    # ---- 抓取 -----------------------------------------------------
+    def _pick_attempt(self, yaw: float, lift: bool) -> bool:
+        c = self.c
+        cube = c.sim.get_body_pos("cube")
+        quat = top_down_quat(yaw)
+        above_cube = cube + np.array([0.0, 0.0, APPROACH_DZ])
+
+        if not c.move_to_pose(above_cube, quat, gripper=1.0):
+            return False
+        self.on_event("pick_above_cube")
+        if not c.move_to_pose(cube, quat):
+            return False
+        self.on_event("pick_descend")
+        c.set_gripper(0.0)
+        c.wait(0.25)
+        self.on_event("pick_close")
+
+        if lift:
+            if not c.move_to_pose(above_cube, quat):
+                return False
+            self.on_event("pick_lift")
+            cube_now = c.sim.get_body_pos("cube")
+            if cube_now[2] < cube[2] + 0.03:
+                print(
+                    f"[warn] 抓取可能失败: cube_z={cube_now[2]:.3f} "
+                    f"(期望 > {cube[2] + 0.03:.3f})"
+                )
+                return False
+        return True
+
+    def pick(self, *, yaw: float = 0.0, lift: bool = True) -> bool:
+        try:
+            if self._pick_attempt(yaw, lift):
+                return True
+        except RuntimeError as e:
+            print(f"[warn] pick 尝试失败: {e}")
+        # 回退：回到安全 home 位姿后旋转 90° 再抓
+        # （避免张开的夹爪与箱壁干涉，也避免 IK 陷入局部极小）
+        alt = yaw + float(np.pi) / 2.0
+        print(f"[warn] pick 失败，回 home 后旋转 90° 重试 (yaw={alt:.2f})")
+        self.c.go_home()
+        try:
+            if self._pick_attempt(alt, lift):
+                return True
+        except RuntimeError as e:
+            print(f"[warn] pick 旋转重试失败: {e}")
+        return False
+
+    # ---- 放置 -----------------------------------------------------
+    def place(self, *, yaw: float = 0.0) -> bool:
+        c = self.c
+        bx, by = BIN_CENTER_XY
+        quat = top_down_quat(yaw)
+        above_bin = np.array([bx, by, LIFT_Z])
+        release = np.array([bx, by, PLACE_Z])
+
+        if not c.move_to_pose(above_bin, quat):
+            return False
+        self.on_event("place_above_bin")
+        if not c.move_to_pose(release, quat):
+            return False
+        self.on_event("place_descend")
+        c.set_gripper(1.0)
+        c.wait(0.45)
+        self.on_event("place_open")
+        if not c.move_to_pose(above_bin, quat):
+            return False
+        self.on_event("place_retreat")
+        return True
+
+    # ---- 翻面 / 原地旋转 180° -------------------------------------
+    def flip(self, *, yaw: float = 0.0) -> bool:
+        """抓起方块并抬到搬运高度，原地平滑旋转 180°；完成后仍夹持方块。
+
+        若方块已在夹爪中则跳过抓取直接旋转（兼容先 pick 再 flip）。
+        对无标记对称立方体，这相当于翻面/转向。
+        """
+        c = self.c
+        cube = c.sim.get_body_pos("cube")
+        tcp, R = c.tcp_pose()
+        holding = bool(
+            np.linalg.norm(cube - tcp) < 0.06
+            and float(cube[2]) > TABLE_TOP_Z + 0.06
+        )
+        if not holding:
+            if not self.pick(yaw=yaw):
+                return False
+            tcp, R = c.tcp_pose()
+
+        z = max(float(tcp[2]), LIFT_Z)
+        pos = np.array([float(tcp[0]), float(tcp[1]), z])
+        q_keep = mat_to_quat(R)
+        Rz180 = np.diag([-1.0, -1.0, 1.0])
+        q_flip = mat_to_quat(Rz180 @ R)
+
+        if not c.move_to_pose(pos, q_keep):
+            return False
+        self.on_event("flip_lift")
+        if not c.move_to_pose(pos, q_flip):
+            return False
+        cube_now = c.sim.get_body_pos("cube")
+        if float(cube_now[2]) < z - 0.08:
+            print(
+                f"[warn] 翻面后方块未保持夹持: cube_z={cube_now[2]:.3f} "
+                f"(tcp_z={z:.3f})"
+            )
+            return False
+        self.on_event("flip_done")
+        return True
+
+    # ---- 完整抓放 -------------------------------------------------
+    def pick_and_place(self, *, yaw: float = 0.0) -> bool:
+        if not self.pick(yaw=yaw):
+            return False
+        return self.place(yaw=yaw)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="AI_Robot M2: pick & place skill"
+    )
+    parser.add_argument(
+        "--cmd", default="把方块放进箱子", help="自然语言指令（规则解析）"
+    )
+    parser.add_argument(
+        "--skill",
+        choices=["auto", "pick_place", "pick", "home"],
+        default="auto",
+    )
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=PROJECT_ROOT / "artifacts" / "m2_run",
+    )
+    parser.add_argument("--no-snapshots", action="store_true")
+    parser.add_argument(
+        "--video",
+        type=Path,
+        default=None,
+        help="录成 MP4 的路径，如 artifacts/m2_pick_place.mp4",
+    )
+    parser.add_argument("--video-fps", type=int, default=30)
+    parser.add_argument(
+        "--video-view",
+        choices=["both", "front", "wrist"],
+        default="both",
+    )
+    args = parser.parse_args()
+
+    from ..planner.commands import parse_command
+
+    command = parse_command(args.cmd)
+    skill = args.skill if args.skill != "auto" else command.kind
+    print(f"指令: {args.cmd!r} -> 技能: {skill}")
+
+    model = build_task_model()
+    with PandaSim(model=model) as sim:
+        ctrl = SkillController(sim)
+        phase_name = ["start"]
+        recorder = None
+
+        if args.video:
+            from ..sim.video import VideoRecorder, annotate, side_by_side
+
+            recorder = VideoRecorder(args.video, fps=args.video_fps)
+
+            def capture() -> None:
+                caption = (
+                    f"{phase_name[0]} | t={sim.data.time:.2f}s"
+                )
+                if args.video_view == "both":
+                    frame = side_by_side(
+                        sim.render(width=640, height=480, camera="front"),
+                        sim.render(width=640, height=480, camera="wrist"),
+                        caption,
+                    )
+                elif args.video_view == "front":
+                    frame = annotate(
+                        sim.render(width=640, height=480, camera="front"),
+                        caption=caption,
+                    )
+                else:
+                    frame = annotate(
+                        sim.render(width=640, height=480, camera="wrist"),
+                        caption=caption,
+                    )
+                recorder.write(frame)
+
+            next_t = [1.0 / args.video_fps]
+
+            def on_tick(_ctrl) -> None:
+                if sim.data.time + 1e-9 >= next_t[0]:
+                    capture()
+                    next_t[0] += 1.0 / args.video_fps
+
+            ctrl.on_tick = on_tick
+            capture()  # t=0 初始帧
+
+        def on_event(phase: str) -> None:
+            phase_name[0] = phase
+            print(
+                f"  [{phase}] t={sim.data.time:.2f}s "
+                f"tcp={ctrl.tcp_pose()[0].round(3).tolist()}"
+            )
+            if args.no_snapshots:
+                return
+            img = sim.render(width=640, height=480, camera="front")
+            args.out_dir.mkdir(parents=True, exist_ok=True)
+            path = args.out_dir / f"{phase}.png"
+            Image.fromarray(img).save(path)
+
+        runner = PickPlaceSkill(ctrl, on_event=on_event)
+        if skill == "home":
+            ok = ctrl.go_home()
+        elif skill == "pick":
+            ok = runner.pick()
+        else:
+            ok = runner.pick_and_place()
+
+        ctrl.wait(0.3)
+        if recorder is not None:
+            recorder.write(
+                side_by_side(
+                    sim.render(width=640, height=480, camera="front"),
+                    sim.render(width=640, height=480, camera="wrist"),
+                    f"done | t={sim.data.time:.2f}s",
+                )
+                if args.video_view == "both"
+                else annotate(
+                    sim.render(
+                        width=640,
+                        height=480,
+                        camera="front" if args.video_view == "front" else "wrist",
+                    ),
+                    caption=f"done | t={sim.data.time:.2f}s",
+                )
+            )
+            recorder.close()
+        state = sim.get_state()
+        inside = cube_in_bin(sim)
+        if skill == "pick_place":
+            final_ok = bool(ok and inside)
+        else:
+            final_ok = bool(ok)
+
+        print(
+            f"结果: ok={final_ok} | cube_in_bin={inside} | "
+            f"sim_time={state['time']:.2f}s | "
+            f"cube_pos={state['cube_pos'].round(4).tolist()}"
+        )
+        if recorder is not None:
+            print(
+                f"视频: {recorder.path} | frames={recorder.frames} "
+                f"| {recorder.fps}fps | 时长≈{state['time']:.2f}s"
+            )
+        if not final_ok:
+            raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

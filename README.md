@@ -2,7 +2,7 @@
 
 一个**具身智能仿真系统 + 大模型控制**的实验项目：用 MuJoCo 搭建机器人仿真环境，接入大模型（LLM/VLM）作为决策大脑，让用户用自然语言驱动机器人完成任务，并追求接近 OpenAI Skydive 的**实时、流畅、可打断**的交互体验。
 
-> 当前阶段：**M0/M1 已完成**（项目骨架 + MuJoCo Panda 场景可渲染）。
+> 当前阶段：**M0–M3 已完成**（DeepSeek 多轮闭环决策层：流式观测 + 动作分块 + 可打断，支持开放式长任务）。
 
 ## 为什么是"丝滑"
 
@@ -64,6 +64,34 @@ pip install -e .
 
 # 3) 跑 M1 演示：步进物理并离屏渲染一帧到 artifacts/m1_frame.png
 python -m ai_robot.sim.demo --steps 500
+
+# 4) 预览 M2 任务场景：桌面 + 方块 + 箱子，front / wrist 两路相机
+python -m ai_robot.sim.preview
+
+# 5) M2 完整抓放：文字指令 -> 技能（IK + 平滑限速），快照存到 artifacts/m2_run/
+python -m ai_robot.skills.pick_place --cmd "把方块放进箱子"
+
+# 6) 录一段完整视频（左 front + 右 wrist，默认 30fps）→ artifacts/m2_pick_place.mp4
+python -m ai_robot.skills.pick_place --cmd "把方块放进箱子" \
+  --video artifacts/m2_pick_place.mp4
+# 可选：--video-view both|front|wrist  --video-fps 30
+
+# 7) M3 DeepSeek 决策层：自然语言 -> 多轮动作分块（需要 DeepSeek key）
+#    默认读取环境变量 DEEPSEEK_API_KEY 或 ~/.pi/agent/models.json
+python -m ai_robot.planner.agent --cmd "把方块放进箱子"
+# 可选：--vision (附带 front 帧)  --mock (规则回退)  --fast (不等实时)
+#       --max-rounds 10 (单任务最多自动续规划轮数)
+
+# 7b) 开放长任务（多轮闭环规划示例）
+python -m ai_robot.planner.agent \
+  --cmd "把红色方块分别放到蓝色箱子的前后左右四个方位,然后再将红色方块放回起点" \
+  --video artifacts/open_task_2.mp4
+
+# 8) M3 可打断演示 + 录像：仿真 t=1.5s 时用"回原点"打断当前抓放
+python -m ai_robot.planner.agent --cmd "把方块放进箱子" \
+  --interrupt-cmd "回原点" --interrupt-after 1.5 \
+  --video artifacts/m3_interrupt.mp4
+# 交互输入：--interactive（运行中从 stdin 输入新指令即可打断重规划）
 ```
 
 ## 技术栈（起步）
@@ -79,13 +107,14 @@ python -m ai_robot.sim.demo --steps 500
 - [docs/architecture.md](docs/architecture.md) — 整体方案：分层架构、路线取舍、技术栈、里程碑
 - [docs/mujoco-overview.md](docs/mujoco-overview.md) — MuJoCo 能力边界与在项目中的角色
 - [docs/route-b-structured-action.md](docs/route-b-structured-action.md) — B 路线「结构化动作式」详解
+- [docs/m3-decision-layer.md](docs/m3-decision-layer.md) — M3 决策层：观测/动作 schema、并发与打断时序、实测指标
 
 ## MVP 里程碑
 
 - ✅ **M0** 项目骨架 + 依赖 + 文档
 - ✅ **M1** MuJoCo 跑起 Panda 场景，相机能出画面
-- **M2** L1 技能层（IK / 限速 / 平滑）+ 接口：文字指令 → 动作
-- **M3** 接 DeepSeek 决策层：流式观测 + 动作分块 + 可打断
+- ✅ **M2** L1 技能层（IK / 限速 / 平滑）+ 接口：文字指令 → 动作
+- ✅ **M3** 接 DeepSeek 决策层：流式观测 + 动作分块 + 可打断
 - **M4** Web 控制台 + 延迟/帧率指标面板
 
 ## 许可

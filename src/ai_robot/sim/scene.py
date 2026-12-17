@@ -1,0 +1,161 @@
+"""任务场景构建（M2）：桌面 + 方块 + 目标箱 + 两路相机。
+
+在 mujoco_menagerie 的 Panda scene.xml 基础上用 MjSpec 追加内容，
+避免复制 36MB 模型文件，也方便后续用参数重置物体位置。
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+os.environ.setdefault("MUJOCO_GL", "egl")
+
+import mujoco
+import numpy as np
+
+from .env import DEFAULT_SCENE
+
+# 桌面参数
+TABLE_POS = (0.57, 0.0, 0.20)
+TABLE_SIZE = (0.32, 0.45, 0.02)  # 半尺寸
+TABLE_TOP_Z = TABLE_POS[2] + TABLE_SIZE[2]  # 0.22
+
+# 方块
+CUBE_HALF = 0.02
+CUBE_START_XY = (0.50, -0.15)
+
+# 目标箱（开口盒子）
+BIN_CENTER_XY = (0.50, 0.22)
+BIN_HALF = 0.08       # 外半宽
+BIN_WALL = 0.008      # 壁厚
+BIN_HEIGHT = 0.05     # 壁高
+
+
+def look_at_quat(
+    pos, target, up=(0.0, 0.0, 1.0)
+) -> np.ndarray:
+    """计算让相机从 pos 看向 target 的四元数（wxyz）。
+
+    MuJoCo 相机沿局部 -Z 看，+Y 为上，+X 为右。
+    """
+    pos = np.asarray(pos, dtype=float)
+    target = np.asarray(target, dtype=float)
+    forward = target - pos
+    forward /= np.linalg.norm(forward)
+    up = np.asarray(up, dtype=float)
+    right = np.cross(forward, up)
+    if np.linalg.norm(right) < 1e-6:
+        right = np.cross(forward, np.array([0.0, 1.0, 0.0]))
+    right /= np.linalg.norm(right)
+    up_cam = np.cross(right, forward)
+    rot = np.column_stack([right, up_cam, -forward])
+    quat = np.zeros(4)
+    mujoco.mju_mat2Quat(quat, rot.flatten())
+    return quat
+
+
+def _add_table(spec: mujoco.MjSpec) -> None:
+    g = spec.worldbody.add_geom()
+    g.name = "table"
+    g.type = mujoco.mjtGeom.mjGEOM_BOX
+    g.size[:] = TABLE_SIZE
+    g.pos[:] = TABLE_POS
+    g.rgba[:] = (0.55, 0.40, 0.28, 1.0)
+    g.friction[:] = (1.0, 0.005, 0.0001)
+
+
+def _add_cube(spec: mujoco.MjSpec, xy: tuple[float, float]) -> None:
+    body = spec.worldbody.add_body()
+    body.name = "cube"
+    body.pos[:] = (xy[0], xy[1], TABLE_TOP_Z + CUBE_HALF)
+    joint = body.add_freejoint()
+    joint.name = "cube_free"
+
+    g = body.add_geom()
+    g.name = "cube_geom"
+    g.type = mujoco.mjtGeom.mjGEOM_BOX
+    g.size[:] = (CUBE_HALF, CUBE_HALF, CUBE_HALF)
+    g.rgba[:] = (0.85, 0.15, 0.15, 1.0)
+    g.mass = 0.05
+
+
+def _add_bin(spec: mujoco.MjSpec, xy: tuple[float, float]) -> None:
+    cx, cy = xy
+    bottom_z = TABLE_TOP_Z + 0.005
+    wall_z = TABLE_TOP_Z + BIN_HEIGHT / 2.0
+    outer = BIN_HALF
+    wall_offset = outer - BIN_WALL / 2.0
+    color = (0.15, 0.35, 0.75, 1.0)
+
+    def box(name: str, pos, size) -> None:
+        g = spec.worldbody.add_geom()
+        g.name = name
+        g.type = mujoco.mjtGeom.mjGEOM_BOX
+        g.size[:] = size
+        g.pos[:] = pos
+        g.rgba[:] = color
+
+    # 底板
+    box("bin_bottom", (cx, cy, bottom_z), (outer, outer, 0.005))
+    # 四面墙（高度 BIN_HEIGHT）
+    box(
+        "bin_wall_y+",
+        (cx, cy + wall_offset, wall_z),
+        (outer, BIN_WALL / 2.0, BIN_HEIGHT / 2.0),
+    )
+    box(
+        "bin_wall_y-",
+        (cx, cy - wall_offset, wall_z),
+        (outer, BIN_WALL / 2.0, BIN_HEIGHT / 2.0),
+    )
+    box(
+        "bin_wall_x+",
+        (cx + wall_offset, cy, wall_z),
+        (BIN_WALL / 2.0, outer, BIN_HEIGHT / 2.0),
+    )
+    box(
+        "bin_wall_x-",
+        (cx - wall_offset, cy, wall_z),
+        (BIN_WALL / 2.0, outer, BIN_HEIGHT / 2.0),
+    )
+
+
+def _add_cameras(spec: mujoco.MjSpec) -> None:
+    # 固定全局相机：略俯视，覆盖 Panda、桌面、方块、箱子
+    front = spec.worldbody.add_camera()
+    front.name = "front"
+    front.pos[:] = (1.38, -0.95, 1.15)
+    front.quat[:] = look_at_quat(front.pos, (0.45, 0.0, 0.36))
+    front.fovy = 48.0
+
+    # 腕部相机：装在 hand 上，沿手指方向看夹爪与目标
+    hand = spec.body("hand")
+    wrist = hand.add_camera()
+    wrist.name = "wrist"
+    wrist.pos[:] = (0.09, 0.0, 0.01)
+    wrist.quat[:] = look_at_quat(wrist.pos, (0.0, 0.0, 0.095), up=(1.0, 0.0, 0.0))
+    wrist.fovy = 60.0
+
+
+def _add_tcp_site(spec: mujoco.MjSpec) -> None:
+    """在夹爪两指之间定义末端工具点 tcp（用于 IK）。"""
+    hand = spec.body("hand")
+    site = hand.add_site()
+    site.name = "tcp"
+    site.pos[:] = (0.0, 0.0, 0.103)
+    site.size[:] = (0.01, 0.01, 0.01)
+
+
+def build_task_model(
+    cube_xy: tuple[float, float] | None = None,
+    base_scene: str | Path | None = None,
+) -> mujoco.MjModel:
+    """构建并编译任务场景模型。"""
+    spec = mujoco.MjSpec.from_file(str(base_scene or DEFAULT_SCENE))
+    _add_table(spec)
+    _add_cube(spec, cube_xy or CUBE_START_XY)
+    _add_bin(spec, BIN_CENTER_XY)
+    _add_cameras(spec)
+    _add_tcp_site(spec)
+    return spec.compile()

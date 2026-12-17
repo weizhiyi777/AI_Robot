@@ -1,0 +1,132 @@
+# M3 决策层：DeepSeek + 流式观测 + 动作分块 + 可打断
+
+## 1. 模块分工
+
+| 模块 | 作用 |
+|------|------|
+| `planner/observation.py` | `ObservationStream`（线程安全的最新观测槽，10Hz 持续更新）+ `build_observation()` + JPEG 编码 |
+| `planner/deepseek.py` | `DeepSeekClient`（OpenAI 兼容 `/chat/completions`）+ 多轮系统提示词 + `DeepSeekPlanner`（JSON 校验重试、空内容自动翻倍 max_tokens 重试） |
+| `planner/schema.py` | `Plan` 数据类 + `validate_plan()` 安全护栏 |
+| `planner/mock.py` | 规则版回退（`--mock` 或 API 不可用） |
+| `planner/executor.py` | `PlanExecutor`：顺序执行 chunk；被抢占时抛 `Interrupted`，由平滑器保持连续 |
+| `planner/agent.py` | `PlannerAgent`：L3 指令队列、L2 决策线程（多轮闭环）、L0/L1 仿真执行线程、任务上下文/历史/起点记录 + CLI |
+
+模型配置读取顺序：环境变量 `DEEPSEEK_API_KEY / DEEPSEEK_BASE_URL / DEEPSEEK_MODEL` → `~/.pi/agent/models.json` 的 `providers.deepseek`（默认 `https://api.deepseek.com/v1`，`deepseek-flash`）。
+
+## 2. 流式观测（模型输入）
+
+`ObservationStream` 在仿真线程里按 10Hz 发布最新结构化观测（真值），决策线程永远读取最新一份：
+
+```json
+{
+  "time": 1.51,
+  "robot": {
+    "ee_pos": [0.498, -0.149, 0.334],
+    "ee_quat": [0.0, 0.0, 1.0, 0.0],
+    "gripper_open": 1.0,
+    "joint_pos": [...],
+    "joint_vel": [...]
+  },
+  "objects": {
+    "red_block": {"pos": [0.5, -0.15, 0.2399], "size": 0.04},
+    "blue_bin": {"center": [0.5, 0.22, 0.245], "rim_z": 0.27, "inner_half": 0.072}
+  },
+  "table_z": 0.22
+}
+```
+
+`--vision` 时还会附带 1Hz 更新的 `front` 相机 JPEG（base64 `image_url`），与结构化状态互补。
+
+## 3. 动作分块（模型输出）
+
+```json
+{
+  "plan": "简短计划说明",
+  "status": "in_progress",
+  "chunk": [
+    {"op": "pick"},
+    {"op": "move_to", "pos": [0.5, 0.36, 0.42], "quat": "top_down", "gripper": 0.0},
+    {"op": "move_to", "pos": [0.5, 0.36, 0.245], "quat": "top_down", "gripper": 0.0},
+    {"op": "set_gripper", "open": 1.0},
+    {"op": "move_to", "pos": [0.5, 0.36, 0.42], "quat": "top_down", "gripper": 1.0}
+  ]
+}
+```
+
+可用 `op`：
+
+| op | 说明 |
+|----|------|
+| `pick` / `place` / `pick_and_place` / `home` | 高层技能，直接复用 L1 |
+| `move_to` | 目标 `pos=[x,y,z]`，`quat` 默认 `"top_down"`，也支持 `"keep"`（保持当前朝向）或四元数 `[w,x,y,z]`；`gripper` 省略=保持 |
+| `set_gripper` | `open`: 0=闭合, 1=张开 |
+| `wait` | `seconds`: 0–3 |
+
+**安全护栏**（`validate_plan`）：只允许白名单 op；chunk ≤ 20（提示词建议每轮 ≤ 8）；工作空间限幅 `x∈[0.28,0.82] y∈[-0.42,0.42] z∈[0.23,0.72]`；`quat` 归一化；数值参数 clamp；JSON 非法时自动带上错误信息重试，模型空内容时自动翻倍 `max_tokens`（默认 4000，最多 8192）重试。
+
+## 4. 多轮闭环与可打断时序
+
+```
+L3 用户指令 ──► 任务上下文（原始指令/起点/历史）
+                     ▼
+L2 决策线程：读最新观测 + 历史 ──► DeepSeek（每轮一小段 chunk）
+                     │ 输出经校验的 Plan（含 status=in_progress/done）
+                     ▼
+               PlanExecutor（pending 槽，新计划覆盖旧计划）
+                     │ submit 时若正在执行：set cancel_event
+                     ▼
+仿真线程：执行 chunk ──(每个控制 tick 检查 cancel_event)──► Interrupted
+                     │ chunk 完成且 status=in_progress → 记录历史，自动请求下一轮
+                     │ status=done → 任务完成
+                     ▼
+              新计划 move_to_pose 从当前 q 重新 IK
+              平滑器保留当前 q/v → 速度/加速度连续，无跳变
+```
+
+- 决策期间仿真/执行线程不阻塞（实时节奏下机器人继续按旧计划运动）
+- 每轮执行完把最新观测 + 已执行轮次历史（含起点位置、每轮 ops 和执行后方块位置）交给模型续规划
+- 新用户指令到来时抢占旧计划、平滑衔接并重置任务上下文/历史
+- 空闲时持续按实时节奏步进，保持观测流更新
+- 执行误差补偿：控制器加入重力/科氏力前馈（`qfrc_bias / kp`），TCP 静差从约 10mm 降到 <0.1mm
+
+## 5. 实测指标（本机）
+
+- 观测流：10Hz；状态+物体真值，可选 1Hz 图像
+- 简单抓放：1 轮 `status=done`，LLM 0.54s，tokens ~1.3k
+- 开放长任务"四方位放置 + 回起点 + 每次松爪重抓"：
+  - 5 轮自动续规划（前/后/左/右/起点），每轮延迟 0.67–5.0s（tokens 每轮 ~2.1–2.9k）
+  - 仿真 48.3s（fast）/ 50.3s（录像），无警告，最终方块 `[0.4937,-0.1501,0.2399]`（起点 `[0.5,-0.15,0.24]`）
+  - 视频 `artifacts/open_task_2.mp4`：1006 帧 / 20fps / 1280×480
+- 打断连续性：抢占前后最大指令关节速度 `1.200 rad/s`（限幅 1.2，无跳变）
+- 控制器重力补偿后 TCP 到位误差约 0.02–0.2mm（此前约 10mm）
+- 动作分块：高层技能 chunk（1 op）或位姿级 chunk（5–7 ops）均可执行
+- 箱内抓取 / 翻面放桌（"扔进箱子→捡起翻面→放旁边桌子"）：1 轮完成，规划 2.41s / 2066 tokens，最终方块 `[0.6334,0.2199,0.2399]`，视频 `artifacts/open_task_3.mp4`（543 帧 / 20fps）
+
+## 6. 命令
+
+```bash
+# 单条指令（DeepSeek 决策）
+python -m ai_robot.planner.agent --cmd "把方块放进箱子"
+# 可选：--vision  --fast  --mock  --obs-hz 10
+
+# 开放指令（多轮闭环示例：四个方位 + 放回起点）
+python -m ai_robot.planner.agent \
+  --cmd "把红色方块分别放到蓝色箱子的前后左右四个方位,然后再将红色方块放回起点.每次放置都要松开机械爪,放好之后再加起来" \
+  --video artifacts/open_task_2.mp4
+
+# 含翻面动作（flip）的开放任务
+python -m ai_robot.planner.agent \
+  --cmd "先把红色方块扔进蓝色箱子,然后再捡起来,上下翻个面,放在旁边的桌子上" \
+  --video artifacts/open_task_3.mp4
+
+# 其它开放指令（位姿级规划示例）
+python -m ai_robot.planner.agent --cmd "把红方块放到箱子旁边的桌面上，不要放进箱子"
+
+# 可打断演示：仿真时间 1.5s 时用"回原点"打断
+python -m ai_robot.planner.agent --cmd "把方块放进箱子" \
+  --interrupt-cmd "回原点" --interrupt-after 1.5 \
+  --video artifacts/m3_interrupt.mp4
+
+# 交互模式：运行中在 stdin 输入新指令即可打断重规划（quit 退出）
+python -m ai_robot.planner.agent --cmd "把方块放进箱子" --interactive
+```

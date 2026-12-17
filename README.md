@@ -2,7 +2,7 @@
 
 一个**具身智能仿真系统 + 大模型控制**的实验项目：用 MuJoCo 搭建机器人仿真环境，接入大模型（LLM/VLM）作为决策大脑，让用户用自然语言驱动机器人完成任务，并追求接近 OpenAI Skydive 的**实时、流畅、可打断**的交互体验。
 
-> 当前阶段：**方案设计 / 文档阶段**（代码尚未开始）。
+> 当前阶段：**M0/M1 已完成**（项目骨架 + MuJoCo Panda 场景可渲染）。
 
 ## 为什么是"丝滑"
 
@@ -52,6 +52,20 @@
 
 **当前选择：以 B 为主，A 作为后续可插拔后端。** 详见 [docs/architecture.md](docs/architecture.md)。
 
+## 快速开始
+
+```bash
+# 1) 安装依赖（headless 环境需离屏渲染依赖，仅 Linux 需要）
+apt-get install -y libegl1 libegl-mesa0 libosmesa6 libgl1-mesa-dri
+pip install -e .
+
+# 2) 拉取 Franka Panda 模型（mujoco_menagerie，sparse checkout）
+./scripts/fetch_assets.sh
+
+# 3) 跑 M1 演示：步进物理并离屏渲染一帧到 artifacts/m1_frame.png
+python -m ai_robot.sim.demo --steps 500
+```
+
 ## 技术栈（起步）
 
 - **仿真**：MuJoCo（首个场景：Franka Panda 桌面抓放）
@@ -68,8 +82,8 @@
 
 ## MVP 里程碑
 
-- **M0** 项目骨架 + 依赖 + 文档
-- **M1** MuJoCo 跑起 Panda 场景，相机能出画面
+- ✅ **M0** 项目骨架 + 依赖 + 文档
+- ✅ **M1** MuJoCo 跑起 Panda 场景，相机能出画面
 - **M2** L1 技能层（IK / 限速 / 平滑）+ 接口：文字指令 → 动作
 - **M3** 接 DeepSeek 决策层：流式观测 + 动作分块 + 可打断
 - **M4** Web 控制台 + 延迟/帧率指标面板

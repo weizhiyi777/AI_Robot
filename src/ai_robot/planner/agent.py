@@ -36,7 +36,7 @@ from ..sim.env import PandaSim
 from ..sim.scene import build_task_model
 from ..skills.controller import Interrupted, SkillController
 from ..skills.pick_place import PickPlaceSkill, cube_in_bin
-from .deepseek import DeepSeekError, DeepSeekPlanner
+from .deepseek import DeepSeekClient, DeepSeekError, DeepSeekPlanner
 from .executor import PlanExecutor
 from .mock import mock_plan
 from .observation import (
@@ -60,6 +60,7 @@ class PlannerAgent:
         video_path=None,
         video_fps: int = 20,
         video_view: str = "both",
+        reasoning_effort: str | None = None,
         log=print,
     ):
         self.log = log
@@ -102,10 +103,13 @@ class PlannerAgent:
         self.planner: DeepSeekPlanner | None = None
         if use_llm:
             try:
-                self.planner = DeepSeekPlanner()
+                client = DeepSeekClient(reasoning_effort=reasoning_effort)
+                self.planner = DeepSeekPlanner(client=client)
+                r = client.reasoning_effort or "default"
                 self.log(
                     f"[L2] 决策层: DeepSeek ({self.planner.client.model})"
                     + (" + front 图像" if vision else "")
+                    + f" | 推理={r}"
                 )
             except DeepSeekError as e:
                 self.log(f"[L2] 无法初始化 DeepSeek ({e})，回退到规则 mock")
@@ -653,6 +657,14 @@ def main() -> None:
         default=1.5,
         help="仿真时间到达多少秒时提交 --interrupt-cmd",
     )
+    parser.add_argument(
+        "--reasoning",
+        default=None,
+        help=(
+            "模型推理强度：none/off=关闭思考（默认，更快更省 token）；"
+            "default/auto=模型默认（开启思考）；也可传 low/medium/high"
+        ),
+    )
     args = parser.parse_args()
 
     if not args.cmd and not args.interactive:
@@ -667,6 +679,7 @@ def main() -> None:
         video_path=args.video,
         video_fps=args.video_fps,
         video_view=args.video_view,
+        reasoning_effort=args.reasoning,
     )
     agent.ctrl.set_realtime(not args.fast)
 

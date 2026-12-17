@@ -5,13 +5,15 @@
 | 模块 | 作用 |
 |------|------|
 | `planner/observation.py` | `ObservationStream`（线程安全的最新观测槽，10Hz 持续更新）+ `build_observation()` + JPEG 编码 |
-| `planner/deepseek.py` | `DeepSeekClient`（OpenAI 兼容 `/chat/completions`）+ 多轮系统提示词 + `DeepSeekPlanner`（JSON 校验重试、空内容自动翻倍 max_tokens 重试） |
+| `planner/deepseek.py` | `DeepSeekClient`（OpenAI 兼容 `/chat/completions`）+ 多轮系统提示词 + `DeepSeekPlanner`（JSON 校验重试、空内容自动翻倍 max_tokens 重试）；默认 `reasoning_effort="none"` 关闭思考 |
 | `planner/schema.py` | `Plan` 数据类 + `validate_plan()` 安全护栏 |
 | `planner/mock.py` | 规则版回退（`--mock` 或 API 不可用） |
 | `planner/executor.py` | `PlanExecutor`：顺序执行 chunk；被抢占时抛 `Interrupted`，由平滑器保持连续 |
 | `planner/agent.py` | `PlannerAgent`：L3 指令队列、L2 决策线程（多轮闭环）、L0/L1 仿真执行线程、任务上下文/历史/起点记录 + CLI |
 
 模型配置读取顺序：环境变量 `DEEPSEEK_API_KEY / DEEPSEEK_BASE_URL / DEEPSEEK_MODEL` → `~/.pi/agent/models.json` 的 `providers.deepseek`（默认 `https://api.deepseek.com/v1`，`deepseek-flash`）。
+
+推理强度：默认发送 `reasoning_effort="none"`（关闭 thinking，`reasoning_tokens=0`），可用 `--reasoning default|low|medium|high` 或环境变量 `DEEPSEEK_REASONING_EFFORT` 覆盖；实测 `minimal` 不会真正关闭思考。
 
 ## 2. 流式观测（模型输入）
 
@@ -92,15 +94,15 @@ L2 决策线程：读最新观测 + 历史 ──► DeepSeek（每轮一小段 
 ## 5. 实测指标（本机）
 
 - 观测流：10Hz；状态+物体真值，可选 1Hz 图像
-- 简单抓放：1 轮 `status=done`，LLM 0.54s，tokens ~1.3k
+- 简单抓放：1 轮 `status=done`，LLM 0.33s（`--reasoning none`，tokens ~1.5k；开思考时约 0.5s），`--vision` 0.56s
 - 开放长任务"四方位放置 + 回起点 + 每次松爪重抓"：
-  - 5 轮自动续规划（前/后/左/右/起点），每轮延迟 0.67–5.0s（tokens 每轮 ~2.1–2.9k）
-  - 仿真 48.3s（fast）/ 50.3s（录像），无警告，最终方块 `[0.4937,-0.1501,0.2399]`（起点 `[0.5,-0.15,0.24]`）
+  - 关闭思考后 5 轮自动续规划（前/后/左/右/起点），每轮延迟 0.66–1.15s（总 ~4.9s，此前每轮 0.67–5.0s），tokens 每轮 ~1.6–2.5k
+  - 仿真 47.2s（fast），无警告，最终方块 `[0.4936,-0.1502,0.2399]`（起点 `[0.5,-0.15,0.24]`）
   - 视频 `artifacts/open_task_2.mp4`：1006 帧 / 20fps / 1280×480
 - 打断连续性：抢占前后最大指令关节速度 `1.200 rad/s`（限幅 1.2，无跳变）
 - 控制器重力补偿后 TCP 到位误差约 0.02–0.2mm（此前约 10mm）
 - 动作分块：高层技能 chunk（1 op）或位姿级 chunk（5–7 ops）均可执行
-- 箱内抓取 / 翻面放桌（"扔进箱子→捡起翻面→放旁边桌子"）：1 轮完成，规划 2.41s / 2066 tokens，最终方块 `[0.6334,0.2199,0.2399]`，视频 `artifacts/open_task_3.mp4`（543 帧 / 20fps）
+- 箱内抓取 / 翻面放桌（"扔进箱子→捡起翻面→放旁边桌子"）：关闭思考后 1 个规划调用 0.92s 完成 `pick_and_place+pick+flip+放桌`（+空确认轮 0.42s），最终方块 `[0.4936,0.09,0.2399]`；此前开思考 1 轮完成需 2.41s；视频 `artifacts/open_task_3.mp4`（543 帧 / 20fps）
 
 ## 6. 命令
 
@@ -108,6 +110,7 @@ L2 决策线程：读最新观测 + 历史 ──► DeepSeek（每轮一小段 
 # 单条指令（DeepSeek 决策）
 python -m ai_robot.planner.agent --cmd "把方块放进箱子"
 # 可选：--vision  --fast  --mock  --obs-hz 10
+# 推理控制：--reasoning none(默认关闭思考) | default(模型默认思考) | low/medium/high
 
 # 开放指令（多轮闭环示例：四个方位 + 放回起点）
 python -m ai_robot.planner.agent \

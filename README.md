@@ -78,9 +78,11 @@ python -m ai_robot.skills.pick_place --cmd "把方块放进箱子" \
 
 # 7) M3 DeepSeek 决策层：自然语言 -> 多轮动作分块（需要 DeepSeek key）
 #    默认读取环境变量 DEEPSEEK_API_KEY 或 ~/.pi/agent/models.json
+#    默认关闭 reasoning（--reasoning none，更快省 token）；--reasoning default 可重新开启思考
 python -m ai_robot.planner.agent --cmd "把方块放进箱子"
 # 可选：--vision (附带 front 帧)  --mock (规则回退)  --fast (不等实时)
 #       --max-rounds 10 (单任务最多自动续规划轮数)
+#       --reasoning none|default|low|medium|high
 
 # 7b) 开放长任务（多轮闭环规划示例）
 python -m ai_robot.planner.agent \
@@ -93,6 +95,31 @@ python -m ai_robot.planner.agent --cmd "把方块放进箱子" \
   --video artifacts/m3_interrupt.mp4
 # 交互输入：--interactive（运行中从 stdin 输入新指令即可打断重规划）
 ```
+
+## 换机器 / 云服务器部署
+
+项目本身依赖很轻，**不需要 GPU**：MuJoCo 用 CPU 跑物理，离屏渲染走 Mesa（EGL/OSMesa）软件或硬件驱动都可。换机器时注意：
+
+1. **代码**：`git clone` 仓库（`assets/` 和 `artifacts/` 在 `.gitignore` 中，不随仓库走）。
+2. **一键脚本（Debian/Ubuntu，推荐）**：
+   ```bash
+   ./scripts/setup_env.sh
+   ```
+   脚本会安装系统依赖（`git / python3-pip / libegl1 / libegl-mesa0 / libosmesa6 / libgl1-mesa-dri`）、`pip install -e .`、拉取 Panda 模型并做依赖自检。
+3. **手动步骤**：
+   ```bash
+   apt-get install -y git python3-pip libegl1 libegl-mesa0 libosmesa6 libgl1-mesa-dri
+   pip install -e .              # Ubuntu 24.04 如受 PEP668 限制可加 --break-system-packages 或用 venv
+   ./scripts/fetch_assets.sh     # 从 GitHub 拉 Franka Panda（约 36MB，需要能访问 github.com）
+   ```
+4. **模型 Key**：在 `~/.pi/agent/models.json` 配置 `providers.deepseek.apiKey`，或更简单地设置环境变量：
+   ```bash
+   export DEEPSEEK_API_KEY=sk-...
+   # 可选：DEEPSEEK_BASE_URL（默认 https://api.deepseek.com/v1） / DEEPSEEK_MODEL（默认 deepseek-flash）
+   ```
+   没有 key 时可用 `--mock` 离线跑规则决策。
+5. **网络与端口**：CLI 只需要出站 HTTPS 访问 `api.deepseek.com`（`fetch_assets.sh` 需要访问 GitHub，国内网络如慢可手动拷贝 `assets/menagerie/mujoco_menagerie/franka_emika_panda` 或换代理地址）；当前 CLI 不监听端口，后续 M4 Web 控制台会固定监听 `0.0.0.0:8080`，云服务器需在安全组放行 8080。
+6. **渲染性能**：默认 `MUJOCO_GL=egl` 离屏渲染；如果新机器没有 EGL 可设 `MUJOCO_GL=osmesa`。无 GPU 时走 llvmpipe 软件渲染（640×480 开阴影约 4fps、关阴影约 13fps）；录像时可用 `--video-view front` 或降 `--video-fps` 提速。
 
 ## 技术栈（起步）
 

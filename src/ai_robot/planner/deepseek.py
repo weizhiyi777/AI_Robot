@@ -16,6 +16,23 @@ from .schema import Plan, PlanError, validate_plan
 
 DEFAULT_BASE_URL = "https://api.deepseek.com/v1"
 DEFAULT_MODEL = "deepseek-flash"
+# 默认关闭 reasoning（结构化动作规划不需要长思考，显著降延迟/省 token）
+# 可通过环境变量 DEEPSEEK_REASONING_EFFORT 或 --reasoning 覆盖：
+#   none/off -> 关闭思考；default/auto -> 模型默认（开启思考）；也可传 low/medium/high
+DEFAULT_REASONING_EFFORT = "none"
+
+
+def normalize_reasoning_effort(value: str | None) -> str | None:
+    if value is None:
+        value = os.environ.get(
+            "DEEPSEEK_REASONING_EFFORT", DEFAULT_REASONING_EFFORT
+        )
+    v = str(value).strip().lower()
+    if v in ("", "default", "auto", "on"):
+        return None
+    if v in ("none", "off", "disabled", "false", "0"):
+        return "none"
+    return v
 
 SYSTEM_PROMPT = """你是 Franka Panda 机械臂的 L2 决策层。根据用户指令、任务上下文、历史执行记录和当前结构化观测，输出当前这一轮的动作分块 (chunk) JSON。
 
@@ -45,6 +62,7 @@ SYSTEM_PROMPT = """你是 Franka Panda 机械臂的 L2 决策层。根据用户�
   - "in_progress"：还需继续，系统执行完本轮后会带上新观测和历史让你规划下一轮
   - "done"：本轮动作执行完，整个任务就全部完成
 - 本轮 chunk 会被完整执行；若任务已全部完成或无需动作，输出 status="done" 且 chunk=[]
+- 如果本轮 chunk 已经能完成用户指令的全部剩余目标，必须把 status 设为 "done"，不要为“确认”多留一轮空 chunk
 - 用历史记录跟踪已完成进度，不要重复已完成的目标；需要重抓时用 pick（会自动找方块当前位置）
 - 在桌面/箱子外放置：先 move_to 到目标上方（z≥0.40），再下降到释放高度（桌面释放约 z≈table_z+0.035，箱子释放约 z≈0.31），set_gripper open=1.0，wait 0.3，再抬起
 - 围绕箱子外侧桌面放置（如前后左右）：方块中心距 blue_bin.center 建议约 0.13m（例如前方 (bin_x, bin_y-0.13)、后方 (bin_x, bin_y+0.13)、左侧 (bin_x-0.135, bin_y)、右侧 (bin_x+0.135, bin_y)）；太近会导致张开的夹爪碰箱壁，后方过远会超出臂展
@@ -135,12 +153,14 @@ class DeepSeekClient:
         api_key: str | None = None,
         base_url: str | None = None,
         model: str | None = None,
+        reasoning_effort: str | None = None,
         timeout: float = 60.0,
     ):
         k, b, m = load_deepseek_config()
         self.api_key = api_key or k
         self.base_url = (base_url or b).rstrip("/")
         self.model = model or m
+        self.reasoning_effort = normalize_reasoning_effort(reasoning_effort)
         self.timeout = timeout
         if not self.api_key:
             raise DeepSeekError(
@@ -161,6 +181,8 @@ class DeepSeekClient:
             "temperature": temperature,
             "response_format": {"type": "json_object"},
         }
+        if self.reasoning_effort is not None:
+            body["reasoning_effort"] = self.reasoning_effort
         req = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(body).encode("utf-8"),

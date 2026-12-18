@@ -11,6 +11,10 @@ from pathlib import Path
 
 os.environ.setdefault("MUJOCO_GL", "egl")
 
+from .gpu_render import enable_nvidia_egl
+
+enable_nvidia_egl()
+
 import mujoco
 import numpy as np
 
@@ -153,6 +157,13 @@ def build_task_model(
 ) -> mujoco.MjModel:
     """构建并编译任务场景模型。"""
     spec = mujoco.MjSpec.from_file(str(base_scene or DEFAULT_SCENE))
+    # 提高离屏渲染缓冲上限，支持高清 Web 推流/录像（默认 640x480）
+    spec.visual.global_.offwidth = max(
+        int(spec.visual.global_.offwidth), 1920
+    )
+    spec.visual.global_.offheight = max(
+        int(spec.visual.global_.offheight), 1080
+    )
     _add_table(spec)
     _add_cube(spec, cube_xy or CUBE_START_XY)
     _add_bin(spec, BIN_CENTER_XY)

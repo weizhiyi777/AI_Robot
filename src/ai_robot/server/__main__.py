@@ -1,0 +1,99 @@
+"""启动 M4 Web 控制台。
+
+用法:
+    python -m ai_robot.server --cmd "把方块放进箱子"
+    python -m ai_robot.server --mock --port 8080
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+
+import uvicorn
+
+from .app import create_app
+from .core import ServerConfig
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="AI_Robot M4: Web 控制台 + 实时指标面板"
+    )
+    parser.add_argument("--cmd", default=None, help="启动后自动下发的初始指令")
+    parser.add_argument("--mock", action="store_true", help="使用规则 mock")
+    parser.add_argument(
+        "--vision", action="store_true", help="模型视觉观测（front 序列）"
+    )
+    parser.add_argument("--vision-hz", type=float, default=3.0)
+    parser.add_argument("--vision-frames", type=int, default=2)
+    parser.add_argument("--max-rounds", type=int, default=10)
+    parser.add_argument("--reasoning", default=None)
+    parser.add_argument(
+        "--stream-fps",
+        type=float,
+        default=None,
+        help="双路视频采样帧率（每路；默认 GPU 渲染 15 / CPU 渲染 4）",
+    )
+    parser.add_argument("--stream-width", type=int, default=1280)
+    parser.add_argument("--stream-height", type=int, default=960)
+    parser.add_argument(
+        "--asr-model",
+        default="medium",
+        help="本地语音识别模型（small/medium/large-v3，默认 medium）",
+    )
+    parser.add_argument(
+        "--ssl-certfile",
+        default=None,
+        help="HTTPS 证书路径（浏览器麦克风需要 HTTPS 或 localhost）",
+    )
+    parser.add_argument("--ssl-keyfile", default=None, help="HTTPS 私钥路径")
+    parser.add_argument(
+        "--host",
+        default=os.environ.get("AI_ROBOT_HOST", "0.0.0.0"),
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=int(os.environ.get("AI_ROBOT_PORT", "8080")),
+    )
+    args = parser.parse_args()
+
+    cfg = ServerConfig(
+        initial_cmd=args.cmd,
+        mock=args.mock,
+        vision=args.vision,
+        vision_hz=args.vision_hz,
+        vision_frames=args.vision_frames,
+        max_rounds=args.max_rounds,
+        reasoning_effort=args.reasoning,
+        stream_fps=args.stream_fps,
+        stream_width=args.stream_width,
+        stream_height=args.stream_height,
+        asr_model=args.asr_model,
+    )
+    app = create_app(cfg)
+    session = app.state.session
+    print(
+        f"[server] 渲染后端: {session.snapshot()['config']['render_backend']} | "
+        f"推流 {args.stream_width}x{args.stream_height} @ {session.stream_fps:g} FPS",
+        flush=True,
+    )
+    print(
+        f"[server] Web 控制台: http://{args.host}:{args.port}/ "
+        "（浏览器打开即可实时查看/下发指令）",
+        flush=True,
+    )
+    uvicorn.run(
+        app,
+        host=args.host,
+        port=args.port,
+        log_level="warning",
+        access_log=False,
+        ssl_certfile=args.ssl_certfile,
+        ssl_keyfile=args.ssl_keyfile,
+    )
+
+
+if __name__ == "__main__":
+    main()

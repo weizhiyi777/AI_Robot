@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import io
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import mujoco
 import numpy as np
@@ -26,6 +26,9 @@ class Observation:
     time: float
     data: dict
     image_jpeg: bytes | None = None
+    image_time: float | None = None
+    # 最近的视觉帧序列（旧→新），每项为 (仿真时间, JPEG bytes)
+    image_frames: list[tuple[float, bytes]] = field(default_factory=list)
 
 
 class ObservationStream:

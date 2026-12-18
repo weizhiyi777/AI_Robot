@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import queue
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
 from ..sim.scene import TABLE_TOP_Z
+
+# 流式计划哨兵：模型输出结束（无更多 op）
+STREAM_END = object()
 
 # 工作空间安全范围（超出则限幅）
 WORKSPACE = {
@@ -35,6 +40,39 @@ class Plan:
     round_index: int = 0
     source: str = "llm"  # "llm" | "mock"
     usage: dict | None = None
+    # 流式计划：模型边生成边把合法 op 推入队列，执行器可立即消费
+    streaming: bool = False
+    prefetched: bool = False
+    executing: bool = False
+    error: BaseException | None = None
+    done_event: threading.Event = field(
+        default_factory=threading.Event, repr=False
+    )
+    _op_queue: "queue.Queue | None" = field(default=None, repr=False)
+
+    # ---- 流式计划接口 ---------------------------------------------
+    def init_stream(self) -> None:
+        self.streaming = True
+        self._op_queue = queue.Queue()
+        self.done_event.clear()
+
+    def push_op(self, op: dict) -> None:
+        """追加一个已校验的 op，并唤醒等待中的执行器。"""
+        self.ops.append(op)
+        if self._op_queue is not None:
+            self._op_queue.put(op)
+
+    def finish_stream(self, *, error: BaseException | None = None) -> None:
+        if error is not None:
+            self.error = error
+        if self._op_queue is not None:
+            self._op_queue.put(STREAM_END)
+        self.done_event.set()
+
+    def next_op(self, timeout: float = 0.02) -> Any:
+        """取下一个流式 op；无可用时抛 queue.Empty；结束返回 STREAM_END。"""
+        assert self._op_queue is not None
+        return self._op_queue.get(timeout=timeout)
 
 
 def _clamp(v: float, lo: float, hi: float) -> float:
@@ -43,6 +81,64 @@ def _clamp(v: float, lo: float, hi: float) -> float:
 
 def _r(v: float, n: int = 4) -> float:
     return round(float(v), n)
+
+
+def validate_op(item: Any, i: int) -> dict:
+    """校验并规范化单个 op（流式/整包校验共用）。"""
+    if not isinstance(item, dict):
+        raise PlanError(f"chunk[{i}] 必须是对象")
+    op = str(item.get("op") or item.get("skill") or "").strip()
+    if not op:
+        raise PlanError(f"chunk[{i}] 缺少 op")
+
+    if op in SKILL_OPS:
+        return {"op": op}
+
+    if op == "move_to":
+        pos = item.get("pos")
+        if not (isinstance(pos, (list, tuple)) and len(pos) == 3):
+            raise PlanError(f"chunk[{i}] move_to 需要 pos=[x,y,z]")
+        x, y, z = (float(v) for v in pos)
+        cx = _clamp(x, *WORKSPACE["x"])
+        cy = _clamp(y, *WORKSPACE["y"])
+        cz = _clamp(z, *WORKSPACE["z"])
+        new_op: dict[str, Any] = {
+            "op": "move_to",
+            "pos": [_r(cx), _r(cy), _r(cz)],
+        }
+
+        quat = item.get("quat", "top_down")
+        if quat in (None, "top_down", "down"):
+            new_op["quat"] = "top_down"
+        elif quat == "keep":
+            new_op["quat"] = "keep"
+        elif isinstance(quat, (list, tuple)) and len(quat) == 4:
+            q = [float(v) for v in quat]
+            norm = sum(v * v for v in q) ** 0.5
+            if norm < 1e-6:
+                raise PlanError(f"chunk[{i}] quat 非法（零向量）")
+            new_op["quat"] = [_r(v / norm, 5) for v in q]
+        else:
+            raise PlanError(f"chunk[{i}] quat 非法")
+
+        g = item.get("gripper", None)
+        if g is not None:
+            new_op["gripper"] = _r(_clamp(float(g), 0.0, 1.0), 3)
+        return new_op
+
+    if op == "set_gripper":
+        if "open" not in item:
+            raise PlanError(f"chunk[{i}] set_gripper 需要 open")
+        return {
+            "op": "set_gripper",
+            "open": _r(_clamp(float(item["open"]), 0.0, 1.0), 3),
+        }
+
+    if op == "wait":
+        sec = float(item.get("seconds", 0.2))
+        return {"op": "wait", "seconds": _r(_clamp(sec, 0.0, 3.0), 2)}
+
+    raise PlanError(f"chunk[{i}] 未知 op: {op!r}")
 
 
 def validate_plan(
@@ -68,70 +164,7 @@ def validate_plan(
     if status not in ("in_progress", "done"):
         status = "in_progress"
 
-    ops: list[dict] = []
-    for i, item in enumerate(chunk):
-        if not isinstance(item, dict):
-            raise PlanError(f"chunk[{i}] 必须是对象")
-        op = str(item.get("op") or item.get("skill") or "").strip()
-        if not op:
-            raise PlanError(f"chunk[{i}] 缺少 op")
-
-        if op in SKILL_OPS:
-            ops.append({"op": op})
-            continue
-
-        if op == "move_to":
-            pos = item.get("pos")
-            if not (isinstance(pos, (list, tuple)) and len(pos) == 3):
-                raise PlanError(f"chunk[{i}] move_to 需要 pos=[x,y,z]")
-            x, y, z = (float(v) for v in pos)
-            cx = _clamp(x, *WORKSPACE["x"])
-            cy = _clamp(y, *WORKSPACE["y"])
-            cz = _clamp(z, *WORKSPACE["z"])
-            new_op: dict[str, Any] = {
-                "op": "move_to",
-                "pos": [_r(cx), _r(cy), _r(cz)],
-            }
-
-            quat = item.get("quat", "top_down")
-            if quat in (None, "top_down", "down"):
-                new_op["quat"] = "top_down"
-            elif quat == "keep":
-                new_op["quat"] = "keep"
-            elif isinstance(quat, (list, tuple)) and len(quat) == 4:
-                q = [float(v) for v in quat]
-                norm = sum(v * v for v in q) ** 0.5
-                if norm < 1e-6:
-                    raise PlanError(f"chunk[{i}] quat 非法（零向量）")
-                new_op["quat"] = [_r(v / norm, 5) for v in q]
-            else:
-                raise PlanError(f"chunk[{i}] quat 非法")
-
-            g = item.get("gripper", None)
-            if g is not None:
-                new_op["gripper"] = _r(_clamp(float(g), 0.0, 1.0), 3)
-            ops.append(new_op)
-            continue
-
-        if op == "set_gripper":
-            if "open" not in item:
-                raise PlanError(f"chunk[{i}] set_gripper 需要 open")
-            ops.append(
-                {
-                    "op": "set_gripper",
-                    "open": _r(_clamp(float(item["open"]), 0.0, 1.0), 3),
-                }
-            )
-            continue
-
-        if op == "wait":
-            sec = float(item.get("seconds", 0.2))
-            ops.append(
-                {"op": "wait", "seconds": _r(_clamp(sec, 0.0, 3.0), 2)}
-            )
-            continue
-
-        raise PlanError(f"chunk[{i}] 未知 op: {op!r}")
+    ops = [validate_op(item, i) for i, item in enumerate(chunk)]
 
     return Plan(
         instruction=instruction,

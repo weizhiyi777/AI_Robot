@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Robot · Live Console</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --panel: #121826;
+    --panel2: #0e1420;
+    --border: #1f2a3f;
+    --text: #e6edf7;
+    --muted: #7d8ca6;
+    --accent: #4da3ff;
+    --green: #37d67a;
+    --yellow: #ffd166;
+    --red: #ff6b6b;
+    --purple: #c792ea;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+      "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 18px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex: 0 0 auto;
+  }
+  .brand { font-weight: 700; letter-spacing: .3px; }
+  .brand span { color: var(--muted); font-weight: 500; margin-left: 8px; font-size: 13px; }
+  .conn { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #566176; display: inline-block; }
+  .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.bad { background: var(--red); }
+  main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 12px;
+    padding: 12px;
+    overflow: hidden;
+  }
+  .videos {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    min-height: 0;
+    align-content: start;
+  }
+  .video-card {
+    position: relative;
+    background: #05070b;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+  }
+  .video-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .vlabel {
+    position: absolute;
+    top: 8px;
+    left: 10px;
+    background: rgba(0, 0, 0, .6);
+    color: #fff;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+  .hud {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    background: rgba(7, 11, 18, .82);
+    border: 1px solid rgba(77, 163, 255, .25);
+    border-radius: 10px;
+    padding: 9px 12px;
+    backdrop-filter: blur(4px);
+    font-size: 12.5px;
+    pointer-events: none;
+  }
+  .hud-row { display: flex; gap: 8px; margin: 3px 0; min-width: 0; }
+  .hud .k { color: var(--muted); flex: 0 0 54px; }
+  .hud .v { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hud .plan { color: var(--yellow); }
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    min-height: 0;
+  }
+  .panel h2 {
+    margin: 0 0 10px;
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 600;
+    letter-spacing: .5px;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .card {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 9px;
+    min-width: 0;
+  }
+  .card .lab { font-size: 10.5px; color: var(--muted); margin-bottom: 3px; white-space: nowrap; }
+  .card .val { font-size: 14px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .val.good { color: var(--green); }
+  .card .val.warn { color: var(--yellow); }
+  #map {
+    width: 100%;
+    height: 150px;
+    margin-top: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #080c13;
+    display: block;
+  }
+  .logs { flex: 1 1 auto; display: flex; flex-direction: column; }
+  #logBox {
+    flex: 1 1 auto;
+    min-height: 90px;
+    overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .log-l1 { color: var(--yellow); }
+  .log-l2 { color: #7cc4ff; }
+  .log-l3 { color: var(--purple); }
+  .log-warn { color: var(--red); }
+  .log-server { color: var(--muted); }
+  .log-voice { color: var(--green); }
+  .log-other { color: #aeb9cc; }
+  footer {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px 12px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+  }
+  footer #cmdInput {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: var(--panel2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 14px;
+    outline: none;
+  }
+  footer #cmdInput:focus { border-color: var(--accent); }
+  footer button:disabled { opacity: .7; cursor: wait; }
+  #micBtn { min-width: 84px; }
+  #micBtn.recording {
+    background: #9b2c2c;
+    border-color: #e05555;
+    animation: mic-pulse 1s ease-in-out infinite;
+  }
+  @keyframes mic-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(224, 85, 85, .55); }
+    50% { box-shadow: 0 0 0 7px rgba(224, 85, 85, 0); }
+  }
+  .auto-send {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+  }
+  .auto-send input { margin: 0; accent-color: var(--accent); }
+  footer button {
+    border: 1px solid var(--border);
+    background: #1a2335;
+    color: var(--text);
+    border-radius: 8px;
+    padding: 0 14px;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  footer button:hover { filter: brightness(1.15); }
+  footer button.primary { background: #1c5fa8; border-color: #2b7ad1; }
+  footer button.danger { background: #7a2525; border-color: #a83a3a; }
+  @media (max-width: 980px) {
+    main { grid-template-columns: 1fr; overflow-y: auto; }
+    .sidebar { max-height: none; }
+    #logBox { max-height: 180px; }
+    .videos { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">AI Robot <span>Live Console · M4</span></div>
+  <div class="conn"><span id="connDot" class="dot"></span><span id="connText">连接中…</span></div>
+</header>
+<main>
+  <section class="videos">
+    <div class="video-card">
+      <img id="imgFront" alt="front camera">
+      <div class="vlabel">FRONT</div>
+    </div>
+    <div class="video-card">
+      <img id="imgWrist" alt="wrist camera">
+      <div class="vlabel">WRIST</div>
+    </div>
+    <div class="hud">
+      <div class="hud-row"><span class="k">阶段</span><span id="hudPhase" class="v">—</span></div>
+      <div class="hud-row"><span class="k">轮次</span><span id="hudRound" class="v">—</span></div>
+      <div class="hud-row"><span class="k">当前 op</span><span id="hudOp" class="v">—</span></div>
+      <div class="hud-row"><span class="k">计划</span><span id="hudPlan" class="v plan">—</span></div>
+    </div>
+  </section>
+  <aside class="sidebar">
+    <div class="panel">
+      <h2>实时指标</h2>
+      <div class="cards">
+        <div class="card"><div class="lab">决策延迟</div><div id="mDecision" class="val">—</div></div>
+        <div class="card"><div class="lab">首动作延迟</div><div id="mFirst" class="val">—</div></div>
+        <div class="card"><div class="lab">轮间空档</div><div id="mGap" class="val">—</div></div>
+        <div class="card"><div class="lab">打断响应</div><div id="mInterrupt" class="val">—</div></div>
+        <div class="card"><div class="lab">观测 / 控制</div><div id="mObsCtrl" class="val">—</div></div>
+        <div class="card"><div class="lab">推流 / 视觉</div><div id="mStreamVis" class="val">—</div></div>
+        <div class="card"><div class="lab">仿真时间 / 倍率</div><div id="mSim" class="val">—</div></div>
+        <div class="card"><div class="lab">轮次 / Tokens</div><div id="mRounds" class="val">—</div></div>
+        <div class="card"><div class="lab">方块位置</div><div id="mCube" class="val">—</div></div>
+        <div class="card"><div class="lab">箱内 / 任务</div><div id="mTask" class="val">—</div></div>
+      </div>
+      <canvas id="map" width="320" height="150"></canvas>
+    </div>
+    <div class="panel logs">
+      <h2>事件日志</h2>
+      <div id="logBox"></div>
+    </div>
+  </aside>
+</main>
+<footer>
+  <button id="micBtn" title="点击开始录音，再次点击结束并识别">🎤 语音</button>
+  <input id="cmdInput" placeholder="输入自然语言指令，或点左侧麦克风说话（运行中发送即可打断当前动作）…" autocomplete="off">
+  <label class="auto-send" title="识别完成后自动发送指令；取消勾选则只填入输入框">
+    <input type="checkbox" id="autoSend" checked> 自动发送
+  </label>
+  <button id="sendBtn" class="primary">发送</button>
+  <button id="stopBtn" class="danger">停止</button>
+  <button id="homeBtn">回原点</button>
+</footer>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const setText = (id, v) => { $(id).textContent = v; };
+  let ws = null;
+  let connected = false;
+  let lastState = null;
+  let lastRates = {};
+  let lastPlan = null;
+  let currentOp = null;
+  let voiceRecorder = null;
+  let voiceStream = null;
+  let voiceChunks = [];
+  let voiceTimer = null;
+  let voiceTs = 0;
+  let voiceStarting = false;
+  let asrNotified = false;
+
+  function setConn(ok, text) {
+    connected = ok;
+    const dot = $("connDot");
+    dot.className = "dot " + (ok ? "ok" : "bad");
+    $("connText").textContent = text;
+  }
+
+  function connect() {
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    ws = new WebSocket(proto + "://" + location.host + "/ws");
+    ws.onopen = () => setConn(true, "已连接");
+    ws.onmessage = (e) => {
+      try { handle(JSON.parse(e.data)); } catch (err) { /* ignore */ }
+    };
+    ws.onclose = () => {
+      setConn(false, "连接断开，重连中…");
+      setTimeout(connect, 1500);
+    };
+    ws.onerror = () => { try { ws.close(); } catch (err) {} };
+  }
+
+  function send(obj) {
+    if (!ws || ws.readyState !== 1) return false;
+    ws.send(JSON.stringify(obj));
+    return true;
+  }
+
+  function fmtMs(v) {
+    if (v === null || v === undefined) return "—";
+    return v >= 1000 ? (v / 1000).toFixed(2) + " s" : Math.round(v) + " ms";
+  }
+  function fmtVal(el, v) {
+    el.classList.remove("good", "warn");
+    if (v >= 1000) el.classList.add("warn");
+  }
+
+  function handle(msg) {
+    if (msg.type === "snapshot") {
+      for (const line of (msg.logs || [])) appendLog(line);
+      applyState(msg.state, msg.rates);
+      if (msg.asr && msg.asr.model_found === false && !asrNotified) {
+        asrNotified = true;
+        appendLog("[voice] 未找到本地语音模型，请运行 ./scripts/setup_asr.sh");
+      }
+    } else if (msg.type === "state") {
+      applyState(msg.state, msg.rates);
+    } else if (msg.type === "log") {
+      appendLog(msg.text);
+    } else if (msg.type === "event") {
+      handleEvent(msg);
+    } else if (msg.type === "ack" && msg.ok === false) {
+      appendLog("[server] 请求失败: " + (msg.error || "unknown"));
+    }
+  }
+
+  function handleEvent(ev) {
+    if (ev.kind === "plan_ready") {
+      lastPlan = ev;
+      updateHudPlan();
+    } else if (ev.kind === "op_start") {
+      currentOp = ev;
+      updateHudOp();
+    } else if (ev.kind === "phase") {
+      setText("hudPhase", (ev.round ? "r" + ev.round + " " : "") + ev.phase);
+    } else if (ev.kind === "session_end") {
+      appendLog("[server] 仿真会话结束");
+    }
+  }
+
+  function updateHudPlan() {
+    if (!lastPlan) { setText("hudPlan", "—"); return; }
+    const ops = (lastPlan.ops || []).join(" → ");
+    const pre = lastPlan.prefetched ? "预取 " : "";
+    setText("hudPlan",
+      `${pre}r${lastPlan.round} [${lastPlan.status}] ${ops} | ${lastPlan.plan || ""}`);
+  }
+  function updateHudOp() {
+    if (!currentOp) { setText("hudOp", "—"); return; }
+    const detail = currentOp.detail && Object.keys(currentOp.detail).length
+      ? " " + JSON.stringify(currentOp.detail) : "";
+    setText("hudOp",
+      `r${currentOp.round} ${currentOp.index}/${currentOp.total} ` +
+      `${currentOp.op}${detail}`);
+  }
+
+  function applyState(st, rates) {
+    if (!st) return;
+    lastState = st;
+    lastRates = rates || {};
+    const m = st.metrics || {};
+    setText("mDecision", fmtMs(m.decision_latency_ms));
+    setText("mFirst", fmtMs(m.first_action_latency_ms));
+    setText("mGap", fmtMs(m.round_gap_ms));
+    setText("mInterrupt", fmtMs(m.interrupt_response_ms));
+    setText("mObsCtrl",
+      `${(lastRates.obs_hz ?? 0).toFixed(1)} / ${(lastRates.control_hz ?? 0).toFixed(0)} Hz`);
+    setText("mStreamVis",
+      `${(lastRates.stream_fps ?? 0).toFixed(1)} / ${(lastRates.vision_hz ?? 0).toFixed(1)} Hz`);
+    setText("mSim",
+      `${(st.sim_time ?? 0).toFixed(1)}s / ${(lastRates.sim_rate ?? 0).toFixed(2)}×`);
+    setText("mRounds",
+      `${st.history_rounds ?? 0} 轮 / ${m.tokens_total ?? 0}`);
+    const cp = st.cube_pos;
+    setText("mCube", cp ? `[${cp[0].toFixed(2)}, ${cp[1].toFixed(2)}, ${cp[2].toFixed(2)}]` : "—");
+    const elTask = $("mTask");
+    elTask.textContent = (st.cube_in_bin ? "在箱内" : "不在箱内") +
+      " / " + (st.task_complete ? "完成" : "进行中");
+    elTask.classList.remove("good", "warn");
+    elTask.classList.add(st.cube_in_bin ? "good" : "warn");
+
+    setText("hudPhase", st.phase || "—");
+    setText("hudRound", "r" + (st.round || 0));
+    if (st.last_plan) lastPlan = st.last_plan;
+    if (st.current_op) currentOp = st.current_op;
+    updateHudPlan();
+    updateHudOp();
+    drawMap(st);
+  }
+
+  function appendLog(text) {
+    const box = $("logBox");
+    const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 50;
+    const div = document.createElement("div");
+    let cls = "log-other";
+    if (text.startsWith("[voice]")) cls = "log-voice";
+    else if (text.startsWith("[L1]") || text.includes("[L1]")) cls = "log-l1";
+    else if (text.startsWith("[L2]") || text.includes("[L2]")) cls = "log-l2";
+    else if (text.startsWith("[L3]") || text.includes("[L3]")) cls = "log-l3";
+    else if (text.startsWith("[warn]") || text.includes("[warn]")) cls = "log-warn";
+    else if (text.startsWith("[server]")) cls = "log-server";
+    div.className = cls;
+    div.textContent = text;
+    box.appendChild(div);
+    while (box.childNodes.length > 300) box.removeChild(box.firstChild);
+    if (nearBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  function drawMap(st) {
+    const c = $("map");
+    const ctx = c.getContext("2d");
+    const W = c.width, H = c.height;
+    ctx.clearRect(0, 0, W, H);
+    const xmin = 0.25, xmax = 0.85, ymin = -0.45, ymax = 0.45;
+    const pad = 12;
+    const px = (x) => pad + (x - xmin) / (xmax - xmin) * (W - 2 * pad);
+    const py = (y) => pad + (y - ymin) / (ymax - ymin) * (H - 2 * pad);
+
+    ctx.strokeStyle = "#1b2638";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(pad, pad, W - 2 * pad, H - 2 * pad);
+
+    // 蓝箱
+    const bin = st.objects && st.objects.blue_bin;
+    if (bin) {
+      const bx = px(bin.center[0] - 0.08), by = py(bin.center[1] - 0.08);
+      const bw = px(bin.center[0] + 0.08) - bx;
+      const bh = py(bin.center[1] + 0.08) - by;
+      ctx.strokeStyle = "#4da3ff";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.fillStyle = "rgba(77,163,255,0.12)";
+      ctx.fillRect(bx, by, bw, bh);
+    }
+    // 目标点（当前 move_to）
+    if (currentOp && currentOp.detail && Array.isArray(currentOp.detail.pos)) {
+      const [tx, ty] = currentOp.detail.pos;
+      const txp = px(tx), typ = py(ty);
+      ctx.strokeStyle = "#ffd166";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(txp - 6, typ); ctx.lineTo(txp + 6, typ);
+      ctx.moveTo(txp, typ - 6); ctx.lineTo(txp, typ + 6);
+      ctx.stroke();
+    }
+    // 红方块
+    if (st.cube_pos) {
+      const cx = px(st.cube_pos[0]), cy = py(st.cube_pos[1]);
+      ctx.fillStyle = "#ff5b5b";
+      ctx.fillRect(cx - 4, cy - 4, 8, 8);
+    }
+    // 末端
+    if (st.robot && st.robot.ee_pos) {
+      const ex = px(st.robot.ee_pos[0]), ey = py(st.robot.ee_pos[1]);
+      ctx.fillStyle = "#37d67a";
+      ctx.beginPath();
+      ctx.arc(ex, ey, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 图例
+    ctx.fillStyle = "#7d8ca6";
+    ctx.font = "10px ui-monospace, monospace";
+    ctx.fillText("俯视示意: 红=方块 绿=TCP 蓝=箱 黄=目标", pad, H - 3);
+  }
+
+  function submitCmd() {
+    const input = $("cmdInput");
+    const text = input.value.trim();
+    if (!text) return;
+    if (!send({ type: "instruction", text })) {
+      appendLog("[server] 未连接，无法发送指令");
+      return;
+    }
+    input.value = "";
+  }
+
+  // ---- 语音输入：浏览器录音 -> POST /api/asr -> 本地 Whisper 转文字 ----
+  function setMicUI(mode, extra) {
+    const btn = $("micBtn");
+    btn.classList.remove("recording");
+    if (mode === "recording") {
+      btn.classList.add("recording");
+      btn.disabled = false;
+      btn.textContent = "● 停止 " + (extra || "0.0s");
+    } else if (mode === "busy") {
+      btn.disabled = true;
+      btn.textContent = extra || "⏳ 识别中…";
+    } else {
+      btn.disabled = false;
+      btn.textContent = "🎤 语音";
+      btn.title = "点击开始录音，再次点击结束并识别";
+    }
+  }
+
+  function cleanupVoice() {
+    if (voiceTimer) { clearInterval(voiceTimer); voiceTimer = null; }
+    if (voiceStream) {
+      voiceStream.getTracks().forEach((t) => { try { t.stop(); } catch (e) {} });
+      voiceStream = null;
+    }
+    voiceRecorder = null;
+    voiceChunks = [];
+  }
+
+  async function startVoice() {
+    if (voiceStarting) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      appendLog("[voice] 浏览器禁止麦克风：请通过 HTTPS 或 http://localhost 访问（公网 HTTP IP 不是安全上下文）");
+      return;
+    }
+    if (typeof MediaRecorder === "undefined") {
+      appendLog("[voice] 当前浏览器不支持 MediaRecorder，请使用新版 Chrome/Edge/Firefox");
+      return;
+    }
+    voiceStarting = true;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+      const preferred = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/ogg;codecs=opus",
+        "audio/mp4"
+      ];
+      let mime = "";
+      for (const t of preferred) {
+        if (MediaRecorder.isTypeSupported(t)) { mime = t; break; }
+      }
+      const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+      voiceStream = stream;
+      voiceRecorder = rec;
+      voiceChunks = [];
+      voiceTs = Date.now();
+      rec.ondataavailable = (e) => {
+        if (e.data && e.data.size) voiceChunks.push(e.data);
+      };
+      rec.onstop = async () => {
+        if (voiceTimer) { clearInterval(voiceTimer); voiceTimer = null; }
+        const chunks = voiceChunks.slice();
+        const blob = new Blob(chunks, { type: rec.mimeType || mime || "audio/webm" });
+        if (voiceStream) {
+          voiceStream.getTracks().forEach((t) => { try { t.stop(); } catch (e) {} });
+          voiceStream = null;
+        }
+        voiceRecorder = null;
+        voiceChunks = [];
+        if (blob.size < 800) {
+          setMicUI("idle");
+          appendLog("[voice] 录音太短，请再试一次");
+          return;
+        }
+        setMicUI("busy", "⏳ 识别中…");
+        try {
+          const resp = await fetch("/api/asr", {
+            method: "POST",
+            headers: { "Content-Type": blob.type || "audio/webm" },
+            body: blob
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok || !data.ok) {
+            appendLog("[voice] 识别失败: " + (data.error || ("HTTP " + resp.status)));
+            return;
+          }
+          const text = (data.text || "").trim();
+          if (!text) {
+            appendLog("[voice] 没有听清，请重试");
+            return;
+          }
+          $("cmdInput").value = text;
+          if ($("autoSend").checked) {
+            submitCmd();
+          } else {
+            $("cmdInput").focus();
+          }
+        } catch (err) {
+          appendLog("[voice] 识别请求失败: " + (err && err.message ? err.message : err));
+        } finally {
+          setMicUI("idle");
+        }
+      };
+      rec.start();
+      voiceStarting = false;
+      setMicUI("recording", "0.0s");
+      voiceTimer = setInterval(() => {
+        const sec = (Date.now() - voiceTs) / 1000;
+        setMicUI("recording", sec.toFixed(1) + "s");
+        if (sec >= 30 && rec.state === "recording") {
+          try { rec.stop(); } catch (e) {}
+        }
+      }, 100);
+    } catch (err) {
+      voiceStarting = false;
+      const name = err && err.name ? err.name : "Error";
+      const msg = err && err.message ? err.message : String(err);
+      appendLog("[voice] 无法访问麦克风: " + name + " " + msg);
+      cleanupVoice();
+      setMicUI("idle");
+    }
+  }
+
+  function stopVoice() {
+    if (voiceRecorder && voiceRecorder.state !== "inactive") {
+      try { voiceRecorder.stop(); } catch (e) {}
+    }
+  }
+
+  $("micBtn").onclick = () => {
+    if (voiceRecorder && voiceRecorder.state === "recording") stopVoice();
+    else startVoice();
+  };
+
+  $("sendBtn").onclick = submitCmd;
+  $("cmdInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") submitCmd();
+  });
+  $("stopBtn").onclick = () => {
+    if (!send({ type: "stop" })) appendLog("[server] 未连接，无法停止");
+  };
+  $("homeBtn").onclick = () => {
+    if (!send({ type: "instruction", text: "回原点" })) {
+      appendLog("[server] 未连接，无法发送");
+    }
+  };
+
+  function setupVideo(id, path) {
+    const img = $(id);
+    const load = () => { img.src = path + "?t=" + Date.now(); };
+    img.onerror = () => { setTimeout(load, 1500); };
+    load();
+  }
+  setupVideo("imgFront", "/video/front");
+  setupVideo("imgWrist", "/video/wrist");
+  connect();
+  setInterval(() => { if (connected) send({ type: "ping" }); }, 10000);
+})();
+</script>
+</body>
+</html>

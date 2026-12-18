@@ -6,13 +6,14 @@ import base64
 import json
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-from .schema import Plan, PlanError, validate_plan
+from .schema import Plan, PlanError, validate_op, validate_plan
 
 DEFAULT_BASE_URL = "https://api.deepseek.com/v1"
 DEFAULT_MODEL = "deepseek-flash"
@@ -57,7 +58,9 @@ SYSTEM_PROMPT = """你是 Franka Panda 机械臂的 L2 决策层。根据用户�
 - {"op":"wait","seconds":0.1..3}
 
 ## 多轮闭环规划（重要）
-- 任务可能很长（如多次搬运/巡检多个位置）。每次只输出接下来的一小段动作，chunk 建议 ≤ 8 个 op（硬上限 20）
+- 任务可能很长（如多次搬运/巡检多个位置）。每次只输出接下来的一小段动作，chunk 通常 1–4 个 op（硬上限 20）；不要把多个独立阶段塞进同一个 chunk，完整抓放可用 1 个技能 op（如 pick_and_place）表达
+- 系统会流式解析并**在执行到第一个 op 后立即开始动作**，因此 chunk 越短首动作越快；但每个 chunk 应在一个**清晰稳定、可交接的状态**结束（例如：抓取并抬稳后结束；或已松开夹爪并抬起后结束）。不要在“夹持方块已降到目标位置但尚未松开/抬起”这种半完成状态结束本轮
+- 若看到上下文标注“上一轮正在执行中，即将完成”，说明随附观测可能是上一轮执行中途的旧状态：请以“上一轮 ops 全部执行完后的预期终态”作为规划起点，绝对不要重复上一轮 ops 已包含的动作
 - status 表示本轮 chunk 执行完后整个任务是否完成：
   - "in_progress"：还需继续，系统执行完本轮后会带上新观测和历史让你规划下一轮
   - "done"：本轮动作执行完，整个任务就全部完成
@@ -73,6 +76,7 @@ SYSTEM_PROMPT = """你是 Franka Panda 机械臂的 L2 决策层。根据用户�
 
 ## 约束
 - 只输出 JSON 对象：{"plan":"简短计划","status":"in_progress"或"done","chunk":[op, ...]}
+- 若提供了多帧视觉观测（带时间戳），以最后一帧为当前状态，前面帧用于判断运动趋势；结构化观测字段优先作为精确坐标依据
 - 工作空间: x∈[0.28,0.82], y∈[-0.42,0.42], z∈[0.23,0.72]
 - 抓取方块时 tcp 下到方块中心高度 z≈red_block.pos[2]；下降前确保夹爪张开
 - 搬运时保持 z≥0.40，避免碰到箱沿 rim_z≈0.27
@@ -91,6 +95,77 @@ class EmptyContentError(DeepSeekError):
     def __init__(self, message: str, reasoning: str | None = None):
         super().__init__(message)
         self.reasoning = reasoning
+
+
+class PlanningCancelled(DeepSeekError):
+    """规划请求被新指令/停止抢占取消。"""
+
+
+class ChunkOpExtractor:
+    """从流式累积的 JSON 文本里增量提取 chunk 数组中的完整 op 对象。"""
+
+    def __init__(self) -> None:
+        self.pos = 0
+        self.arr_start: int | None = None
+        self.done = False
+
+    def feed(self, buffer: str) -> list[dict]:
+        out: list[dict] = []
+        if self.done:
+            return out
+        if self.arr_start is None:
+            m = re.search(r'"chunk"\s*:\s*\[', buffer)
+            if not m:
+                return out
+            self.arr_start = m.end()
+            self.pos = self.arr_start
+        i = self.pos
+        n = len(buffer)
+        while i < n:
+            ch = buffer[i]
+            if ch == "]":
+                self.done = True
+                i += 1
+                break
+            if ch != "{":
+                i += 1
+                continue
+            start = i
+            depth = 0
+            in_str = False
+            esc = False
+            j = i
+            while j < n:
+                c = buffer[j]
+                if in_str:
+                    if esc:
+                        esc = False
+                    elif c == "\\":
+                        esc = True
+                    elif c == '"':
+                        in_str = False
+                else:
+                    if c == '"':
+                        in_str = True
+                    elif c == "{":
+                        depth += 1
+                    elif c == "}":
+                        depth -= 1
+                        if depth == 0:
+                            break
+                j += 1
+            if j >= n or depth != 0:
+                # 对象还没收完，下次从 start 重新扫描
+                self.pos = start
+                return out
+            try:
+                obj = json.loads(buffer[start : j + 1])
+            except json.JSONDecodeError as e:
+                raise PlanError(f"chunk 元素不是合法 JSON: {e}") from e
+            out.append(obj)
+            i = j + 1
+        self.pos = i
+        return out
 
 
 @dataclass
@@ -162,6 +237,8 @@ class DeepSeekClient:
         self.model = model or m
         self.reasoning_effort = normalize_reasoning_effort(reasoning_effort)
         self.timeout = timeout
+        self._resp_lock = threading.Lock()
+        self._active_resp = None
         if not self.api_key:
             raise DeepSeekError(
                 "未找到 DeepSeek apiKey（设置 DEEPSEEK_API_KEY 或配置 ~/.pi/agent/models.json）"
@@ -224,6 +301,153 @@ class DeepSeekClient:
             usage=usage,
         )
 
+    # ---- 流式请求（SSE） ------------------------------------------
+    def _open_stream(self, body: dict):
+        req = urllib.request.Request(
+            f"{self.base_url}/chat/completions",
+            data=json.dumps(body).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.api_key}",
+            },
+            method="POST",
+        )
+        try:
+            return urllib.request.urlopen(req, timeout=self.timeout)
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", "ignore")[:300]
+            raise DeepSeekError(f"HTTP {e.code}: {detail}") from e
+        except Exception as e:
+            raise DeepSeekError(
+                f"请求失败: {type(e).__name__}: {e}"
+            ) from e
+
+    def cancel_active_stream(self) -> None:
+        """尝试立即关闭进行中的流式响应（被新指令抢占时调用）。"""
+        with self._resp_lock:
+            resp = self._active_resp
+        if resp is not None:
+            try:
+                resp.close()
+            except Exception:
+                pass
+
+    def chat_json_stream(
+        self,
+        messages: list[dict],
+        *,
+        max_tokens: int = 4000,
+        temperature: float = 0.0,
+        cancel_event: threading.Event | None = None,
+        on_content=None,
+    ) -> LLMResult:
+        """流式请求 chat/completions：边收 SSE 边回调 on_content(累计文本)。"""
+
+        def check_cancel() -> None:
+            if cancel_event is not None and cancel_event.is_set():
+                raise PlanningCancelled("规划已取消")
+
+        check_cancel()
+        body = {
+            "model": self.model,
+            "messages": messages,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "response_format": {"type": "json_object"},
+            "stream": True,
+            "stream_options": {"include_usage": True},
+        }
+        if self.reasoning_effort is not None:
+            body["reasoning_effort"] = self.reasoning_effort
+
+        t0 = time.perf_counter()
+        resp = None
+        try:
+            try:
+                resp = self._open_stream(body)
+            except DeepSeekError as e:
+                s = str(e)
+                # 兼容不支持 stream_options 的端点
+                if (
+                    (s.startswith("HTTP 400") or s.startswith("HTTP 422"))
+                    and "stream_options" in body
+                ):
+                    body.pop("stream_options", None)
+                    resp = self._open_stream(body)
+                else:
+                    raise
+            with self._resp_lock:
+                self._active_resp = resp
+
+            content_parts: list[str] = []
+            reasoning_parts: list[str] = []
+            usage = None
+            try:
+                for raw in resp:
+                    check_cancel()
+                    line = raw.decode("utf-8", "ignore").strip()
+                    if not line or line.startswith(":"):
+                        continue
+                    if not line.startswith("data:"):
+                        continue
+                    payload = line[5:].strip()
+                    if payload == "[DONE]":
+                        break
+                    try:
+                        evt = json.loads(payload)
+                    except json.JSONDecodeError:
+                        continue
+                    if evt.get("usage"):
+                        usage = evt["usage"]
+                    for ch in evt.get("choices") or []:
+                        delta = ch.get("delta") or {}
+                        rc = delta.get("reasoning_content")
+                        if rc:
+                            reasoning_parts.append(rc)
+                        piece = delta.get("content")
+                        if piece:
+                            content_parts.append(piece)
+                            if on_content is not None:
+                                on_content("".join(content_parts))
+            except (PlanError, DeepSeekError):
+                raise
+            except Exception as e:
+                if cancel_event is not None and cancel_event.is_set():
+                    raise PlanningCancelled("规划已取消") from e
+                raise DeepSeekError(
+                    f"流式读取失败: {type(e).__name__}: {e}"
+                ) from e
+        finally:
+            if resp is not None:
+                with self._resp_lock:
+                    if self._active_resp is resp:
+                        self._active_resp = None
+                try:
+                    resp.close()
+                except Exception:
+                    pass
+
+        latency = time.perf_counter() - t0
+        content = "".join(content_parts).strip()
+        reasoning = "".join(reasoning_parts) or None
+        if not content:
+            detail = f"max_tokens={max_tokens}"
+            if usage:
+                detail += (
+                    f", completion_tokens={usage.get('completion_tokens')},"
+                    f" usage={usage}"
+                )
+            raise EmptyContentError(
+                f"模型返回空内容（reasoning 用尽? {detail}）",
+                reasoning=reasoning,
+            )
+        return LLMResult(
+            content=content,
+            latency=latency,
+            reasoning=reasoning,
+            usage=usage,
+        )
+
 
 class DeepSeekPlanner:
     """把观测 + 指令 + 历史上下文变成经过安全校验的 Plan。"""
@@ -239,20 +463,37 @@ class DeepSeekPlanner:
         self.max_tokens = int(max_tokens)
         self.max_attempts = max(1, int(max_attempts))
 
-    def plan(
-        self,
+    def cancel_active(self) -> None:
+        if hasattr(self.client, "cancel_active_stream"):
+            self.client.cancel_active_stream()
+
+    @staticmethod
+    def _build_messages(
         instruction: str,
         obs: dict,
-        *,
-        image_jpeg: bytes | None = None,
-        context: str | None = None,
-    ) -> Plan:
+        image_jpeg: bytes | None,
+        context: str | None,
+        image_frames: list[tuple[float, bytes]] | None = None,
+    ) -> list[dict]:
         parts = [f"用户指令: {instruction}"]
         if context:
             parts.append(context)
         parts.append(
             f"当前观测 (JSON):\n{json.dumps(obs, ensure_ascii=False)}"
         )
+        frames: list[tuple[float, bytes]] = []
+        if image_frames:
+            frames = sorted(
+                ((float(t), jpeg) for t, jpeg in image_frames if jpeg),
+                key=lambda x: x[0],
+            )
+        elif image_jpeg is not None:
+            frames = [(float(obs.get("time", 0.0)), image_jpeg)]
+        if frames:
+            ts = ", ".join(f"{t:.2f}s" for t, _ in frames)
+            parts.append(
+                f"视觉观测帧序列（按时间旧→新，共 {len(frames)} 帧）: {ts}"
+            )
         parts.append("请输出本轮动作分块 (chunk) 的 JSON。")
         user_text = "\n\n".join(parts)
 
@@ -260,69 +501,167 @@ class DeepSeekPlanner:
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_text},
         ]
-        if image_jpeg is not None:
-            b64 = base64.b64encode(image_jpeg).decode("ascii")
-            messages[1] = {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": user_text},
+        if frames:
+            content: list[dict] = [{"type": "text", "text": user_text}]
+            for t, jpeg in frames:
+                b64 = base64.b64encode(jpeg).decode("ascii")
+                content.append(
+                    {"type": "text", "text": f"视觉帧 t={t:.2f}s:"}
+                )
+                content.append(
                     {
                         "type": "image_url",
                         "image_url": {
                             "url": f"data:image/jpeg;base64,{b64}"
                         },
-                    },
-                ],
-            }
+                    }
+                )
+            messages[1] = {"role": "user", "content": content}
+        return messages
 
+    def plan(
+        self,
+        instruction: str,
+        obs: dict,
+        *,
+        image_jpeg: bytes | None = None,
+        context: str | None = None,
+        image_frames: list[tuple[float, bytes]] | None = None,
+    ) -> Plan:
+        """阻塞式规划：返回完整 Plan（内部复用流式解析）。"""
+        plan = Plan(instruction=instruction)
+        plan.init_stream()
+        self.plan_into(
+            plan,
+            instruction,
+            obs,
+            image_jpeg=image_jpeg,
+            context=context,
+            image_frames=image_frames,
+        )
+        return plan
+
+    def plan_into(
+        self,
+        plan: Plan,
+        instruction: str,
+        obs: dict,
+        *,
+        image_jpeg: bytes | None = None,
+        context: str | None = None,
+        image_frames: list[tuple[float, bytes]] | None = None,
+        cancel_event: threading.Event | None = None,
+    ) -> Plan:
+        """流式规划：边接收边把合法 op push 进 plan（执行器可立即消费）。"""
+        if not plan.streaming or plan._op_queue is None:
+            plan.init_stream()
+        messages = self._build_messages(
+            instruction, obs, image_jpeg, context, image_frames
+        )
         last_err: Exception | None = None
         t_total = time.perf_counter()
         tokens = self.max_tokens
-        for attempt in range(self.max_attempts):
-            try:
-                res = self.client.chat_json(
-                    messages, max_tokens=tokens
-                )
-            except EmptyContentError as e:
-                last_err = e
-                if tokens < 8192:
-                    # reasoning 吃光 token：先翻倍预算
-                    tokens = 8192
+        try:
+            for attempt in range(self.max_attempts):
+                extractor = ChunkOpExtractor()
+
+                def on_piece(content_so_far: str, _ex=extractor) -> None:
+                    for raw_op in _ex.feed(content_so_far):
+                        idx = len(plan.ops)
+                        if idx >= 20:
+                            raise PlanError(
+                                f"chunk 过长 ({idx + 1} > 20)"
+                            )
+                        plan.push_op(validate_op(raw_op, idx))
+
+                try:
+                    res = self.client.chat_json_stream(
+                        messages,
+                        max_tokens=tokens,
+                        cancel_event=cancel_event,
+                        on_content=on_piece,
+                    )
+                except EmptyContentError as e:
+                    last_err = e
+                    if plan.ops:
+                        raise
+                    if tokens < 8192:
+                        # reasoning 吃光 token：先翻倍预算
+                        tokens = 8192
+                        continue
+                    if attempt + 1 < self.max_attempts:
+                        # 已达上限：提醒模型停止过度思考再试一次
+                        messages = messages + [
+                            {
+                                "role": "user",
+                                "content": (
+                                    "请停止过度思考，直接输出简短的 JSON "
+                                    "动作分块；只使用已有 op，无法精确完成的"
+                                    "子目标用现有 op 近似，不要继续推演物理细节。"
+                                ),
+                            }
+                        ]
+                        continue
                     continue
-                if attempt + 1 < self.max_attempts:
-                    # 已达上限：提醒模型停止过度思考再试一次
-                    messages = messages + [
-                        {
-                            "role": "user",
-                            "content": (
-                                "请停止过度思考，直接输出简短的 JSON "
-                                "动作分块；只使用已有 op，无法精确完成的"
-                                "子目标用现有 op 近似，不要继续推演物理细节。"
-                            ),
-                        }
-                    ]
-                    continue
-                continue
-            try:
-                data = parse_json_content(res.content)
-                plan = validate_plan(data, instruction)
+                except PlanError as e:
+                    # 增量校验失败（尚未产生可执行 op 时允许重试）
+                    last_err = e
+                    if plan.ops:
+                        raise
+                    if attempt + 1 < self.max_attempts:
+                        messages = messages + [
+                            {
+                                "role": "user",
+                                "content": (
+                                    f"上一次输出未通过校验: {e}。"
+                                    "请严格按 schema 只输出合法 JSON 对象。"
+                                ),
+                            }
+                        ]
+                        continue
+                    raise
+
+                try:
+                    data = parse_json_content(res.content)
+                    full = validate_plan(data, instruction)
+                    if plan.ops:
+                        if list(plan.ops) != list(full.ops):
+                            raise PlanError(
+                                "流式 op 解析与完整校验结果不一致"
+                            )
+                    else:
+                        plan.ops = list(full.ops)
+                except (PlanError, json.JSONDecodeError) as e:
+                    last_err = e
+                    if plan.ops:
+                        raise
+                    if attempt + 1 < self.max_attempts:
+                        messages = messages + [
+                            {"role": "assistant", "content": res.content},
+                            {
+                                "role": "user",
+                                "content": (
+                                    f"上面的输出无效: {e}。"
+                                    "请严格按 schema 只输出合法 JSON 对象。"
+                                ),
+                            },
+                        ]
+                        continue
+                    raise
+
+                plan.plan = full.plan
+                plan.status = full.status
+                plan.raw = full.raw
                 plan.latency = time.perf_counter() - t_total
                 plan.reasoning = res.reasoning
                 plan.usage = res.usage
                 plan.source = "llm"
+                plan.finish_stream()
                 return plan
-            except (PlanError, json.JSONDecodeError) as e:
-                last_err = e
-                messages = messages + [
-                    {"role": "assistant", "content": res.content},
-                    {
-                        "role": "user",
-                        "content": (
-                            f"上面的输出无效: {e}。"
-                            "请严格按 schema 只输出合法 JSON 对象。"
-                        ),
-                    },
-                ]
-        if isinstance(last_err, DeepSeekError):
-            raise last_err
-        raise PlanError(f"规划失败: {last_err}")
+            if isinstance(last_err, DeepSeekError):
+                raise last_err
+            raise PlanError(f"规划失败: {last_err}")
+        except BaseException as e:
+            if not plan.done_event.is_set():
+                plan.finish_stream(error=e)
+            raise

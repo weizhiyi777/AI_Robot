@@ -12,6 +12,10 @@ from pathlib import Path
 # 必须在 import mujoco 之前设置：headless 环境使用 EGL 离屏渲染
 os.environ.setdefault("MUJOCO_GL", "egl")
 
+from .gpu_render import enable_nvidia_egl
+
+enable_nvidia_egl()
+
 import mujoco
 import numpy as np
 

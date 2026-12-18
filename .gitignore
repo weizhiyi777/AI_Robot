@@ -12,6 +12,10 @@ out/
 
 # 拉取的第三方模型（用 scripts/fetch_assets.sh 获取）
 assets/menagerie/
+# GPU 渲染用户态库（用 scripts/setup_gpu_render.sh 获取）
+assets/nvidia-gl/
+# 本地语音识别模型（用 scripts/setup_asr.sh 获取）
+assets/models/
 
 # IDE / 系统
 .idea/

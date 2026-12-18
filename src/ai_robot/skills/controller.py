@@ -94,6 +94,11 @@ class SkillController:
         self.realtime = False
         self._wall_t0: float | None = None
         self._sim_t0 = 0.0
+        # 等待 LLM 期间的待命微动作（安全小幅摆动，避免画面静止）
+        self.idle_active = False
+        self._idle_base: np.ndarray | None = None
+        self._idle_t = 0.0
+        self._idle_amp = 1.0
 
     def set_realtime(self, enabled: bool) -> None:
         """按仿真时间实时节奏运行（交互演示用）。"""
@@ -180,6 +185,7 @@ class SkillController:
         timeout: float = 8.0,
     ) -> bool:
         """平滑移动到目标末端位姿。gripper: 1=张开, 0=闭合, None=保持。"""
+        self.idle_active = False
         pos = np.asarray(pos, dtype=float)
         quat = np.asarray(quat, dtype=float)
         res = self.ik.solve(self.data.qpos, pos, quat)
@@ -207,6 +213,45 @@ class SkillController:
 
         return self._run_until(done, timeout)
 
+    def hold(self) -> None:
+        """平滑减速并保持当前位置（新指令抢占后的安全待命）。"""
+        self.idle_active = False
+        self.smoother.set_goal(self.smoother.q)
+        self.gripper.set_goal(self.gripper.value)
+
+    # ---- 待命微动作 -------------------------------------------------
+    def start_idle(self, amplitude: float = 1.0) -> None:
+        """从当前关节位置开始小幅呼吸式摆动（仅等待规划时调用）。"""
+        if self.idle_active:
+            return
+        self._idle_base = self.smoother.q.copy()
+        self._idle_t = 0.0
+        self._idle_amp = float(amplitude)
+        self.idle_active = True
+
+    def stop_idle(self) -> None:
+        """停止待命微动作并保持当前位置，准备执行新动作。"""
+        if not self.idle_active:
+            return
+        self.idle_active = False
+        self.smoother.set_goal(self.smoother.q)
+
+    def idle_step(self) -> None:
+        """推进待命微动作一个控制周期（在 tick 前调用，修改关节目标）。"""
+        if not self.idle_active or self._idle_base is None:
+            return
+        self._idle_t += self.dt_ctrl
+        w = 2.0 * np.pi * 0.5  # 0.5Hz 缓慢呼吸
+        s = np.sin(w * self._idle_t)
+        q = self._idle_base.copy()
+        if len(q) >= 4:
+            # 基座关节小幅水平摆动 + 腕部轻微俯仰，幅度仅数毫米级
+            q[0] += self._idle_amp * 0.008 * s
+            q[3] += self._idle_amp * 0.012 * np.sin(
+                w * self._idle_t + 0.7
+            )
+        self.smoother.set_goal(q)
+
     def set_gripper(self, openness: float, timeout: float = 2.0) -> bool:
         """0=完全闭合，1=完全张开（线性平滑变化）。"""
         self.gripper.set_goal(255.0 * float(openness))
@@ -219,6 +264,7 @@ class SkillController:
 
     def go_home(self, timeout: float = 8.0) -> bool:
         """回到模型关键帧 home 姿态并张开夹爪。"""
+        self.idle_active = False
         q_home = self.model.key_qpos[0, self.arm_qpos_adr].copy()
         self.smoother.set_goal(q_home)
         self.gripper.set_goal(255.0)

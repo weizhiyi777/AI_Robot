@@ -59,14 +59,16 @@
 
 > 背景：OpenAI 于 2026-12-14 发布 Skydive（ChatGPT 桌面端实时控屏），核心是"并行流式推理 Agent"——持续视频流输入、感知与执行同时间轴交错、决策间隔约 0.2 秒；社区随后涌现大量 "Skydive 式具身仿真" 项目（Web 控制台 + 看屏操控）。
 
-## 5. 技术栈（起步）
+## 5. 技术栈（现状）
 
-- **仿真**：MuJoCo
+- **仿真**：MuJoCo（物理 500Hz，控制 ~100Hz）
 - **首个场景**：Franka Panda 桌面抓放（pick & place）
-- **交互 / 推流**：FastAPI + WebSocket + 简单 HTML 控制台
-- **端口约束**：远程环境**仅 8080 端口对外可达**，Web 服务固定监听 `0.0.0.0:8080`（必要时可用环境变量覆盖）
-- **模型**：DeepSeek API（支持视觉帧）；先 mock 层
-- **异步**：asyncio + 独立仿真线程
+- **渲染**：离屏 EGL；有 NVIDIA 设备时通过项目内用户态库走 GPU，否则回退 Mesa llvmpipe CPU（详见 M4 文档）
+- **交互 / 推流**：FastAPI + WebSocket + 单页 HTML 控制台 + 双路 MJPEG（1280×960，GPU 默认 15 FPS / CPU 默认 4 FPS）
+- **语音输入**：浏览器 MediaRecorder → `POST /api/asr` → 本地 faster-whisper（默认 medium，GPU float16 / CPU int8）+ 中文规范化 → 自动下发给决策层
+- **端口约束**：远程环境**仅 8080 端口对外可达**，Web 服务固定监听 `0.0.0.0:8080`（可用 `--port` / `AI_ROBOT_PORT` 覆盖）
+- **决策模型**：DeepSeek API（支持多帧视觉输入）；支持 `--mock` 规则回退
+- **异步**：asyncio + 独立仿真线程（MuJoCo 步进/渲染不阻塞 LLM 流式调用）
 - **项目结构**：
 
 ```
@@ -75,14 +77,19 @@ AI_Robot/
 ├── README.md
 ├── docs/
 │   ├── architecture.md
+│   ├── m3-decision-layer.md
+│   ├── m4-web-console.md
+│   ├── roadmap.md
 │   ├── mujoco-overview.md
 │   └── route-b-structured-action.md
+├── scripts/           # setup_env / fetch_assets / setup_gpu_render / setup_asr
+├── assets/            # 模型与依赖（gitignored，脚本拉取）
 └── src/
     └── ai_robot/
-        ├── sim/        # MuJoCo 场景与步进
+        ├── sim/        # MuJoCo 场景、步进、渲染、GPU/EGL 引导
         ├── skills/     # 技能层 / IK / 平滑控制
-        ├── planner/    # 大模型决策层
-        └── server/     # Web 控制台与推流
+        ├── planner/    # 大模型决策层（流式规划/预取/可打断）
+        └── server/     # Web 控制台、推流、ASR、事件/指标
 ```
 
 ## 6. MVP 里程碑
@@ -93,7 +100,9 @@ AI_Robot/
 | **M1** ✅ | MuJoCo 跑起 Panda 场景，相机能出画面 |
 | **M2** ✅ | L1 技能层（IK / 限速 / 平滑）+ 接口：文字指令 → 动作 |
 | **M3** ✅ | 接 DeepSeek 决策层：流式观测 + 动作分块 + 多轮闭环规划 + 可打断 |
-| **M4** | Web 控制台 + 延迟 / 帧率指标面板 |
+| **M4** ✅ | Web 控制台 + 延迟 / 帧率指标面板 + 本地语音输入 + GPU 离屏渲染 |
+| **P4 / M5** ⏳ | 长时记忆：跨指令会话记忆 + 任务内滚动摘要 + 记忆检索 |
+| **P5 / M6** ⏳ | 对话式交互 Agent：意图路由（指令/问答/澄清/控制）+ 多轮对话 + 指代消解 |
 
 ## 7. 已定决策
 
@@ -102,3 +111,14 @@ AI_Robot/
 3. **视觉交互**：Web 控制台（FastAPI + WebSocket + 离屏渲染）。远程 headless 环境无 `DISPLAY`，本地 MuJoCo viewer 无法弹窗；Web 控制台可远程访问，也是后续看屏路线的基础。
 4. **模型接入**：先用 mock 决策层跑通链路，再接 DeepSeek API。
 5. **项目定位**：偏演示 demo，兼顾可扩展性。
+6. **语音链路**：ASR 作为纯前端输入增强（语音→文本），不改变 L2 决策协议；模型仍只吃文本/视觉观测。
+7. **渲染路线**：优先 GPU EGL（不修改容器配置，用户态库放项目目录），不可用时自动回退 CPU，功能不降级。
+
+## 8. 后续演进：长时记忆 + 对话式 Agent
+
+当前 L3 仍是"指令→执行"的固定流水线：每次新指令清空任务历史，所有输入都直接抢占当前动作。下一阶段计划（详见 [roadmap.md](roadmap.md)）：
+
+- **P4 长时记忆**：新增 `memory.py` 持久化跨指令 episode（指令/计划/ops/执行结果/物体状态/失败中断）；任务内保留最近几轮完整 ops + 更早轮次的滚动摘要；按关键词/最近事件检索历史；在 `_build_context` 中以结构化 `memory` 块注入提示词。
+- **P5 对话式交互 Agent（L3）**：在动作规划前增加意图路由与对话管理器：`command`（走现有流式 Planner 保持低延迟）、`question/chat`（用状态+记忆回复，不打断执行）、`clarify`（歧义反问）、`control`（停止/回原点/继续）。支持指代消解（“它/刚才的位置”）、多轮上下文，但所有动作仍必须通过 `validate_op()` 白名单与工作空间护栏。
+
+原则：**先做可靠记忆，再做对话与意图理解**，同时保持 P1 的流式首动作与预取低延迟不被新增链路拖慢。

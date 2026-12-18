@@ -19,6 +19,10 @@ server = [
     "fastapi",
     "uvicorn[standard]",
 ]
+voice = [
+    "faster-whisper",
+    "zhconv",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

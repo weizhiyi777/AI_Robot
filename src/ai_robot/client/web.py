@@ -238,7 +238,7 @@ def _make_handler(
 
         def _handle_post(self) -> None:
             path = urlparse(self.path).path
-            if path not in ("/api/instruction", "/api/stop"):
+            if path not in ("/api/instruction", "/api/stop", "/api/reset"):
                 raise _HTTPError(404, "not found")
             if controller is None:
                 raise _HTTPError(503, "本地 Client 未启用云端控制通道")
@@ -251,6 +251,10 @@ def _make_handler(
                     lambda: controller.send_instruction(text)
                 )
                 self._send_json(200, {"ok": True, "instr_id": instr_id})
+            elif path == "/api/reset":
+                self._read_json(allow_empty=True)
+                self._call_control(controller.reset_scene)
+                self._send_json(200, {"ok": True, "action": "reset"})
             else:
                 self._read_json(allow_empty=True)
                 self._call_control(controller.stop_task)

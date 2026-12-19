@@ -131,6 +131,10 @@ class ControlChannel:
         """请求云端立即停止当前动作并回到待命。"""
         self._submit("stop", {"type": "stop"}, timeout=timeout)
 
+    def reset_scene(self, timeout: float = 10.0) -> None:
+        """请求云端把方块和机械臂重置回场景初始位置。"""
+        self._submit("reset", {"type": "reset"}, timeout=timeout)
+
     def _submit(
         self, kind: str, message: dict[str, Any], *, timeout: float
     ) -> dict[str, Any]:
@@ -268,6 +272,9 @@ class ControlChannel:
             if kind == "session_end":
                 with self._lock:
                     self._session_done = True
+            elif kind == "chat_reset":
+                with self._lock:
+                    self._chat.clear()
             elif kind == "chat":
                 item = {
                     "role": str(msg.get("role", "agent")),

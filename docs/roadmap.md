@@ -168,3 +168,24 @@ L3 InteractionAgent（对话管理 + 意图路由 + 记忆检索）
 2. **保持实时链路**：P1 的流式规划、预取、平滑打断不能因新增层退化；明确指令尽量走零额外延迟路径。
 3. **安全护栏不绕过**：对话层不能直接生成机器人运动，所有动作必须经 `validate_op()`。
 4. **可观测**：记忆命中、意图判定、澄清原因都写入事件日志与指标，便于调试。
+
+## 6. 后续优化：降低 DeepSeek 观测与动作的几何负担（待实施）
+
+**动机**：当前结构化观测直接给模型 `ee_pos/ee_quat/joint_pos/joint_vel` 与物体世界坐标，System Prompt 约 1500 token 解释坐标系、偏移量与工作空间；模型需要自己做空间关系推断和坐标算术，对 LLM 不友好，token 消耗和出错概率偏高。
+
+**目标**：让 L2 只做语义决策，几何计算和坐标校验收回代码层。
+
+- **观测瘦身**：默认移除 `joint_pos/joint_vel/ee_quat`（保留给 L1 与调试面板）；补充语义状态：`holding`、`gripper_open`、`at_home`、`red_block.in_bin`、`last_result` 等。
+- **语义场景关系**：由代码预计算并注入，例如 `red_block: on_table, in_front_of_blue_bin, 0.30m away`；仅保留少量锚点坐标（`red_block_xy`、`blue_bin_xy`、`table_z`）供兜底。
+- **语义化 op**：在现有 `pick/place/pick_and_place/home/flip/wait/move_to` 基础上增加：
+  - `place_relative(ref, direction, distance?)`（如放到蓝箱左/前/后/右，偏移和释放/抬起由技能层完成）
+  - `place_at(target)`（如命名锚点 `table_corner_front_left`）
+  - `return_to_start`（回到任务开始时方块位置）
+  - `move_to` 保留为自定义位姿兜底。
+- **精简 System Prompt**：从约 1500 token 压缩到只描述语义动作、输出 JSON 格式与安全约束；保持稳定前缀以命中 prompt cache。
+- **可选**：评估 DeepSeek function calling / tools 输出结构化 op，减少“只输出 JSON”类提示约束。
+- **兼容与验收**：
+  - 原有 `move_to` 与 `--mock` 行为不回归，旧 observation 字段可保留兼容开关；
+  - 语义动作与手工 `move_to` 轨迹结果一致；
+  - 单轮 prompt token 明显下降，首动作延迟不高于当前中位数（约 1s）；
+  - 增加语义 op 的单测与端到端抓放回归。

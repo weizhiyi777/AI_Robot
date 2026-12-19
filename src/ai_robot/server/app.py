@@ -350,6 +350,17 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                     await send_json(
                         {"type": "ack", "ok": True, "action": "stop"}
                     )
+                elif mtype == "reset":
+                    try:
+                        await asyncio.to_thread(session.reset_scene)
+                    except Exception as e:
+                        await send_json(
+                            {"type": "ack", "ok": False, "error": str(e)}
+                        )
+                        continue
+                    await send_json(
+                        {"type": "ack", "ok": True, "action": "reset"}
+                    )
                 elif mtype == "snapshot":
                     await send_json(session.snapshot())
                 elif mtype == "ping":

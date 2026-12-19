@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import queue
+import re
 import sys
 import threading
 import time
@@ -50,6 +51,12 @@ from .deepseek import (
     PlanningCancelled,
 )
 from .executor import PlanExecutor
+from .interaction import (
+    INTENT_SYSTEM_PROMPT,
+    classify_intent,
+    normalize,
+    parse_intent_output,
+)
 from .mock import mock_plan
 from .observation import (
     Observation,
@@ -70,6 +77,7 @@ class PlannerAgent:
         vision_hz: float = 3.0,
         vision_frames: int = 2,
         max_rounds: int = 10,
+        max_retries: int = 2,
         video_path=None,
         video_fps: int = 20,
         video_view: str = "both",
@@ -97,6 +105,7 @@ class PlannerAgent:
         self.vision_hz = max(0.1, float(vision_hz))
         self.vision_frames = max(1, int(vision_frames))
         self.max_rounds = max(1, int(max_rounds))
+        self.max_retries = max(0, int(max_retries))
 
         self.model = build_task_model()
         self.sim = PandaSim(model=self.model)
@@ -206,12 +215,22 @@ class PlannerAgent:
         self._task_initial_cube: list[float] | None = None
         self._task_history: list[dict] = []
         self._task_complete = True
+        self._task_status = "idle"  # idle/running/holding/done/failed/stopped/interrupted
+        self._task_retries = 0
+        self._task_failure: dict | None = None
+        self._task_hold_required = False
+        self._hold_last_check = 0.0
+        self._chat_history: deque[dict] = deque(maxlen=80)
+        self._chat_reply_lock = threading.Lock()
         # 多轮/预取状态：round -> planning/executing/prefetching/queued/pending
         self._round_state: dict[int, str] = {}
         self._retry_counts: dict[int, int] = {}
         # 当前进行中的 LLM 请求取消事件
         self._llm_lock = threading.Lock()
         self._active_llm_cancel: threading.Event | None = None
+        # 场景重置请求（由仿真主循环在安全点执行）
+        self._reset_requested = threading.Event()
+        self._reset_ack = threading.Event()
 
     # ---- 工作计数 --------------------------------------------------
     def _enqueue(self, item: dict) -> None:
@@ -264,6 +283,26 @@ class PlannerAgent:
             self.event_cb(ev)
         except Exception:
             pass
+
+    def _chat(self, role: str, text: str) -> None:
+        """向控制台/本地页面广播一条对话消息，并记入对话历史。"""
+        text = str(text)
+        self._chat_history.append(
+            {
+                "role": role,
+                "text": text,
+                "sim_time": round(float(self.sim.data.time), 3),
+                "wall_time": round(time.time(), 3),
+            }
+        )
+        self._emit(
+            "chat",
+            role=role,
+            text=text,
+            wall_time=round(time.time(), 3),
+        )
+        if role == "agent":
+            self.log(f"[L3] Agent: {text}")
 
     def _on_op_start(
         self, plan: Plan, i: int, total: int, op: dict
@@ -395,6 +434,11 @@ class PlannerAgent:
     def _on_tick(self, _ctrl) -> None:
         t = float(self.sim.data.time)
 
+        # 持续夹持/举起类任务：监控方块是否掉落
+        if self._task_status == "holding" and t + 1e-9 >= self._hold_last_check:
+            self._hold_last_check = t + 0.2
+            self._check_hold(t)
+
         # 本地渲染客户端的状态快照（无图像，几十字节到几百字节）
         if self.state_cb is not None and t + 1e-9 >= self._next_state_t:
             self._emit_state(t)
@@ -487,11 +531,31 @@ class PlannerAgent:
             lines.append("已执行轮次历史:")
             for h in history:
                 ops_s = json.dumps(h.get("ops", []), ensure_ascii=False)
-                lines.append(
+                line = (
                     f"- 第{h['round']}轮: {h.get('plan', '')} | "
                     f"ops={ops_s} | 本轮status={h.get('status')} | "
                     f"执行后红方块位置={h.get('cube_pos_after')}"
                 )
+                if h.get("error"):
+                    line += f" | 失败原因={h['error']}"
+                if h.get("gripper_open") is not None:
+                    line += f" | 夹爪开合={h['gripper_open']}"
+                lines.append(line)
+            last = history[-1]
+            if last.get("status") == "error":
+                lines.append(
+                    "【失败恢复】上一轮执行失败，当前观测是失败后的真实状态。"
+                    f"失败原因: {last.get('error')}。请据此调整策略"
+                    "（例如换一个可达位置、分步执行、先 home 再重试或改变夹爪操作），"
+                    "不要原样重复上一轮导致失败的动作。"
+                )
+                if "IK 未收敛" in str(last.get("error") or ""):
+                    lines.append(
+                        "【IK 提示】目标接近或超出臂展：搬运高度 z=0.42 时"
+                        "要求 hypot(x,y)≤0.71；远侧桌角请降到 z≈0.30–0.34 或选"
+                        "可达桌角（如 (0.68,±0.36) / 近侧 (0.27,±0.40)），"
+                        "不要只把坐标微调几厘米继续在高处尝试。"
+                    )
         else:
             lines.append("已执行轮次历史: 无（这是第 1 轮）")
         if in_progress:
@@ -610,6 +674,7 @@ class PlannerAgent:
     def _prefetch_failed(self, iid: int, round_no: int) -> None:
         """预取失败：回退为常规续规划（带重试上限）。"""
         need = False
+        exhausted = False
         with self._task_lock:
             if (
                 iid != self._task_id
@@ -629,9 +694,18 @@ class PlannerAgent:
                 )
                 self._errored = True
                 self._task_complete = True
-                return
-            self._round_state[round_no] = "pending"
-            need = True
+                self._task_status = "failed"
+                exhausted = True
+            else:
+                self._round_state[round_no] = "pending"
+                need = True
+        if exhausted:
+            self._chat(
+                "agent",
+                "规划连续失败，已停止重试。你可以说「继续」让我重新规划，"
+                "或换一种说法。",
+            )
+            return
         if need:
             self.log(
                 f"[L2] 指令#{iid} 回退常规续规划第{round_no}轮"
@@ -643,6 +717,116 @@ class PlannerAgent:
                     "round": round_no,
                 }
             )
+
+    def _record_task_failure(
+        self,
+        iid: int,
+        round_no: int,
+        *,
+        plan_text: str,
+        ops: list[dict],
+        error_text: str,
+    ) -> dict:
+        """把失败轮次写入任务历史，并决定自动重试还是通知用户。"""
+        obs = self.stream.latest()
+        cube = None
+        gripper = None
+        if obs is not None:
+            cube = [
+                round(float(v), 4)
+                for v in obs.data["objects"]["red_block"]["pos"]
+            ]
+            gripper = obs.data["robot"].get("gripper_open")
+        with self._task_lock:
+            if (
+                iid != self._task_id
+                or iid != self._latest_user_id
+                or self._task_complete
+            ):
+                return {"action": "ignore"}
+            entry = {
+                "round": round_no,
+                "plan": plan_text,
+                "ops": [dict(o) for o in ops],
+                "status": "error",
+                "error": str(error_text)[:300],
+                "cube_pos_after": cube,
+                "gripper_open": gripper,
+                "time": round(float(self.sim.data.time), 2),
+            }
+            self._task_history.append(entry)
+            self._task_failure = entry
+            used = self._task_retries
+            if used < self.max_retries:
+                self._task_retries += 1
+                next_round = round_no + 1
+                self._round_state[next_round] = "pending"
+                return {
+                    "action": "retry",
+                    "round": next_round,
+                    "attempt": self._task_retries,
+                    "max": self.max_retries,
+                }
+            self._task_complete = True
+            self._task_status = "failed"
+            self._errored = True
+            return {
+                "action": "failed",
+                "attempts": used,
+                "max": self.max_retries,
+            }
+
+    def _after_task_failure(
+        self, iid: int, reason: str, result: dict
+    ) -> None:
+        action = result.get("action")
+        short = reason.replace("\n", " ")[:160]
+        if action in ("retry", "failed"):
+            # 失败时丢弃可能已预取的下一轮计划，避免继续执行旧策略。
+            self._cancel_active_llm()
+            self.executor.clear_pending()
+        if action == "retry":
+            attempt = int(result.get("attempt", 1))
+            total = int(result.get("max", 0))
+            self.log(
+                f"[L3] 指令#{iid} 执行失败，自动重试 "
+                f"({attempt}/{total}): {short}"
+            )
+            self._chat(
+                "agent",
+                f"遇到问题：{short}。正在自动重试（{attempt}/{total}）…",
+            )
+            self._enqueue(
+                {
+                    "kind": "recover",
+                    "instr_id": iid,
+                    "round": int(result["round"]),
+                }
+            )
+        elif action == "failed":
+            attempts = int(result.get("attempts", 0))
+            total = int(result.get("max", 0))
+            self.log(
+                f"[L3] 指令#{iid} 自动重试 {attempts}/{total} 次仍失败: {short}"
+            )
+            self._chat(
+                "agent",
+                f"执行失败：{short}。已自动重试 {attempts}/{total} 次仍未成功。"
+                "你可以说「继续」让我再试一次，或换一种说法/目标。",
+            )
+
+    def _handle_plan_failure(
+        self, iid: int, round_no: int, text: str, e: Exception
+    ) -> None:
+        reason = f"规划失败: {type(e).__name__}: {e}"
+        res = self._record_task_failure(
+            iid,
+            round_no,
+            plan_text="",
+            ops=[],
+            error_text=reason,
+        )
+        self._after_task_failure(iid, reason, res)
 
     def _maybe_request_prefetch(self, plan: Plan) -> None:
         """当前轮已定稿且正在执行时，后台预取下一轮规划。"""
@@ -717,7 +901,7 @@ class PlannerAgent:
                         f"(指令#{iid} 第{round_no}轮)"
                     )
                     return
-        elif kind == "continue":
+        elif kind in ("continue", "recover"):
             with self._task_lock:
                 if (
                     iid != self._task_id
@@ -743,6 +927,7 @@ class PlannerAgent:
                 with self._task_lock:
                     if iid == self._task_id:
                         self._task_complete = True
+                        self._task_status = "failed"
                 return
             with self._task_lock:
                 self._task_id = iid
@@ -752,6 +937,10 @@ class PlannerAgent:
                 )
                 self._task_history = []
                 self._task_complete = False
+                self._task_status = "running"
+                self._task_retries = 0
+                self._task_failure = None
+                self._task_hold_required = self._needs_hold(text)
                 self._round_state = {1: "planning"}
                 self._retry_counts = {}
                 initial = list(self._task_initial_cube)
@@ -850,10 +1039,7 @@ class PlannerAgent:
             if kind == "prefetch":
                 self._prefetch_failed(iid, round_no)
             else:
-                self._errored = True
-                with self._task_lock:
-                    if iid == self._task_id:
-                        self._task_complete = True
+                self._handle_plan_failure(iid, round_no, text, e)
             return
         finally:
             self._end_llm_call(ev)
@@ -909,6 +1095,7 @@ class PlannerAgent:
             instr_id=plan.instr_id,
             prefetched=plan.prefetched,
         )
+        exec_error: str | None = None
         try:
             status = self.executor.execute(plan)
         except Interrupted:
@@ -925,10 +1112,11 @@ class PlannerAgent:
             )
         except Exception as e:
             status = "error"
+            exec_error = f"{type(e).__name__}: {e}"
             self.log(
                 f"[L1] 计划 v{plan.version} "
                 f"(指令#{plan.instr_id} 第{self._current_round}轮) "
-                f"执行出错: {type(e).__name__}: {e}"
+                f"执行出错: {exec_error}"
             )
         finally:
             plan.executing = False
@@ -947,12 +1135,14 @@ class PlannerAgent:
                     plan.instr_id,
                     plan.round_index or self._current_round,
                 )
-            else:
-                self._errored = True
 
         cube = self.sim.get_body_pos("cube")
         inside = cube_in_bin(self.sim)
         need_continue = False
+        note_done = False
+        note_holding = False
+        note_max_rounds = False
+        failure_payload: tuple[int, int, str, list[dict], str] | None = None
         with self._task_lock:
             if (
                 plan.instr_id == self._task_id
@@ -983,6 +1173,8 @@ class PlannerAgent:
                             )
                             self._errored = True
                             self._task_complete = True
+                            self._task_status = "failed"
+                            note_max_rounds = True
                         else:
                             next_round = self._current_round + 1
                             state = self._round_state.get(next_round)
@@ -1001,8 +1193,57 @@ class PlannerAgent:
                                 "status=in_progress，视为任务结束"
                             )
                         self._task_complete = True
+                        if self._task_hold_required and plan.ops:
+                            self._task_status = "holding"
+                            note_holding = True
+                        elif plan.ops:
+                            self._task_status = "done"
+                            note_done = True
+                        else:
+                            self._task_status = "done"
+                            self._chat(
+                                "agent",
+                                "本轮没有执行任何动作"
+                                + (
+                                    f"：{plan.plan}"
+                                    if plan.plan
+                                    else "。"
+                                )
+                                + self._scene_brief(),
+                            )
                 elif status == "error" and not prefetch_retry:
-                    self._task_complete = True
+                    failure_payload = (
+                        plan.instr_id,
+                        plan.round_index or self._current_round,
+                        plan.plan,
+                        [dict(o) for o in plan.ops],
+                        exec_error or "执行失败",
+                    )
+
+        if note_done:
+            self._chat("agent", "动作已执行完成。" + self._scene_brief())
+        if note_holding:
+            self._chat(
+                "agent",
+                "已夹起红方块并进入持续夹持监控，我会一直盯着它是否掉落。"
+                + self._scene_brief(),
+            )
+        if note_max_rounds:
+            self._chat(
+                "agent",
+                f"已达到最大轮次 {self.max_rounds}，任务仍未完成，"
+                "已停止续规划。",
+            )
+        if failure_payload is not None:
+            iid_f, round_f, plan_text_f, ops_f, err_f = failure_payload
+            res_f = self._record_task_failure(
+                iid_f,
+                round_f,
+                plan_text=plan_text_f,
+                ops=ops_f,
+                error_text=err_f,
+            )
+            self._after_task_failure(iid_f, err_f, res_f)
 
         self._phase = (
             f"r{self._current_round} v{plan.version} {status}"
@@ -1050,8 +1291,446 @@ class PlannerAgent:
             )
         return status
 
+    # ---- L3 轻量交互与任务恢复 ------------------------------------
+    @staticmethod
+    def _needs_hold(text: str) -> bool:
+        return bool(
+            re.search(
+                r"(举起来|举着|拿着|夹住|握住|别让它掉|不要让它掉|"
+                r"别掉|不要掉|保持.*(夹|举|拿|握)|"
+                r"一直.*(举|拿|夹|握)|持续.*(举|拿|夹|握))",
+                str(text or ""),
+            )
+        )
+
+    def _scene_brief(self) -> str:
+        obs = self.stream.latest()
+        if obs is None:
+            return "当前暂无观测。"
+        data = obs.data
+        cube = [round(float(v), 3) for v in data["objects"]["red_block"]["pos"]]
+        robot = data.get("robot") or {}
+        hand = [round(float(v), 3) for v in (robot.get("ee_pos") or [])]
+        gripper = robot.get("gripper_open")
+        inside = self._cube_in_bin_from_obs(data)
+        on_table = bool(cube and cube[2] <= TABLE_TOP_Z + 0.06)
+        held = bool(
+            cube
+            and cube[2] > TABLE_TOP_Z + 0.06
+            and (gripper is None or float(gripper) < 0.8)
+        )
+        gtxt = (
+            f"{float(gripper):.2f}" if gripper is not None else "未知"
+        )
+        return (
+            f"红方块位置={cube}；{'在蓝箱内' if inside else '不在蓝箱内'}；"
+            f"{'在桌面上' if on_table else '离开桌面'}；"
+            f"{'疑似被夹持/举起' if held else '当前未被夹持'}；"
+            f"夹爪开合={gtxt}；末端位置={hand}；阶段={self._phase}。"
+        )
+
+    def _state_brief(self) -> str:
+        with self._task_lock:
+            goal = self._task_instruction
+            status = self._task_status
+            round_no = self._current_round
+            retries = self._task_retries
+            failure = dict(self._task_failure) if self._task_failure else None
+            hist = [
+                {
+                    "round": h.get("round"),
+                    "plan": h.get("plan"),
+                    "ops": [o.get("op") for o in h.get("ops", [])],
+                    "status": h.get("status"),
+                    "error": h.get("error"),
+                }
+                for h in self._task_history[-5:]
+            ]
+        lines = [
+            f"当前/最近任务: {goal or '无'}",
+            f"任务状态: {status}；当前轮次: {round_no}；"
+            f"自动重试: {retries}/{self.max_retries}；"
+            f"是否需要持续夹持: {'是' if self._task_hold_required else '否'}",
+        ]
+        if failure:
+            lines.append(
+                f"最后失败: 第{failure.get('round')}轮 {failure.get('error')}"
+            )
+        if hist:
+            lines.append("最近历史: " + json.dumps(hist, ensure_ascii=False))
+        lines.append("真实场景状态: " + self._scene_brief())
+        return "\n".join(lines)
+
+    def _answer_conversation(self, text: str) -> None:
+        """用真实状态 + 最近对话回答用户提问（不触发动作）。"""
+        with self._chat_reply_lock:
+            try:
+                with self._task_lock:
+                    history = [
+                        {
+                            "role": m.get("role"),
+                            "text": m.get("text"),
+                        }
+                        for m in list(self._chat_history)[-14:]
+                    ]
+                if self.planner is not None:
+                    system = (
+                        "你是 AI_Robot 机器人的交互 Agent。请严格依据下面提供的"
+                        "真实机器人状态、任务记录和最近对话，用简洁、自然的中文"
+                        "回答用户。不要编译或编造状态里没有的信息；不要输出动作"
+                        " JSON，也不要假装执行动作。若用户问方块是否掉了/在哪/"
+                        "任务是什么，要直接对比真实场景状态作答；若真实状态与"
+                        "之前说的不一致，要明确指出并说明可能原因。\n\n"
+                        + self._state_brief()
+                    )
+                    msgs: list[dict] = [
+                        {"role": "system", "content": system}
+                    ]
+                    for m in history:
+                        role = (
+                            "user" if m.get("role") == "user" else "assistant"
+                        )
+                        content = str(m.get("text") or "")[:800]
+                        if content:
+                            msgs.append(
+                                {"role": role, "content": content}
+                            )
+                    res = self.planner.client.chat_text(
+                        msgs, max_tokens=400
+                    )
+                    reply = (res.content or "").strip()
+                    if not reply:
+                        reply = self._answer_status()
+                else:
+                    reply = self._answer_status()
+            except Exception as e:
+                self.log(
+                    f"[L3] 对话回复失败: {type(e).__name__}: {e}"
+                )
+                reply = self._answer_status()
+        self._chat("agent", reply)
+
+    def _check_hold(self, t: float) -> None:
+        """持续夹持任务监控：方块离开夹爪掉落时通知用户。"""
+        cube = self.sim.get_body_pos("cube")
+        cube_z = float(cube[2])
+        if cube_z > TABLE_TOP_Z + 0.06:
+            return
+        obs = self.stream.latest()
+        gripper = None
+        if obs is not None:
+            gripper = obs.data["robot"].get("gripper_open")
+        with self._task_lock:
+            if self._task_status != "holding":
+                return
+            self._task_status = "failed"
+            self._task_complete = True
+            self._errored = True
+            err = "红方块已掉落（不再被夹持/离开桌面）"
+            entry = {
+                "round": self._current_round,
+                "plan": "持续夹持监控",
+                "ops": [],
+                "status": "error",
+                "error": err,
+                "cube_pos_after": [round(float(v), 4) for v in cube],
+                "gripper_open": gripper,
+                "time": round(t, 2),
+            }
+            self._task_history.append(entry)
+            self._task_failure = entry
+        self.log(
+            f"[L3] 检测到红方块掉落: cube={np.round(cube, 4).tolist()} "
+            f"t={t:.2f}s"
+        )
+        self._chat(
+            "agent",
+            f"检测到红方块已经掉落（当前位置 "
+            f"{[round(float(v), 3) for v in cube]}）。"
+            "持续夹持任务失败。你可以说「继续」让我重新抓起。",
+        )
+        self._emit(
+            "hold_failed",
+            cube=[round(float(v), 4) for v in cube],
+        )
+
+    def _answer_status(self) -> str:
+        with self._task_lock:
+            goal = self._task_instruction
+            status = self._task_status
+            round_no = self._current_round
+            retries = self._task_retries
+            failure = dict(self._task_failure) if self._task_failure else None
+        tail = " " + self._scene_brief()
+        if not goal or status == "idle":
+            return "当前还没有任务。" + tail
+        if status == "running":
+            text = (
+                f"正在执行任务「{goal}」，当前第 {round_no} 轮，"
+                f"阶段 {self._phase}。"
+            )
+            if retries:
+                text += f" 已自动重试 {retries}/{self.max_retries} 次。"
+        elif status == "holding":
+            text = f"正在保持夹持：任务「{goal}」，我会持续监控方块是否掉落。"
+        elif status == "done":
+            text = f"任务「{goal}」已经结束。"
+        elif status == "failed":
+            err = (failure or {}).get("error") or "未知错误"
+            text = (
+                f"任务「{goal}」执行失败（{err}）。"
+                f"已自动重试 {retries}/{self.max_retries} 次仍未成功。"
+                "你可以说「继续」让我再试，或换一种说法/目标。"
+            )
+        elif status == "stopped":
+            err = (failure or {}).get("error")
+            text = f"任务「{goal}」已被停止。"
+            if err:
+                text += f" 停止前最后错误：{err}。"
+            text += " 可以说「继续」恢复。"
+        elif status == "interrupted":
+            text = f"任务「{goal}」被新指令打断了。"
+        else:
+            text = f"任务「{goal}」状态：{status}。"
+        return text + tail
+
+    @staticmethod
+    def _answer_help() -> str:
+        return (
+            "我可以执行自然语言机器人指令（如「把方块放进箱子」），"
+            "任务失败时会自动有限次重试；也可以说「继续」恢复失败/停止的任务，"
+            "或问「现在到哪了」查看进度。随时输入「停」「停止」可立即中止当前动作。"
+        )
+
+    def _resume_current_task(self, user_text: str) -> int:
+        with self._task_lock:
+            goal = self._task_instruction
+            status = self._task_status
+            running = (not self._task_complete) and status == "running"
+            history_len = len(self._task_history)
+        if running:
+            self._chat(
+                "agent",
+                f"任务正在执行中：{goal}。无需「继续」；"
+                "如需改目标请直接发送新指令。",
+            )
+            return self._instruction_id
+        if status == "holding":
+            self._chat(
+                "agent",
+                f"当前正在持续夹持任务「{goal}」中，我会继续监控；"
+                + self._scene_brief(),
+            )
+            return self._instruction_id
+        if not goal or status == "idle":
+            self._chat("agent", "当前没有可以继续的任务，请先告诉我要做什么。")
+            return self._instruction_id
+        if status == "done":
+            self._chat(
+                "agent",
+                f"上一个任务已经完成：{goal}。如需重新执行，请直接发送任务指令。",
+            )
+            return self._instruction_id
+
+        self._instruction_id += 1
+        iid = self._instruction_id
+        if self._initial_id == 0:
+            self._initial_id = iid
+        self._latest_user_id = iid
+        self._has_received_instruction = True
+        self._current_instruction = goal
+        now = time.perf_counter()
+        self._submit_wall[iid] = now
+        if len(self._submit_wall) > 20:
+            for k in sorted(self._submit_wall)[:-20]:
+                self._submit_wall.pop(k, None)
+        if self.executor.busy:
+            self._interrupt_started_wall = now
+        self._current_op = None
+        round_no = history_len + 1
+        with self._task_lock:
+            self._task_id = iid
+            self._task_complete = False
+            self._task_status = "running"
+            self._task_retries = 0
+            self._task_hold_required = self._needs_hold(goal)
+            self._errored = False
+            self._round_state = {round_no: "pending"}
+            self._retry_counts = {}
+        self.log(
+            f"[L3] 指令#{iid}: 继续任务「{goal}」（用户输入: {user_text}）"
+        )
+        self._emit("instruction", instr_id=iid, text=user_text)
+        self._cancel_active_llm()
+        self.executor.clear_pending()
+        self.executor.request_cancel()
+        self._chat(
+            "agent",
+            f"好的，继续执行未完成的任务：{goal}。"
+            "我会结合失败记录和当前状态重新规划。",
+        )
+        self._enqueue(
+            {"kind": "recover", "instr_id": iid, "round": round_no}
+        )
+        return iid
+
+    # ---- 场景重置 --------------------------------------------------
+    def reset_scene(self, timeout: float = 5.0) -> bool:
+        """请求在仿真线程安全点重置场景；等待完成（供云端控制通道调用）。"""
+        self._reset_ack.clear()
+        self._reset_requested.set()
+        # 打断正在执行的动作/LLM/预取，让仿真主循环尽快回到安全检查点
+        self._cancel_active_llm()
+        self.executor.clear_pending()
+        self.executor.request_cancel()
+        return bool(self._reset_ack.wait(max(0.1, float(timeout))))
+
+    def _perform_scene_reset(self) -> None:
+        """在仿真主线程把场景、任务状态和控制器恢复到初始状态。"""
+        self._cancel_active_llm()
+        self.executor.reset()
+
+        # 清空排队的旧工作项（含过期预取/续规划）
+        while True:
+            try:
+                self._instruction_queue.get_nowait()
+            except queue.Empty:
+                break
+        with self._work_lock:
+            self._pending_work = 0
+
+        # 作废旧任务，回到 idle
+        with self._task_lock:
+            self._instruction_id += 1
+            iid = self._instruction_id
+            self._latest_user_id = iid
+            self._task_id = iid
+            self._task_instruction = ""
+            self._task_initial_cube = None
+            self._task_history = []
+            self._task_complete = True
+            self._task_status = "idle"
+            self._task_retries = 0
+            self._task_failure = None
+            self._task_hold_required = False
+            self._hold_last_check = 0.0
+            self._round_state.clear()
+            self._retry_counts.clear()
+            self._chat_history.clear()
+
+        self._current_instruction = ""
+        self._current_round = 0
+        self._current_op = None
+        self._last_plan_summary = None
+        self._last_plan_end_wall = None
+        self._last_plan_end_instr = 0
+        self._last_plan_end_round = 0
+        self._interrupt_started_wall = None
+        self._submit_wall.clear()
+        with self._metrics_lock:
+            self._metrics = {
+                "decision_latency_ms": None,
+                "first_action_latency_ms": None,
+                "round_gap_ms": None,
+                "interrupt_response_ms": None,
+                "tokens_total": 0,
+                "plans": 0,
+            }
+
+        # 仿真与控制器回到 home
+        self.sim.reset()
+        self.ctrl.reset()
+        self._phase = "idle"
+        self._errored = False
+        self._next_obs_t = 0.0
+        self._next_img_t = 0.0
+        self._next_stream_t = 0.0
+        self._next_state_t = 0.0
+        self._next_video_t = 0.0
+        self._last_jpeg = None
+        self._last_img_time = 0.0
+        self._vision_frames_buf.clear()
+
+        # 推进一个控制周期，立即产生 home 观测和渲染状态
+        self.ctrl.tick(1)
+        cube = self.sim.get_body_pos("cube")
+        self.log(
+            "[L3] 场景已重置: 机器人回到初始位姿，任务状态=idle | "
+            f"cube={np.round(cube, 4).tolist()} "
+            f"t={self.sim.data.time:.2f}s"
+        )
+        # 通知服务端/客户端清空对话记录，保持纯初始界面
+        self._emit("chat_reset")
+        self._emit("scene_reset", cube=[round(float(v), 4) for v in cube])
+
+    def _classify_intent(self, text: str) -> str:
+        """优先用大模型做意图分类；不可用或解析失败时回退规则。"""
+        if self.planner is not None:
+            try:
+                res = self.planner.client.chat_text(
+                    [
+                        {
+                            "role": "system",
+                            "content": INTENT_SYSTEM_PROMPT,
+                        },
+                        {
+                            "role": "user",
+                            "content": str(text)[:1500],
+                        },
+                    ],
+                    max_tokens=80,
+                    temperature=0.0,
+                    json_mode=True,
+                )
+                intent = parse_intent_output(res.content)
+                if intent is not None:
+                    self.log(
+                        f"[L3] 意图识别: {intent} | 来源=DeepSeek"
+                        f" | 延迟={res.latency:.2f}s"
+                    )
+                    return intent
+                self.log(
+                    "[L3] 意图识别输出无法解析，回退规则: "
+                    f"{res.content[:120]!r}"
+                )
+            except Exception as e:
+                self.log(
+                    "[L3] 意图识别失败，回退规则: "
+                    f"{type(e).__name__}: {e}"
+                )
+        else:
+            self.log("[L3] 意图识别: 使用规则兜底（未启用大模型）")
+        return classify_intent(text)
+
     # ---- 外部接口 --------------------------------------------------
     def submit_instruction(self, text: str) -> int:
+        text = str(text).strip()
+        if not text:
+            raise ValueError("指令不能为空")
+        # 先显示用户消息，再做意图分类（大模型调用需要几百毫秒）
+        self._chat("user", text)
+        intent = self._classify_intent(text)
+        if intent == "help":
+            self._chat("agent", self._answer_help())
+            return self._instruction_id
+        if intent == "status":
+            self._chat("agent", self._answer_status())
+            return self._instruction_id
+        if intent == "chat":
+            # 自然语言提问/追问：不触发动作，结合真实状态异步回答。
+            self.log(f"[L3] 对话: {text}")
+            threading.Thread(
+                target=self._answer_conversation,
+                args=(text,),
+                name="ai-robot-chat",
+                daemon=True,
+            ).start()
+            return self._instruction_id
+        if intent == "control":
+            return self.stop_current_task(f"用户指令控制: {text}")
+        if intent == "resume":
+            return self._resume_current_task(text)
+
         self._instruction_id += 1
         iid = self._instruction_id
         if self._initial_id == 0:
@@ -1068,6 +1747,9 @@ class PlannerAgent:
         if self.executor.busy:
             self._interrupt_started_wall = now
         self._current_op = None
+        with self._task_lock:
+            if not self._task_complete and self._task_instruction:
+                self._task_status = "interrupted"
         self.log(f"[L3] 指令#{iid}: {text}")
         self._emit("instruction", instr_id=iid, text=text)
         # 立即抢占：取消在途 LLM 请求、清掉旧预取、打断当前动作
@@ -1089,10 +1771,21 @@ class PlannerAgent:
         self.executor.request_cancel()
         with self._task_lock:
             self._task_complete = True
+            if self._task_instruction:
+                self._task_status = "stopped"
             self._round_state.clear()
         self._current_op = None
         self.log(f"[L3] {reason} (指令#{iid}) → 已停止并保持待命")
         self._emit("stopped", instr_id=iid, reason=reason)
+        self._chat(
+            "agent",
+            "已停止当前任务并保持待命。"
+            + (
+                f"原任务「{self._task_instruction}」可在需要时说「继续」恢复。"
+                if getattr(self, "_task_instruction", "")
+                else ""
+            ),
+        )
         return iid
 
     @staticmethod
@@ -1111,6 +1804,11 @@ class PlannerAgent:
         obs = self.stream.latest()
         with self._task_lock:
             task_complete = self._task_complete
+            task_status = self._task_status
+            task_retries = self._task_retries
+            task_failure = (
+                dict(self._task_failure) if self._task_failure else None
+            )
             round_state = dict(self._round_state)
             history_len = len(self._task_history)
         with self._metrics_lock:
@@ -1123,6 +1821,12 @@ class PlannerAgent:
             "round": self._current_round,
             "instruction": self._current_instruction,
             "task_complete": task_complete,
+            "task_status": task_status,
+            "task_retries": task_retries,
+            "max_retries": self.max_retries,
+            "task_error": (
+                task_failure.get("error") if task_failure else None
+            ),
             "planner_busy": bool(self._planner_busy),
             "executor_busy": bool(self.executor.busy),
             "pending_work": pending,
@@ -1220,6 +1924,13 @@ class PlannerAgent:
             ).start()
 
         while not self._stop.is_set():
+            if self._reset_requested.is_set():
+                try:
+                    self._perform_scene_reset()
+                finally:
+                    self._reset_requested.clear()
+                    self._reset_ack.set()
+                continue
             if (
                 not interactive
                 and self._has_received_instruction
@@ -1310,6 +2021,12 @@ def main() -> None:
         help="单个任务最多自动续规划轮数（默认 10）",
     )
     parser.add_argument(
+        "--max-retries",
+        type=int,
+        default=2,
+        help="执行/规划失败后自动重试次数（默认 2）",
+    )
+    parser.add_argument(
         "--video",
         default=None,
         help="录成 MP4 的路径，如 artifacts/m3_demo.mp4",
@@ -1351,6 +2068,7 @@ def main() -> None:
         vision_hz=args.vision_hz,
         vision_frames=args.vision_frames,
         max_rounds=args.max_rounds,
+        max_retries=args.max_retries,
         video_path=args.video,
         video_fps=args.video_fps,
         video_view=args.video_view,

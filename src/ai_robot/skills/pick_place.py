@@ -27,6 +27,11 @@ from .ik import mat_to_quat, top_down_quat
 LIFT_Z = TABLE_TOP_Z + 0.20   # 搬运高度（TCP z ≈ 0.42）
 PLACE_Z = TABLE_TOP_Z + 0.09  # 释放高度（TCP z ≈ 0.31，略高于箱沿）
 APPROACH_DZ = 0.10            # 抓取前在方块上方 10cm
+# 路点连续通过（blend）：进入容差圈后不等待完全停稳，直接切下一目标
+BLEND_TOL = 0.018
+BLEND_ROT_TOL = 0.05
+PICK_SETTLE_WAIT = 0.15       # 夹爪闭合后让接触稳定的短暂等待
+PLACE_RELEASE_WAIT = 0.25     # 松开后等待手指离开方块，随后边抬升边继续张开
 
 
 def cube_in_bin(sim: PandaSim) -> bool:
@@ -55,18 +60,43 @@ class PickPlaceSkill:
         quat = top_down_quat(yaw)
         above_cube = cube + np.array([0.0, 0.0, APPROACH_DZ])
 
-        if not c.move_to_pose(above_cube, quat, gripper=1.0):
-            return False
-        self.on_event("pick_above_cube")
-        if not c.move_to_pose(cube, quat):
-            return False
+        # 若刚在同一个方块处松开（例如连续搬运到 4 个方位），
+        # 夹爪已经包围方块：直接闭合重抓，跳过“抬到上方再下降”。
+        tcp, _ = c.tcp_pose()
+        near_xy = float(np.linalg.norm(tcp[:2] - cube[:2])) < 0.03
+        near_z = cube[2] - 0.015 <= float(tcp[2]) <= cube[2] + 0.05
+        gripper_open = float(c.gripper.value) / 255.0
+        already_at_cube = bool(
+            near_xy and near_z and gripper_open > 0.35
+        )
+
+        if not already_at_cube:
+            # 上方 -> 下降 连续通过，避免在“正上方”完全停一次
+            if not c.move_to_pose(
+                above_cube,
+                quat,
+                gripper=1.0,
+                blend_tol=0.012,
+                blend_rot_tol=BLEND_ROT_TOL,
+            ):
+                return False
+            self.on_event("pick_above_cube")
+            if not c.move_to_pose(cube, quat):
+                return False
         self.on_event("pick_descend")
         c.set_gripper(0.0)
-        c.wait(0.25)
+        c.wait(PICK_SETTLE_WAIT)
         self.on_event("pick_close")
 
         if lift:
-            if not c.move_to_pose(above_cube, quat):
+            # 提前退出抬升，若后面还有搬运/放置，速度直接衔接到下一目标；
+            # 若没有后续动作，smoother 的目标仍是 above_cube，会继续平滑升到位。
+            if not c.move_to_pose(
+                above_cube,
+                quat,
+                blend_tol=BLEND_TOL,
+                blend_rot_tol=BLEND_ROT_TOL,
+            ):
                 return False
             self.on_event("pick_lift")
             cube_now = c.sim.get_body_pos("cube")
@@ -104,16 +134,29 @@ class PickPlaceSkill:
         above_bin = np.array([bx, by, LIFT_Z])
         release = np.array([bx, by, PLACE_Z])
 
-        if not c.move_to_pose(above_bin, quat):
+        # 箱上方 -> 释放点 连续通过（进入容差圈即开始下降/释放）
+        if not c.move_to_pose(
+            above_bin,
+            quat,
+            blend_tol=BLEND_TOL,
+            blend_rot_tol=BLEND_ROT_TOL,
+        ):
             return False
         self.on_event("place_above_bin")
         if not c.move_to_pose(release, quat):
             return False
         self.on_event("place_descend")
-        c.set_gripper(1.0)
-        c.wait(0.45)
+        # 先让夹爪开始张开，短暂等待方块脱离后立刻抬升，
+        # 手指继续张开与抬升同时进行（不再等完整张开 + 0.45s）。
+        c.set_gripper(1.0, wait=False)
+        c.wait(PLACE_RELEASE_WAIT)
         self.on_event("place_open")
-        if not c.move_to_pose(above_bin, quat):
+        if not c.move_to_pose(
+            above_bin,
+            quat,
+            blend_tol=BLEND_TOL,
+            blend_rot_tol=BLEND_ROT_TOL,
+        ):
             return False
         self.on_event("place_retreat")
         return True

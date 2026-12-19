@@ -456,7 +456,9 @@
   }
 
   function handleEvent(ev) {
-    if (ev.kind === "plan_ready") {
+    if (ev.kind === "chat") {
+      appendLog((ev.role === "user" ? "[对话] 你: " : "[对话] Agent: ") + (ev.text || ""));
+    } else if (ev.kind === "plan_ready") {
       lastPlan = ev;
       updateHudPlan();
     } else if (ev.kind === "op_start") {

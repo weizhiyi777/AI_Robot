@@ -69,8 +69,24 @@
     .dot.ok { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
     .dot.warn { background: var(--warn); }
     .dot.bad { background: var(--bad); }
-    main { padding: 4px 26px 30px; max-width: 1900px; margin: 0 auto; }
-    .toolbar { display: flex; align-items: center; gap: 8px; margin: 6px 0 14px; flex-wrap: wrap; }
+    main { padding: 4px 26px 24px; max-width: 1900px; margin: 0 auto; }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 380px;
+      gap: 16px;
+      align-items: start;
+    }
+    .stage { min-width: 0; }
+    .side {
+      position: sticky;
+      top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+      max-height: calc(100vh - 24px);
+    }
+    .toolbar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; flex-wrap: wrap; }
     .toolbar button {
       color: var(--muted); background: #0f1828;
       border: 1px solid var(--line); border-radius: 8px;
@@ -81,7 +97,7 @@
     .toolbar .spacer { flex: 1; }
     .toolbar label { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 5px; cursor: pointer; }
     .command-panel {
-      margin: 6px 0 16px;
+      margin: 0;
       padding: 14px 16px 12px;
       border: 1px solid var(--line);
       border-radius: 14px;
@@ -108,15 +124,63 @@
     .cmd-stop { color: #ffb1b1; background: #29181b; border-color: #63383c; }
     .cmd-stop:hover:not(:disabled) { background: #3a1d21; color: #ffd0d0; }
     .cmd-form button:disabled { opacity: .4; cursor: not-allowed; }
+    .chat-box {
+      margin-top: 11px;
+      height: 200px;
+      max-height: 32vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid #1b2b43;
+      border-radius: 9px;
+      background: #08111f;
+    }
+    .chat-empty { margin: auto; color: #5f7895; font-size: 12px; text-align: center; line-height: 1.6; }
+    .chat-msg {
+      max-width: 90%;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .chat-msg.user {
+      align-self: flex-end;
+      background: #163a55;
+      color: #d7f1ff;
+      border-bottom-right-radius: 3px;
+    }
+    .chat-msg.agent {
+      align-self: flex-start;
+      background: #1a2436;
+      color: var(--text);
+      border-bottom-left-radius: 3px;
+    }
+    .chat-who { display: block; font-size: 10px; color: var(--muted); margin-bottom: 2px; }
     .cmd-feedback { margin-top: 8px; min-height: 18px; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
     .cmd-feedback.ok { color: var(--ok); }
     .cmd-feedback.bad { color: var(--bad); }
     .cmd-feedback.pending { color: var(--warn); }
-    .log-panel { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+    .log-panel {
+      margin: 0;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: linear-gradient(180deg, #111c2f 0%, #0d1726 100%);
+      box-shadow: 0 14px 36px #00000026;
+      min-height: 0;
+    }
+    .log-panel[open] { display: flex; flex-direction: column; flex: 1; min-height: 160px; }
     .log-panel summary { cursor: pointer; color: var(--muted); font-size: 12px; user-select: none; }
     .log-count { color: #5f7895; font-variant-numeric: tabular-nums; }
     .log-panel pre {
-      margin: 8px 0 0; padding: 9px 11px; max-height: 170px; overflow: auto;
+      margin: 8px 0 0; padding: 9px 11px; overflow: auto;
+      flex: 1;
+      min-height: 120px;
+      max-height: calc(100vh - 420px);
       border: 1px solid #1b2b43; border-radius: 8px; background: #060d18;
       color: #a9bad0; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
       white-space: pre-wrap; overflow-wrap: anywhere;
@@ -139,7 +203,7 @@
     .cam-name { color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .12em; }
     .cam-desc { color: var(--muted); font-size: 12px; }
     .cam-meta { margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-    .screen { position: relative; aspect-ratio: 4 / 3; background: #050a13; }
+    .screen { position: relative; aspect-ratio: 4 / 3; max-height: 62vh; background: #050a13; }
     .screen img {
       display: block; width: 100%; height: 100%;
       object-fit: contain; cursor: zoom-in;
@@ -151,20 +215,20 @@
     }
     .stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-      gap: 10px;
-      margin-top: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
     }
     .stat {
       border: 1px solid var(--line);
       border-radius: 10px;
       background: var(--panel-2);
-      padding: 10px 12px;
+      padding: 8px 10px;
       min-width: 0;
     }
-    .stat .label { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+    .stat .label { color: var(--muted); font-size: 11px; margin-bottom: 3px; }
     .stat .value {
-      font-size: 15px; font-weight: 550;
+      font-size: 14px; font-weight: 550;
       font-variant-numeric: tabular-nums;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
@@ -179,8 +243,13 @@
       color: #ffb4b4; background: #2a1717;
       font-size: 12px; overflow-wrap: anywhere;
     }
-    .foot { margin-top: 16px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .foot { margin-top: 12px; color: var(--muted); font-size: 12px; line-height: 1.6; }
     .foot code { color: #a9c5e2; }
+    @media (max-width: 1100px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .side { position: static; max-height: none; }
+      .log-panel pre { max-height: 220px; }
+    }
     @media (max-width: 860px) {
       .topbar { padding: 14px 14px 10px; align-items: flex-start; flex-direction: column; }
       .conn { max-width: 100%; }
@@ -208,79 +277,90 @@
   </header>
 
   <main>
-    <section class="command-panel" aria-label="发送指令">
-      <div class="cmd-head">
-        <div>
-          <span class="cmd-title">发送指令</span>
-          <span class="cmd-sub">由本地 Client 发往云端；执行中发送会打断当前动作并重新规划</span>
+    <div class="workspace">
+      <div class="stage">
+        <div class="toolbar">
+          <button type="button" data-view="both" class="active">双路</button>
+          <button type="button" data-view="front">仅 Front</button>
+          <button type="button" data-view="wrist">仅 Wrist</button>
+          <span class="spacer"></span>
+          <label><input type="checkbox" id="pause"> 暂停画面</label>
         </div>
-        <div class="cmd-conn" id="cmdConn" title="云端 /ws 控制通道连接状态">
-          <span id="ctrlDot" class="dot"></span>
-          <span id="ctrlText">控制通道连接中…</span>
-        </div>
-      </div>
-      <form class="cmd-form" id="cmdForm" autocomplete="off">
-        <input id="cmdInput" type="text" maxlength="4000" spellcheck="false"
-               placeholder="输入自然语言指令，例如：把方块放进箱子"
-               aria-label="自然语言指令" autocomplete="off">
-        <button class="cmd-send" id="cmdSend" type="submit" disabled>发送</button>
-        <button class="cmd-stop" id="cmdStop" type="button" disabled>停止</button>
-      </form>
-      <div class="cmd-feedback" id="cmdFeedback">正在连接云端控制通道…</div>
-      <details class="log-panel" id="logPanel" open>
-        <summary>云端事件日志 <span class="log-count" id="logCount"></span></summary>
-        <pre id="cloudLogs">等待云端日志…</pre>
-      </details>
-    </section>
 
-    <div class="toolbar">
-      <button type="button" data-view="both" class="active">双路</button>
-      <button type="button" data-view="front">仅 Front</button>
-      <button type="button" data-view="wrist">仅 Wrist</button>
-      <span class="spacer"></span>
-      <label><input type="checkbox" id="pause"> 暂停画面</label>
+        <section class="cams">
+          <article class="cam cam-front">
+            <header>
+              <span class="cam-name">FRONT</span>
+              <span class="cam-desc">固定前置相机</span>
+              <span class="cam-meta" id="frontMeta">等待…</span>
+            </header>
+            <div class="screen">
+              <img id="img-front" alt="front 相机本地渲染画面" hidden>
+              <div class="placeholder" id="ph-front">等待云端 render_state …</div>
+            </div>
+          </article>
+          <article class="cam cam-wrist">
+            <header>
+              <span class="cam-name">WRIST</span>
+              <span class="cam-desc">腕部相机</span>
+              <span class="cam-meta" id="wristMeta">等待…</span>
+            </header>
+            <div class="screen">
+              <img id="img-wrist" alt="wrist 相机本地渲染画面" hidden>
+              <div class="placeholder" id="ph-wrist">等待云端 render_state …</div>
+            </div>
+          </article>
+        </section>
+
+        <section class="stats">
+          <div class="stat"><div class="label">状态序号 seq</div><div class="value" id="vSeq">—</div></div>
+          <div class="stat"><div class="label">仿真时间 sim_time</div><div class="value" id="vSimTime">—</div></div>
+          <div class="stat"><div class="label">阶段 phase</div><div class="value small" id="vPhase">—</div></div>
+          <div class="stat"><div class="label">轮次 round</div><div class="value" id="vRound">—</div></div>
+          <div class="stat"><div class="label">状态年龄</div><div class="value" id="vAge">—</div></div>
+          <div class="stat"><div class="label">状态速率</div><div class="value" id="vRecvRate">—</div></div>
+          <div class="stat"><div class="label">本地渲染 FPS</div><div class="value" id="vRenderFps">—</div></div>
+          <div class="stat"><div class="label">渲染耗时 / 帧</div><div class="value" id="vRenderMs">—</div></div>
+          <div class="stat"><div class="label">状态丢帧</div><div class="value" id="vDropped">—</div></div>
+          <div class="stat"><div class="label">画面尺寸</div><div class="value small" id="vSize">—</div></div>
+          <div class="stat"><div class="label">帧间插值</div><div class="value small" id="vInterp">—</div></div>
+        </section>
+
+        <div class="errbar" id="errbar" hidden></div>
+      </div>
+
+      <aside class="side">
+        <section class="command-panel" aria-label="发送指令">
+          <div class="cmd-head">
+            <div>
+              <span class="cmd-title">与 Agent 对话</span>
+              <span class="cmd-sub">失败自动重试；可说「继续」「现在到哪了」</span>
+            </div>
+            <div class="cmd-conn" id="cmdConn" title="云端 /ws 控制通道连接状态">
+              <span id="ctrlDot" class="dot"></span>
+              <span id="ctrlText">控制通道连接中…</span>
+            </div>
+          </div>
+          <div class="chat-box" id="chatBox" aria-label="Agent 对话记录">
+            <div class="chat-empty" id="chatEmpty">还没有对话。发送任务指令，或问「现在到哪了」。</div>
+          </div>
+          <form class="cmd-form" id="cmdForm" autocomplete="off">
+            <input id="cmdInput" type="text" maxlength="4000" spellcheck="false"
+                   placeholder="输入指令或消息，例如：把方块放进箱子 / 继续 / 现在到哪了？"
+                   aria-label="自然语言指令" autocomplete="off">
+            <button class="cmd-send" id="cmdSend" type="submit" disabled>发送</button>
+            <button class="cmd-stop" id="cmdStop" type="button" disabled>停止</button>
+          </form>
+          <div class="cmd-feedback" id="cmdFeedback">正在连接云端控制通道…</div>
+        </section>
+
+        <details class="log-panel" id="logPanel" open>
+          <summary>云端事件日志 <span class="log-count" id="logCount"></span></summary>
+          <pre id="cloudLogs">等待云端日志…</pre>
+        </details>
+      </aside>
     </div>
 
-    <section class="cams">
-      <article class="cam cam-front">
-        <header>
-          <span class="cam-name">FRONT</span>
-          <span class="cam-desc">固定前置相机</span>
-          <span class="cam-meta" id="frontMeta">等待…</span>
-        </header>
-        <div class="screen">
-          <img id="img-front" alt="front 相机本地渲染画面" hidden>
-          <div class="placeholder" id="ph-front">等待云端 render_state …</div>
-        </div>
-      </article>
-      <article class="cam cam-wrist">
-        <header>
-          <span class="cam-name">WRIST</span>
-          <span class="cam-desc">腕部相机</span>
-          <span class="cam-meta" id="wristMeta">等待…</span>
-        </header>
-        <div class="screen">
-          <img id="img-wrist" alt="wrist 相机本地渲染画面" hidden>
-          <div class="placeholder" id="ph-wrist">等待云端 render_state …</div>
-        </div>
-      </article>
-    </section>
-
-    <section class="stats">
-      <div class="stat"><div class="label">状态序号 seq</div><div class="value" id="vSeq">—</div></div>
-      <div class="stat"><div class="label">仿真时间 sim_time</div><div class="value" id="vSimTime">—</div></div>
-      <div class="stat"><div class="label">阶段 phase</div><div class="value small" id="vPhase">—</div></div>
-      <div class="stat"><div class="label">轮次 round</div><div class="value" id="vRound">—</div></div>
-      <div class="stat"><div class="label">状态年龄</div><div class="value" id="vAge">—</div></div>
-      <div class="stat"><div class="label">状态速率</div><div class="value" id="vRecvRate">—</div></div>
-      <div class="stat"><div class="label">本地渲染 FPS</div><div class="value" id="vRenderFps">—</div></div>
-      <div class="stat"><div class="label">渲染耗时 / 帧</div><div class="value" id="vRenderMs">—</div></div>
-      <div class="stat"><div class="label">状态丢帧</div><div class="value" id="vDropped">—</div></div>
-      <div class="stat"><div class="label">画面尺寸</div><div class="value small" id="vSize">—</div></div>
-      <div class="stat"><div class="label">帧间插值</div><div class="value small" id="vInterp">—</div></div>
-    </section>
-
-    <div class="errbar" id="errbar" hidden></div>
     <p class="foot">
       文本指令与停止请求由本地 Client 发往云端控制通道；云端 server 可以一直后台运行。
       <br>画面状态源：<code id="wsSource">—</code> · 控制源：<code id="ctrlSource">—</code>
@@ -302,6 +382,7 @@
     let lastControl = {};
     let controlKey = null;
     let lastLogText = null;
+    let lastChatKey = null;
     const CTRL_LABEL = {
       connected: "控制通道已连接",
       starting: "控制通道启动中",
@@ -372,6 +453,36 @@
       $("cmdInput").disabled = !!lastControl.session_done;
     }
 
+    function updateChat(chat) {
+      const items = Array.isArray(chat) ? chat : [];
+      const key = JSON.stringify(items);
+      if (key === lastChatKey) return;
+      const box = $("chatBox");
+      const stick = lastChatKey === null ||
+        box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+      lastChatKey = key;
+      box.replaceChildren();
+      if (!items.length) {
+        const empty = document.createElement("div");
+        empty.className = "chat-empty";
+        empty.textContent = "还没有对话。发送任务指令，或问「现在到哪了」。";
+        box.appendChild(empty);
+        return;
+      }
+      for (const item of items) {
+        const role = item && item.role === "user" ? "user" : "agent";
+        const bubble = document.createElement("div");
+        bubble.className = "chat-msg " + role;
+        const who = document.createElement("span");
+        who.className = "chat-who";
+        who.textContent = role === "user" ? "你" : "Agent";
+        bubble.appendChild(who);
+        bubble.appendChild(document.createTextNode(String((item && item.text) || "")));
+        box.appendChild(bubble);
+      }
+      if (stick) box.scrollTop = box.scrollHeight;
+    }
+
     function updateCloudLogs(logs) {
       const lines = Array.isArray(logs) ? logs : [];
       const text = lines.join("\n");
@@ -429,9 +540,9 @@
       updateControlUI(lastControl);
       setFeedback("正在把指令发给云端…", "pending");
       try {
-        const data = await postJson("/api/instruction", { text });
+        await postJson("/api/instruction", { text });
         input.value = "";
-        setFeedback(`云端已接受指令 #${data.instr_id}，正在规划 / 执行…`, "ok");
+        setFeedback("消息已发送，请查看对话回复。", "ok");
         refreshStatus();
       } catch (err) {
         setFeedback("指令发送失败：" + describeError(err), "bad");
@@ -551,6 +662,7 @@
         (s.url ? " · " + s.url.replace(/^wss?:\/\//, "") : "");
       $("wsSource").textContent = s.url || "—";
       updateControlUI(s.control || {});
+      updateChat((s.control || {}).chat || []);
       updateCloudLogs((s.control || {}).logs || []);
 
       $("vSeq").textContent = s.seq ?? "—";

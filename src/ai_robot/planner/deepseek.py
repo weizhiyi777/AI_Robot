@@ -67,7 +67,8 @@ SYSTEM_PROMPT = """你是 Franka Panda 机械臂的 L2 决策层。根据用户�
 - 本轮 chunk 会被完整执行；若任务已全部完成或无需动作，输出 status="done" 且 chunk=[]
 - 如果本轮 chunk 已经能完成用户指令的全部剩余目标，必须把 status 设为 "done"，不要为“确认”多留一轮空 chunk
 - 用历史记录跟踪已完成进度，不要重复已完成的目标；需要重抓时用 pick（会自动找方块当前位置）
-- 在桌面/箱子外放置：先 move_to 到目标上方（z≥0.40），再下降到释放高度（桌面释放约 z≈table_z+0.035，箱子释放约 z≈0.31），set_gripper open=1.0，wait 0.3，再抬起
+- 在桌面/箱子外放置：先 move_to 到目标上方（z≥0.40），再下降到释放高度（桌面释放约 z≈table_z+0.035，箱子释放约 z≈0.31），set_gripper open=1.0，wait 0.2，再抬起
+- 连续搬运同一个方块到多个位置时（例如依次放到蓝框 4 个方位外侧）：每次松开夹爪后，如果下一轮还要抓同一方块，本轮可以省略最后的“抬回高处” move_to，停在释放高度结束（set_gripper open=1.0 后 wait 0.2 即可）；系统下一轮 pick 会直接原地闭合重抓，避免抬起再下降的停顿。若这是最后一步或下一轮不再需要抓它，才正常抬起
 - 围绕箱子外侧桌面放置（如前后左右）：方块中心距 blue_bin.center 建议约 0.13m（例如前方 (bin_x, bin_y-0.13)、后方 (bin_x, bin_y+0.13)、左侧 (bin_x-0.135, bin_y)、右侧 (bin_x+0.135, bin_y)）；太近会导致张开的夹爪碰箱壁，后方过远会超出臂展
 - 松开夹爪后若要再次移动方块，必须重新抓取（pick 或 move_to 下降 + set_gripper open=0.0 + 抬起）
 - 遇到"翻面/翻转/转个面"用 flip 完成（无标记对称立方体以原地旋转 180° 近似）；flip 后若要保持旋转后的朝向，后续 move_to 用 quat="keep"
@@ -77,9 +78,14 @@ SYSTEM_PROMPT = """你是 Franka Panda 机械臂的 L2 决策层。根据用户�
 ## 约束
 - 只输出 JSON 对象：{"plan":"简短计划","status":"in_progress"或"done","chunk":[op, ...]}
 - 若提供了多帧视觉观测（带时间戳），以最后一帧为当前状态，前面帧用于判断运动趋势；结构化观测字段优先作为精确坐标依据
-- 工作空间: x∈[0.28,0.82], y∈[-0.42,0.42], z∈[0.23,0.72]
+- 名义工作空间: x∈[0.28,0.82], y∈[-0.42,0.42], z∈[0.23,0.72]，但机械臂实际可达范围受臂展限制，规划时必须遵守：
+  - 用水平距离 r=hypot(x,y) 检查可达性：搬运高度 z≈0.42 时 r 应≤0.71；z≈0.30 时 r≤0.77；桌面释放高度 z≈0.255 时 r≤0.78
+  - 尤其 x 较大的远侧角点在高处不可达（如 (0.78,0.38)、(0.72,0.36) 在 z=0.42 都会 IK 失败）；不要简单把坐标往 x=0.82/y=0.42 推
+  - 桌面几何尺寸 x∈[0.25,0.89], y∈[-0.45,0.45]；若用户说“桌角/角落”，请选可达角点，例如近侧桌角 (0.27,±0.40)，或远侧可达桌角近似 (0.68,±0.36)；不要选几何远端 (0.89,±0.45)
+  - 靠近桌角/远端放置时，搬运高度降到 z≈0.30–0.34（仍高于箱沿 rim_z≈0.27），不要在高处先移到目标正上方；必要时先在中间位置（如 (0.60,0.30)）降低高度再斜向移动
+- 若历史里出现 `IK 未收敛`：说明目标位姿接近/超出臂展，不要原样重复或只把坐标改 2–4cm；应明显降低搬运高度、向机器人方向缩小目标 (减小 x 或 |y|)、改用可达桌角，或分两步先移到中间位置
 - 抓取方块时 tcp 下到方块中心高度 z≈red_block.pos[2]；下降前确保夹爪张开
-- 搬运时保持 z≥0.40，避免碰到箱沿 rim_z≈0.27
+- 搬运时通常保持 z≈0.40 避免碰到箱沿 rim_z≈0.27；但远端/桌角除外，见上面的可达性约束
 - 简单抓放优先用 pick / place / pick_and_place；自定义位置用 move_to/set_gripper 组合
 - 只使用观测中存在的物体；不要编造传感器数据
 """
@@ -302,6 +308,61 @@ class DeepSeekClient:
         )
 
     # ---- 流式请求（SSE） ------------------------------------------
+    def chat_text(
+        self,
+        messages: list[dict],
+        *,
+        max_tokens: int = 500,
+        temperature: float = 0.2,
+        json_mode: bool = False,
+    ) -> LLMResult:
+        """普通对话回复（用于 L3 交互问答/意图分类）。
+
+        json_mode=True 时要求模型返回 JSON 对象。
+        """
+        body = {
+            "model": self.model,
+            "messages": messages,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+        }
+        if json_mode:
+            body["response_format"] = {"type": "json_object"}
+        if self.reasoning_effort is not None:
+            body["reasoning_effort"] = self.reasoning_effort
+        req = urllib.request.Request(
+            f"{self.base_url}/chat/completions",
+            data=json.dumps(body).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.api_key}",
+            },
+            method="POST",
+        )
+        t0 = time.perf_counter()
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", "ignore")[:300]
+            raise DeepSeekError(f"HTTP {e.code}: {detail}") from e
+        except Exception as e:
+            raise DeepSeekError(f"请求失败: {type(e).__name__}: {e}") from e
+        latency = time.perf_counter() - t0
+        msg = (data.get("choices") or [{}])[0].get("message", {})
+        content = (msg.get("content") or "").strip()
+        if not content:
+            raise EmptyContentError(
+                "模型返回空对话内容",
+                reasoning=msg.get("reasoning_content"),
+            )
+        return LLMResult(
+            content=content,
+            latency=latency,
+            reasoning=msg.get("reasoning_content"),
+            usage=data.get("usage"),
+        )
+
     def _open_stream(self, body: dict):
         req = urllib.request.Request(
             f"{self.base_url}/chat/completions",

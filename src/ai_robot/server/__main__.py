@@ -28,6 +28,12 @@ def main() -> None:
     parser.add_argument("--vision-hz", type=float, default=3.0)
     parser.add_argument("--vision-frames", type=int, default=2)
     parser.add_argument("--max-rounds", type=int, default=10)
+    parser.add_argument(
+        "--max-retries",
+        type=int,
+        default=2,
+        help="执行/规划失败后自动重试次数（默认 2）",
+    )
     parser.add_argument("--reasoning", default=None)
     parser.add_argument(
         "--stream-fps",
@@ -77,6 +83,7 @@ def main() -> None:
         vision_hz=args.vision_hz,
         vision_frames=args.vision_frames,
         max_rounds=args.max_rounds,
+        max_retries=args.max_retries,
         reasoning_effort=args.reasoning,
         stream_fps=args.stream_fps,
         stream_width=args.stream_width,

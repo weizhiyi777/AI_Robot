@@ -81,6 +81,7 @@ class ControlChannel:
         self._session_done = False
         self._last_instr_id: int | None = None
         self._logs: deque[str] = deque(maxlen=self.history)
+        self._chat: deque[dict[str, Any]] = deque(maxlen=200)
         self._outbox: deque[_Request] = deque()
         self._inflight: deque[_Request] = deque()
 
@@ -262,9 +263,20 @@ class ControlChannel:
             if text is not None:
                 with self._lock:
                     self._logs.append(str(text))
-        elif mtype == "event" and msg.get("kind") == "session_end":
-            with self._lock:
-                self._session_done = True
+        elif mtype == "event":
+            kind = msg.get("kind")
+            if kind == "session_end":
+                with self._lock:
+                    self._session_done = True
+            elif kind == "chat":
+                item = {
+                    "role": str(msg.get("role", "agent")),
+                    "text": str(msg.get("text", "")),
+                    "sim_time": msg.get("sim_time"),
+                    "wall_time": msg.get("wall_time"),
+                }
+                with self._lock:
+                    self._chat.append(item)
 
     def _handle_snapshot(self, msg: dict[str, Any]) -> None:
         with self._lock:
@@ -274,6 +286,12 @@ class ControlChannel:
                 self._logs.clear()
                 for line in logs[-self.history :]:
                     self._logs.append(str(line))
+            chat = msg.get("chat")
+            if isinstance(chat, list):
+                self._chat.clear()
+                for item in chat[-200:]:
+                    if isinstance(item, dict):
+                        self._chat.append(dict(item))
 
     def _handle_ack(self, msg: dict[str, Any]) -> None:
         req: _Request | None = None
@@ -311,4 +329,5 @@ class ControlChannel:
                 "session_done": self._session_done,
                 "last_instr_id": self._last_instr_id,
                 "logs": list(self._logs),
+                "chat": [dict(m) for m in self._chat],
             }

@@ -98,6 +98,7 @@ class ServerConfig:
     vision_hz: float = 3.0
     vision_frames: int = 2
     max_rounds: int = 10
+    max_retries: int = 2
     reasoning_effort: str | None = None
     # None = 自动：GPU 渲染默认 15 FPS，CPU 渲染默认 4 FPS
     stream_fps: float | None = None
@@ -129,6 +130,7 @@ class AgentSession:
         self.agent: PlannerAgent | None = None
         self._thread: threading.Thread | None = None
         self._done = False
+        self._chat: deque[dict] = deque(maxlen=200)
         self._render_lock = threading.Lock()
         self._render_seq = 0
         self._render_state: dict | None = None
@@ -159,6 +161,7 @@ class AgentSession:
             vision_hz=cfg.vision_hz,
             vision_frames=cfg.vision_frames,
             max_rounds=cfg.max_rounds,
+            max_retries=cfg.max_retries,
             reasoning_effort=cfg.reasoning_effort,
             log=self._log,
             event_cb=self._on_event,
@@ -222,6 +225,18 @@ class AgentSession:
         self.bus.add_log(text)
 
     def _on_event(self, event: dict) -> None:
+        kind = event.get("kind")
+        if kind == "chat_reset":
+            self._chat.clear()
+        elif kind == "chat":
+            self._chat.append(
+                {
+                    "role": str(event.get("role", "agent")),
+                    "text": str(event.get("text", "")),
+                    "sim_time": event.get("sim_time"),
+                    "wall_time": event.get("wall_time"),
+                }
+            )
         self.bus.publish(event)
 
     def _on_frame(self, camera: str, jpeg: bytes, sim_t: float) -> None:
@@ -252,6 +267,17 @@ class AgentSession:
         if self.agent is None or self._done:
             return
         self.agent.stop_current_task("手动停止")
+
+    def reset_scene(self, timeout: float = 5.0) -> None:
+        """将仿真场景重置到初始状态（不重启进程、不中断状态流）。"""
+        if self.agent is None or self._done:
+            raise RuntimeError("仿真会话未运行")
+        if not self.agent.reset_scene(timeout=timeout):
+            raise RuntimeError("重置场景超时") 
+        # 清掉旧缓存画面，避免控制台短暂显示重置前最后一帧
+        with self.hub._lock:
+            for cam in self.hub._frames:
+                self.hub._frames[cam] = None
 
     # ---- 状态与指标 -----------------------------------------------
     def raw_stats(self) -> dict:
@@ -331,6 +357,7 @@ class AgentSession:
             "state": st,
             "rates": rates,
             "logs": self.bus.logs(),
+            "chat": list(self._chat),
             "session_done": self._done,
             "config": {
                 "mock": cfg.mock,
@@ -338,6 +365,7 @@ class AgentSession:
                 "vision_hz": cfg.vision_hz,
                 "vision_frames": cfg.vision_frames,
                 "max_rounds": cfg.max_rounds,
+                "max_retries": cfg.max_retries,
                 "stream_fps": self.stream_fps,
                 "stream_enabled": cfg.stream_enabled,
                 "state_hz": cfg.state_hz,

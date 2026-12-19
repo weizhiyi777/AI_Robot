@@ -105,6 +105,21 @@ class SkillController:
         self.realtime = bool(enabled)
         self._wall_t0 = None
 
+    def reset(self) -> None:
+        """仿真数据 reset 之后同步重置控制器内部平滑状态。"""
+        self.idle_active = False
+        self._idle_base = None
+        self._idle_t = 0.0
+        self._wall_t0 = None
+        q = self.arm_q()
+        self.smoother.q = q.copy()
+        self.smoother.v = np.zeros_like(q)
+        self.smoother.goal = q.copy()
+        grip = float(self.data.ctrl[self.gripper_act_id])
+        self.gripper.value = grip
+        self.gripper.goal = grip
+        self.ticks = 0
+
     def _check_cancel(self) -> None:
         if self.cancel_event is not None and self.cancel_event.is_set():
             raise Interrupted()
@@ -183,17 +198,29 @@ class SkillController:
         pos_tol: float = 0.015,
         rot_tol: float = 0.05,
         timeout: float = 8.0,
+        blend_tol: float | None = None,
+        blend_rot_tol: float | None = None,
     ) -> bool:
-        """平滑移动到目标末端位姿。gripper: 1=张开, 0=闭合, None=保持。"""
+        """平滑移动到目标末端位姿。gripper: 1=张开, 0=闭合, None=保持。
+
+        blend_tol: 若非 None，则在进入该位置容差圈时立即返回，不等待
+        关节速度清零；调用方可紧接着设置下一个目标，保留当前关节速度
+        实现路点连续通过（拐角混合）。
+        """
         self.idle_active = False
         pos = np.asarray(pos, dtype=float)
         quat = np.asarray(quat, dtype=float)
         res = self.ik.solve(self.data.qpos, pos, quat)
         if not res.success:
-            raise RuntimeError(
-                f"IK 未收敛: pos_err={res.pos_err:.4f}, "
-                f"rot_err={res.rot_err:.4f}"
-            )
+            # 边界附近 IK 可能只能收敛到几毫米误差；控制器完成判据本身
+            # 允许 pos_tol/rot_tol，因此这里对“接近可达”的软成功也放行。
+            soft_pos = min(0.008, pos_tol * 0.6)
+            soft_rot = min(0.03, rot_tol * 0.6)
+            if not (res.pos_err <= soft_pos and res.rot_err <= soft_rot):
+                raise RuntimeError(
+                    f"IK 未收敛: pos_err={res.pos_err:.4f}, "
+                    f"rot_err={res.rot_err:.4f}"
+                )
 
         self.smoother.set_goal(res.qpos[self.arm_qpos_adr])
         if gripper is not None:
@@ -201,15 +228,29 @@ class SkillController:
 
         R_tgt = quat_to_mat(quat)
 
-        def done() -> bool:
-            if not self.smoother.converged(tol=0.002):
-                return False
-            p, R = self.tcp_pose()
-            return (
-                float(np.linalg.norm(pos - p)) < pos_tol
-                and float(np.linalg.norm(self._rot_error(R, R_tgt)))
-                < rot_tol
+        if blend_tol is not None:
+            b_pos = float(blend_tol)
+            b_rot = float(
+                blend_rot_tol if blend_rot_tol is not None else rot_tol
             )
+
+            def done() -> bool:
+                p, R = self.tcp_pose()
+                return (
+                    float(np.linalg.norm(pos - p)) < b_pos
+                    and float(np.linalg.norm(self._rot_error(R, R_tgt)))
+                    < b_rot
+                )
+        else:
+            def done() -> bool:
+                if not self.smoother.converged(tol=0.002):
+                    return False
+                p, R = self.tcp_pose()
+                return (
+                    float(np.linalg.norm(pos - p)) < pos_tol
+                    and float(np.linalg.norm(self._rot_error(R, R_tgt)))
+                    < rot_tol
+                )
 
         return self._run_until(done, timeout)
 
@@ -252,9 +293,20 @@ class SkillController:
             )
         self.smoother.set_goal(q)
 
-    def set_gripper(self, openness: float, timeout: float = 2.0) -> bool:
-        """0=完全闭合，1=完全张开（线性平滑变化）。"""
+    def set_gripper(
+        self,
+        openness: float,
+        timeout: float = 2.0,
+        *,
+        wait: bool = True,
+    ) -> bool:
+        """0=完全闭合，1=完全张开（线性平滑变化）。
+
+        wait=False 时只更新夹爪目标并立即返回，让后续运动与开合重叠。
+        """
         self.gripper.set_goal(255.0 * float(openness))
+        if not wait:
+            return True
         return self._run_until(
             lambda: self.gripper.converged(tol=1e-2), timeout
         )

@@ -73,6 +73,13 @@ class PlanExecutor:
     def request_cancel(self) -> None:
         self._cancel.set()
 
+    def reset(self) -> None:
+        """场景重置时清空队列、忙碌标志与取消信号。"""
+        with self._lock:
+            self._pending.clear()
+            self._busy = False
+            self._cancel.clear()
+
     @property
     def busy(self) -> bool:
         return self._busy
@@ -105,7 +112,14 @@ class PlanExecutor:
         except Exception:
             pass
 
-    def _exec_op(self, i: int, total: int, op: dict) -> None:
+    def _exec_op(
+        self,
+        plan: Plan,
+        i: int,
+        total: int,
+        op: dict,
+        next_op: dict | None = None,
+    ) -> None:
         name = op["op"]
         detail = {k: v for k, v in op.items() if k != "op"}
         self.log(
@@ -120,8 +134,20 @@ class PlanExecutor:
             elif quat == "keep":
                 _, R = self.ctrl.tcp_pose()
                 quat = mat_to_quat(R)
+            blend = {}
+            next_name = (next_op or {}).get("op")
+            # 连续 move_to 路点（或紧接抓取类技能）时做拐角混合，
+            # 不在中间路点完全停稳。
+            if next_name in {
+                "move_to",
+                "pick",
+                "place",
+                "pick_and_place",
+                "flip",
+            }:
+                blend = {"blend_tol": 0.018, "blend_rot_tol": 0.05}
             ok = self.ctrl.move_to_pose(
-                op["pos"], quat, gripper=op.get("gripper")
+                op["pos"], quat, gripper=op.get("gripper"), **blend
             )
             if not ok:
                 self.log(
@@ -129,10 +155,33 @@ class PlanExecutor:
                     "（可能接触物体/限位），继续后续动作"
                 )
         elif name == "set_gripper":
-            if not self.ctrl.set_gripper(op["open"]):
+            openness = float(op["open"])
+            next_name = (next_op or {}).get("op")
+            if openness >= 0.8 and next_name == "wait":
+                # 张开夹爪与后面的 wait 重叠：由 wait 提供释放时间，
+                # 不再先等夹爪完全张开再额外等待。
+                self.ctrl.set_gripper(openness, wait=False)
+            elif openness >= 0.8 and next_name == "move_to":
+                # 松开后马上要抬升/移动：先张开并短暂停留，随后边张开边移动。
+                self.ctrl.set_gripper(openness, wait=False)
+                self.ctrl.wait(0.20)
+            elif not self.ctrl.set_gripper(openness):
                 raise RuntimeError("set_gripper 超时")
         elif name == "wait":
-            self.ctrl.wait(op["seconds"])
+            seconds = float(op["seconds"])
+            prev_name = (
+                plan.ops[i - 1].get("op") if i > 0 else None
+            )
+            prev_open = (
+                float(plan.ops[i - 1].get("open", 0.0))
+                if i > 0 and prev_name == "set_gripper"
+                else 0.0
+            )
+            if prev_open >= 0.8:
+                # 若上一 op 只是异步启动了夹爪张开，则这段 wait
+                # 只需覆盖释放所需时间（夹爪继续后台张开）。
+                seconds = min(seconds, 0.30)
+            self.ctrl.wait(seconds)
         elif name == "pick":
             if not self.skill.pick():
                 raise RuntimeError("pick 失败")
@@ -169,8 +218,11 @@ class PlanExecutor:
                         raise plan.error
                     break
                 total = max(len(plan.ops), i + 1)
+                next_op = (
+                    plan.ops[i + 1] if i + 1 < len(plan.ops) else None
+                )
                 self._notify_op_start(plan, i, total, op)
-                self._exec_op(i, total, op)
+                self._exec_op(plan, i, total, op, next_op)
                 i += 1
             return "done"
 
@@ -178,6 +230,9 @@ class PlanExecutor:
         for i, op in enumerate(plan.ops):
             if self._cancel.is_set():
                 raise Interrupted()
+            next_op = (
+                plan.ops[i + 1] if i + 1 < len(plan.ops) else None
+            )
             self._notify_op_start(plan, i, total, op)
-            self._exec_op(i, total, op)
+            self._exec_op(plan, i, total, op, next_op)
         return "done"

@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 
 from .asr import ASRError, WhisperASR
 from .core import AgentSession, ServerConfig
@@ -117,23 +117,58 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         snap = session.snapshot()
         return {"state": snap["state"], "rates": snap["rates"]}
 
-    @app.get("/video/{camera}")
-    async def video(camera: str):
+    @app.get("/frame/{camera}")
+    async def frame(camera: str, since: int | None = None):
+        """返回最新一帧 JPEG（无队列、无长连接）。
+
+        带 ?since=<上次序号>：画面未变化时返回 204 空响应，不重复传输图片；
+        仿真场景大量时间画面静止，这能省掉绝大部分带宽。
+        """
         if camera not in ("front", "wrist"):
             raise HTTPException(status_code=404, detail="unknown camera")
+        seq, jpeg, _ = session.hub.latest(camera)
+        if jpeg is None:
+            raise HTTPException(status_code=503, detail="no frame yet")
+        headers = {
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "X-Frame-Seq": str(seq),
+        }
+        if since is not None and since == seq:
+            return Response(status_code=204, headers=headers)
+        return Response(content=jpeg, media_type="image/jpeg", headers=headers)
+
+    @app.get("/video/{camera}")
+    async def video(camera: str, fps: float | None = None):
+        if camera not in ("front", "wrist"):
+            raise HTTPException(status_code=404, detail="unknown camera")
+        # 可选每连接帧率上限（如隧道下 ?fps=3）：服务端仍按 stream_fps 渲染，
+        # 仅本连接按间隔跳帧发送，降低隧道带宽、避免内核发送缓冲区积压。
+        min_interval = 1.0 / fps if fps and fps > 0 else 0.0
 
         async def gen():
             last_seq = -1
+            last_sent = 0.0
+            loop = asyncio.get_running_loop()
             while True:
                 seq, jpeg, _ = session.hub.latest(camera)
-                if jpeg is not None and seq != last_seq:
+                now = loop.time()
+                if (
+                    jpeg is not None
+                    and seq != last_seq
+                    and (min_interval <= 0 or now - last_sent >= min_interval)
+                ):
                     last_seq = seq
+                    last_sent = now
                     header = (
                         b"--frame\r\n"
                         b"Content-Type: image/jpeg\r\n"
                         + f"Content-Length: {len(jpeg)}\r\n\r\n".encode()
                     )
                     yield header + jpeg + b"\r\n"
+                elif min_interval > 0:
+                    remain = min_interval - (now - last_sent)
+                    await asyncio.sleep(min(0.05, max(0.005, remain)))
                 else:
                     await asyncio.sleep(0.01)
 

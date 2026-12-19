@@ -72,6 +72,11 @@ ssh -L 8080:127.0.0.1:8080 -p <SSH端口> <用户名>@<服务器地址>
 
 登录后本地浏览器打开 `http://localhost:8080/`——流量经 SSH 隧道转发到容器 8080，浏览器视作安全上下文，语音按钮可用。隧道期间保持 SSH 会话不要退出。
 
+> **隧道带宽 / 画面积压**：默认双路 1280×960@15FPS 约 2.3 MB/s，隧道带宽不足时 MJPEG 长连接会在内核发送缓冲区逐渐积压，表现为“开始流畅、越跑越卡”。现在控制台已改用**按帧拉取模式**（`GET /frame/{front|wrist}`，每路最多 3 个在途请求，响应带 `X-Frame-Seq`，旧帧丢弃），从根上消除积压：隧道慢时只会自然降帧，延迟恒定；高 RTT 下多个在途请求可隐藏往返延迟；页面隐藏时自动暂停拉帧。同时保留：
+> - `/frame/{camera}` 返回最新一帧 JPEG（无队列、无长连接），支持 `?since=<seq>`：画面未变化时返回 `204` 空响应；`VideoHub.publish` 对内容相同的 JPEG 去重、不递增序号，因此 `/video/*` 和 `/frame/*` 在仿真画面静止时都不会重复传图；
+> - 控制台自动降帧：监测 WS `state` 消息到达间隔，若持续 >1s（隧道拥塞）自动先降到 3 FPS，仍拥塞则只保留 front@3FPS；顶部“省流”按钮可手动循环 关 / 开(双路3FPS) / 仅前向3FPS / 仅腕部3FPS；
+> - 地址栏 `?fps=N` 可限制前端拉帧目标帧率；右侧指标卡「画面 / 积压」显示每路实际显示 FPS、积压帧数（在途请求 + 服务端最新序号与已显示序号之差）和丢弃/204 计数；浏览器控制台可用 `videoStats()` 查看详细 JSON。也可在服务端降推流：`--stream-fps 5 --stream-width 960 --stream-height 720`。
+
 > 另一种本机浏览器方案（仅 Chrome/Edge）：在 `chrome://flags/#unsafely-treat-insecure-origin-as-secure` 中添加该 HTTP 源并启用，重启浏览器后也可调用麦克风。
 
 ## 后端结构
@@ -91,7 +96,8 @@ src/ai_robot/server/
 | 路径 | 说明 |
 |------|------|
 | `GET /` | 控制台页面 |
-| `GET /video/front` / `GET /video/wrist` | MJPEG 视频流（`multipart/x-mixed-replace`） |
+| `GET /video/front` / `GET /video/wrist` | MJPEG 视频流（`multipart/x-mixed-replace`，兼容保留；控制台默认改用 `/frame/*`） |
+| `GET /frame/front` / `GET /frame/wrist` | 返回最新一帧 JPEG（无队列，控制台串行轮询） |
 | `GET /api/state` | 当前状态快照 + 采样频率 |
 | `GET /api/health` | 服务、仿真会话与 ASR 状态 |
 | `GET /api/asr/status` | 本地语音模型状态（模型路径/是否加载/设备） |

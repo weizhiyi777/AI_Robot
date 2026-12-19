@@ -41,6 +41,7 @@
   .brand { font-weight: 700; letter-spacing: .3px; }
   .brand span { color: var(--muted); font-weight: 500; margin-left: 8px; font-size: 13px; }
   .conn { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  #lowBtn { font-size: 12px; padding: 5px 10px; margin-left: auto; margin-right: 12px; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: #566176; display: inline-block; }
   .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
   .dot.bad { background: var(--red); }
@@ -49,6 +50,7 @@
     min-height: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-rows: minmax(0, 1fr);
     gap: 12px;
     padding: 12px;
     overflow: hidden;
@@ -69,11 +71,12 @@
     overflow: hidden;
     aspect-ratio: 4 / 3;
   }
-  .video-card img {
+  .video-card canvas {
     width: 100%;
     height: 100%;
     object-fit: contain;
     display: block;
+    background: #05070b;
   }
   .vlabel {
     position: absolute;
@@ -107,7 +110,9 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    height: 100%;
     min-height: 0;
+    overflow: hidden;
   }
   .panel {
     background: var(--panel);
@@ -139,6 +144,8 @@
   .card .val { font-size: 14px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card .val.good { color: var(--green); }
   .card .val.warn { color: var(--yellow); }
+  .card.wide { grid-column: 1 / -1; }
+  .card.wide .val { white-space: pre-line; line-height: 1.4; font-size: 12.5px; }
   #map {
     width: 100%;
     height: 150px;
@@ -148,10 +155,11 @@
     background: #080c13;
     display: block;
   }
-  .logs { flex: 1 1 auto; display: flex; flex-direction: column; }
+  .logs { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .sidebar > .panel:not(.logs) { flex: 0 1 auto; overflow-y: auto; }
   #logBox {
-    flex: 1 1 auto;
-    min-height: 90px;
+    flex: 1 1 0;
+    min-height: 0;
     overflow-y: auto;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 11.5px;
@@ -224,8 +232,10 @@
   footer button.danger { background: #7a2525; border-color: #a83a3a; }
   @media (max-width: 980px) {
     main { grid-template-columns: 1fr; overflow-y: auto; }
-    .sidebar { max-height: none; }
-    #logBox { max-height: 180px; }
+    .sidebar { height: auto; max-height: none; overflow: visible; }
+    .sidebar > .panel:not(.logs) { overflow-y: visible; }
+    .logs { flex: 0 0 auto; overflow: visible; }
+    #logBox { flex: 0 0 auto; min-height: 90px; max-height: 180px; }
     .videos { grid-template-columns: 1fr; }
   }
 </style>
@@ -233,16 +243,17 @@
 <body>
 <header>
   <div class="brand">AI Robot <span>Live Console · M4</span></div>
+  <button id="lowBtn" title="省流模式：降低视频帧率/路数，避免 SSH 隧道带宽积压">省流: 关</button>
   <div class="conn"><span id="connDot" class="dot"></span><span id="connText">连接中…</span></div>
 </header>
 <main>
   <section class="videos">
     <div class="video-card">
-      <img id="imgFront" alt="front camera">
+      <canvas id="cvFront" alt="front camera"></canvas>
       <div class="vlabel">FRONT</div>
     </div>
     <div class="video-card">
-      <img id="imgWrist" alt="wrist camera">
+      <canvas id="cvWrist" alt="wrist camera"></canvas>
       <div class="vlabel">WRIST</div>
     </div>
     <div class="hud">
@@ -262,6 +273,7 @@
         <div class="card"><div class="lab">打断响应</div><div id="mInterrupt" class="val">—</div></div>
         <div class="card"><div class="lab">观测 / 控制</div><div id="mObsCtrl" class="val">—</div></div>
         <div class="card"><div class="lab">推流 / 视觉</div><div id="mStreamVis" class="val">—</div></div>
+        <div class="card wide"><div class="lab">画面 / 积压</div><div id="mVideo" class="val">—</div></div>
         <div class="card"><div class="lab">仿真时间 / 倍率</div><div id="mSim" class="val">—</div></div>
         <div class="card"><div class="lab">轮次 / Tokens</div><div id="mRounds" class="val">—</div></div>
         <div class="card"><div class="lab">方块位置</div><div id="mCube" class="val">—</div></div>
@@ -303,6 +315,73 @@
   let voiceStarting = false;
   let asrNotified = false;
 
+  // ---- 帧拉取：取到一帧再取下一帧（彻底避免 MJPEG 长连接积压） ----
+  // lowState: 0=正常（默认 15 FPS，可用 ?fps=N 覆盖），1=省流（每路 3 FPS），
+  //           2=省流单路（仅 front@3FPS），3=省流单路（仅 wrist@3FPS）
+  const LOW_FPS = 3;
+  const BASE_FPS = 15;
+  const videoTargets = [];
+  const urlParams = new URLSearchParams(location.search);
+  const clientFpsParam = parseFloat(urlParams.get("fps") || "");
+  let lowState = 0;
+  let autoLocked = clientFpsParam > 0; // 用户显式传 fps 时不做自动降帧
+  let lastStateMsgAt = 0;
+  let stateMsgAvg = 0;
+  let stateMsgCount = 0;
+
+  function hideCard(id, hidden) {
+    const el = $(id);
+    const card = el && el.closest(".video-card");
+    if (card) card.style.display = hidden ? "none" : "";
+  }
+
+  function updateLowUI() {
+    const btn = $("lowBtn");
+    if (!btn) return;
+    const labels = ["省流: 关", "省流: 开", "省流: 仅前向", "省流: 仅腕部"];
+    btn.textContent = labels[lowState] || labels[0];
+  }
+
+  function targetFps(cam) {
+    const base = clientFpsParam > 0 ? clientFpsParam : BASE_FPS;
+    if (lowState === 0) return base;
+    if (lowState === 1) return Math.min(LOW_FPS, base);
+    const keep = lowState === 2 ? "front" : "wrist";
+    return cam === keep ? Math.min(LOW_FPS, base) : 0;
+  }
+
+  function applyStreamSettings() {
+    for (const v of videoTargets) {
+      const fps = targetFps(v.cam);
+      v.enabled = fps > 0;
+      v.intervalMs = fps > 0 ? 1000 / fps : 0;
+      hideCard(v.id, !v.enabled);
+      if (!v.enabled) {
+        for (const ctrl of v.aborts) {
+          try { ctrl.abort(); } catch (e) {}
+        }
+        v.aborts.clear();
+        v.inflight = 0;
+      }
+    }
+    updateLowUI();
+  }
+
+  function setLowState(state, auto) {
+    lowState = state;
+    applyStreamSettings();
+    if (auto) {
+      if (state === 1) appendLog("[video] 检测到链路拥塞（WS 延迟高），自动降为省流模式 3 FPS；可点顶部“省流”手动调整");
+      else if (state === 2) appendLog("[video] 链路仍拥塞，自动关闭 wrist 只保留 front@3FPS");
+    }
+  }
+
+  $("lowBtn").onclick = () => {
+    autoLocked = true; // 手动操作后不再自动升降
+    setLowState((lowState + 1) % 4, false);
+  };
+  updateLowUI();
+
   function setConn(ok, text) {
     connected = ok;
     const dot = $("connDot");
@@ -340,6 +419,24 @@
   }
 
   function handle(msg) {
+    if (msg.type === "state" && !document.hidden && !autoLocked) {
+      // 服务端每 ~0.5s 广播一次 state；若到达间隔明显变大，说明隧道/前端消费不过来
+      const now = performance.now();
+      if (lastStateMsgAt) {
+        const dt = (now - lastStateMsgAt) / 1000;
+        if (dt > 0 && dt < 10) {
+          stateMsgAvg = stateMsgAvg ? stateMsgAvg * 0.7 + dt * 0.3 : dt;
+          stateMsgCount += 1;
+        }
+      }
+      lastStateMsgAt = now;
+      if (stateMsgCount >= 6 && stateMsgAvg > 1.0) {
+        stateMsgCount = 0;
+        stateMsgAvg = 0;
+        if (lowState === 0) setLowState(1, true);
+        else if (lowState === 1) setLowState(2, true);
+      }
+    }
     if (msg.type === "snapshot") {
       for (const line of (msg.logs || [])) appendLog(line);
       applyState(msg.state, msg.rates);
@@ -657,14 +754,126 @@
     }
   };
 
-  function setupVideo(id, path) {
-    const img = $(id);
-    const load = () => { img.src = path + "?t=" + Date.now(); };
-    img.onerror = () => { setTimeout(load, 1500); };
-    load();
+  function drawFrame(v, bmp) {
+    const c = v.canvas;
+    if (c.width !== bmp.width || c.height !== bmp.height) {
+      c.width = bmp.width;
+      c.height = bmp.height;
+    }
+    c.getContext("2d").drawImage(bmp, 0, 0);
   }
-  setupVideo("imgFront", "/video/front");
-  setupVideo("imgWrist", "/video/wrist");
+
+  // 每路拉帧器：按目标帧率派发、最多 3 个在途请求；响应按 X-Frame-Seq 丢弃旧帧。
+  // 高 RTT 下多个在途请求可隐藏往返延迟、让画面更连贯，同时积压上限被限制在 3 帧。
+  function dispatchFrame(v) {
+    if (!v.enabled || document.hidden) return;
+    if (v.inflight >= v.maxInflight) return;
+    const now = performance.now();
+    // 画面静止时服务端返回 204；放慢探测节奏，静止期间几乎不占带宽
+    const minGap = v.idle ? Math.max(v.intervalMs, 200) : v.intervalMs;
+    if (now - v.lastDispatchAt < minGap) return;
+    v.lastDispatchAt = now;
+    const ctrl = new AbortController();
+    v.aborts.add(ctrl);
+    v.inflight += 1;
+    const t0 = performance.now();
+    fetch("/frame/" + v.cam + "?since=" + v.lastSeq + "&t=" + Date.now(), {
+      cache: "no-store",
+      signal: ctrl.signal,
+    })
+      .then(async (resp) => {
+        const seq = parseInt(resp.headers.get("X-Frame-Seq") || "-1", 10);
+        if (seq >= 0) v.latestSeq = Math.max(v.latestSeq, seq);
+        if (resp.status === 204) {
+          v.idle = true; // 画面未变化，无需解码/重绘
+          v.unchanged += 1;
+          return;
+        }
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        const blob = await resp.blob();
+        if (!v.enabled) return;
+        if (seq >= 0 && seq <= v.lastSeq) { v.dropped += 1; return; } // 旧帧丢弃
+        const bmp = await createImageBitmap(blob);
+        if (v.enabled) drawFrame(v, bmp);
+        bmp.close();
+        if (seq >= 0) {
+          v.lastSeq = seq;
+          v.latestSeq = Math.max(v.latestSeq, seq);
+        }
+        v.idle = false;
+        v.drawn += 1;
+        v.drawTimes.push(performance.now());
+        v.lastLatency = performance.now() - t0;
+      })
+      .catch(() => {})
+      .finally(() => {
+        v.inflight -= 1;
+        v.aborts.delete(ctrl);
+      });
+  }
+
+  function setupVideo(canvasId, cam) {
+    const v = {
+      id: canvasId,
+      cam,
+      canvas: $(canvasId),
+      enabled: true,
+      intervalMs: 1000 / BASE_FPS,
+      lastDispatchAt: 0,
+      maxInflight: 3,
+      idle: false,
+      aborts: new Set(),
+      lastSeq: -1,
+      latestSeq: -1,
+      inflight: 0,
+      drawn: 0,
+      dropped: 0,
+      unchanged: 0,
+      drawTimes: [],
+      lastLatency: 0,
+    };
+    videoTargets.push(v);
+  }
+  setupVideo("cvFront", "front");
+  setupVideo("cvWrist", "wrist");
+  applyStreamSettings();
+  setInterval(() => {
+    for (const v of videoTargets) dispatchFrame(v);
+  }, 10);
+
+  function videoStats() {
+    const now = performance.now();
+    return videoTargets.map((v) => {
+      v.drawTimes = v.drawTimes.filter((t) => now - t <= 2000);
+      const fps = v.enabled ? v.drawTimes.length / 2 : 0;
+      const seqLag = Math.max(0, v.latestSeq - v.lastSeq);
+      return {
+        camera: v.cam,
+        enabled: v.enabled,
+        drawn_fps: +fps.toFixed(1),
+        displayed_seq: v.lastSeq,
+        server_latest_seq: v.latestSeq,
+        seq_lag: seqLag,
+        inflight: v.inflight,
+        backlog_frames: v.inflight + seqLag,
+        dropped_old: v.dropped,
+        unchanged_204: v.unchanged,
+        latency_ms: +v.lastLatency.toFixed(1),
+      };
+    });
+  }
+  window.videoStats = videoStats;
+
+  setInterval(() => {
+    const parts = videoStats().map((s) => {
+      const name = s.camera === "front" ? "前" : "腕";
+      if (!s.enabled) return name + " 关";
+      return `${name}${s.drawn_fps.toFixed(1)}fps 积压${s.backlog_frames}` +
+        (s.dropped_old ? ` 丢${s.dropped_old}` : "");
+    });
+    setText("mVideo", parts.join("\n"));
+  }, 500);
+
   connect();
   setInterval(() => { if (connected) send({ type: "ping" }); }, 10000);
 })();

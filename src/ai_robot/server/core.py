@@ -73,6 +73,10 @@ class VideoHub:
         if camera not in self._frames:
             return
         with self._lock:
+            # 仿真画面静止时逐帧内容完全相同：去重后不递增序号，
+            # 让 MJPEG / 按帧拉取都不必重复传输同一张图。
+            if self._frames[camera] == jpeg:
+                return
             self._frames[camera] = jpeg
             self._seq[camera] += 1
             self._sim_t[camera] = float(sim_t)

@@ -129,11 +129,27 @@ python -m ai_robot.server --cmd "把方块放进箱子"
 项目**不强制需要 GPU**：MuJoCo 用 CPU 跑物理，离屏渲染无 GPU 时走 Mesa（EGL/OSMesa）软件回退；有 NVIDIA 设备时可用项目脚本启用 GPU 离屏渲染（1280×960 双路推流从 4 FPS 提升到 15 FPS）。换机器时注意：
 
 1. **代码**：`git clone` 仓库（`assets/` 和 `artifacts/` 在 `.gitignore` 中，不随仓库走）。
-2. **一键脚本（Debian/Ubuntu，推荐）**：
+2. **一键部署脚本（Debian/Ubuntu，推荐）**：
+   ```bash
+   git clone https://github.com/weizhiyi777/AI_Robot.git ~/Code/AI_Robot
+   cd ~/Code/AI_Robot
+   DEEPSEEK_API_KEY=sk-... ./scripts/deploy_server.sh
+   ```
+   `deploy_server.sh` 会调用 `setup_env.sh` 安装系统依赖（`git / python3-pip / libegl1 / libegl-mesa0 / libosmesa6 / libgl1-mesa-dri`）、`pip install -e ".[server,voice]"`、拉取 Panda 模型、检测 NVIDIA 设备并配置 GPU 渲染、下载本地语音模型（默认 medium），然后后台启动服务、做 `/api/health` 健康检查，并写出 `~/ai_robot_server.pid` / `~/ai_robot_server.log`；最后会打印本地 SSH 隧道和客户端启动命令。
+
+   常用参数：
+   ```bash
+   ./scripts/deploy_server.sh --port 8080 --asr-model medium
+   ./scripts/deploy_server.sh --skip-setup   # 环境已装好，仅重启服务
+   ./scripts/deploy_server.sh --no-start     # 只装环境，不启动
+   ./scripts/deploy_server.sh --help
+   ```
+   如果不设置 `DEEPSEEK_API_KEY`，脚本会读取 `~/.pi/agent/models.json`；两者都没有时会提示配置。
+
+   只装环境、不启动服务时也可以单独执行：
    ```bash
    ./scripts/setup_env.sh
    ```
-   脚本会安装系统依赖（`git / python3-pip / libegl1 / libegl-mesa0 / libosmesa6 / libgl1-mesa-dri`）、`pip install -e ".[server,voice]"`、拉取 Panda 模型、检测 NVIDIA 设备并配置 GPU 渲染、下载本地语音模型（默认 medium），并做依赖自检。
 3. **手动步骤**：
    ```bash
    apt-get install -y git python3-pip libegl1 libegl-mesa0 libosmesa6 libgl1-mesa-dri

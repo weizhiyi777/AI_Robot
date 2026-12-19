@@ -19,14 +19,18 @@ import zhconv
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 MODELS_ROOT = PROJECT_ROOT / "assets" / "models"
 
-DEFAULT_PROMPT = (
-    "以下是普通话的简体中文机器人指令。常用词：方块、红方块、"
-    "蓝箱、蓝色箱子、放进箱子、抓起来、回原点、停止、前面、后面。"
+# 领域热词：只用于偏置识别，不把整段提示词塞进 initial_prompt。
+# 之前用 initial_prompt 注入领域词，模型在静音/噪声上会复读提示词或
+# 产生“请不吝点赞”等 Whisper 典型幻觉。
+ASR_HOTWORDS = (
+    "红方块 红色方块 蓝箱 蓝框 蓝色方框 放进箱子 放到 取出来 "
+    "继续 停止 暂停 回原点 桌角 外侧 方位"
 )
 
 # 语音同音/近音纠错（机器人领域常用词）
 _CORRECTIONS = {
     "篮箱": "蓝箱",
+    "篮框": "蓝框",
     "蓝色箱": "蓝色箱",
     "回源点": "回原点",
     "回远点": "回原点",
@@ -34,6 +38,30 @@ _CORRECTIONS = {
     "方快": "方块",
     "红色放块": "红色方块",
 }
+
+# Whisper 在静音/非语音上常见的幻觉文本；命中时按“未识别到有效语音”处理。
+_HALLUCINATION_RE = re.compile(
+    r"(请不吝点赞|订阅.*转发|打赏支持|明镜|点点栏目|谢谢收看|"
+    r"感谢观看|字幕由|以下是普通话的简体中文机器人指令|"
+    r"这些简体中文机器人指令)"
+)
+
+
+def _looks_like_hallucination(text: str) -> bool:
+    """过滤静音噪声引发的复读/常见幻觉文本。"""
+    t = str(text or "").strip()
+    if not t:
+        return False
+    if _HALLUCINATION_RE.search(t):
+        return True
+    parts = [p for p in re.split(r"[，,。.!！?？、;；\s]+", t) if len(p) >= 2]
+    if len(parts) >= 4:
+        uniq = set(parts)
+        if len(uniq) == 1:
+            return True
+        if len(parts) >= 6 and len(uniq) <= 2:
+            return True
+    return False
 
 
 class ASRError(RuntimeError):
@@ -184,10 +212,16 @@ class WhisperASR:
                 segments, info = model.transcribe(
                     tmp_path,
                     language=language or None,
-                    beam_size=3,
+                    beam_size=5,
                     temperature=0.0,
-                    vad_filter=False,
-                    initial_prompt=DEFAULT_PROMPT,
+                    # 服务端再跑一次 VAD，过滤静音/纯噪声片段，避免 Whisper 幻觉
+                    vad_filter=True,
+                    vad_parameters={
+                        "min_silence_duration_ms": 300,
+                        "speech_pad_ms": 120,
+                    },
+                    initial_prompt=None,
+                    hotwords=ASR_HOTWORDS,
                     condition_on_previous_text=False,
                 )
                 raw = "".join(seg.text for seg in segments)
@@ -202,6 +236,8 @@ class WhisperASR:
                 except OSError:
                     pass
         text = normalize_text(raw)
+        if _looks_like_hallucination(text):
+            text = ""
         elapsed_ms = (time.perf_counter() - t0) * 1000
         return {
             "text": text,

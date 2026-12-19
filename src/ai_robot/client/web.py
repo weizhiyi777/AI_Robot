@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import threading
 import time
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
@@ -19,6 +21,72 @@ from .control import (
 CAMERAS = ("front", "wrist")
 _PAGE = Path(__file__).with_name("page.html").read_bytes()
 _MAX_BODY_BYTES = 64 * 1024
+_MAX_ASR_BODY_BYTES = 25 * 1024 * 1024
+
+
+class AsrProxyError(RuntimeError):
+    """云端 ASR 不可用或返回异常。"""
+
+
+class AsrProxy:
+    """把本地页面的语音请求转发到云端 /api/asr（复用云端 faster-whisper）。"""
+
+    def __init__(self, base_url: str, *, timeout: float = 30.0):
+        self.base_url = str(base_url).rstrip("/")
+        self.timeout = float(timeout)
+        self._lock = threading.Lock()
+
+    def _url(self, path: str) -> str:
+        return self.base_url + path
+
+    @staticmethod
+    def _decode(raw: bytes) -> dict[str, Any]:
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise AsrProxyError("云端 ASR 返回了非 JSON 响应") from exc
+        if not isinstance(data, dict):
+            raise AsrProxyError("云端 ASR 响应格式异常")
+        return data
+
+    def status(self) -> dict[str, Any]:
+        req = urllib.request.Request(self._url("/api/asr/status"), method="GET")
+        try:
+            with urllib.request.urlopen(req, timeout=min(5.0, self.timeout)) as resp:
+                return self._decode(resp.read())
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "ignore")[:200]
+            raise AsrProxyError(f"HTTP {exc.code}: {detail}") from exc
+        except Exception as exc:
+            raise AsrProxyError(
+                f"无法连接云端 ASR: {type(exc).__name__}: {exc}"
+            ) from exc
+
+    def transcribe(
+        self, data: bytes, content_type: str = "audio/webm"
+    ) -> dict[str, Any]:
+        if len(data) < 200:
+            return {"ok": False, "error": "录音太短"}
+        if len(data) > _MAX_ASR_BODY_BYTES:
+            return {"ok": False, "error": "录音文件过大（上限 25MB）"}
+        req = urllib.request.Request(
+            self._url("/api/asr"),
+            data=data,
+            headers={"Content-Type": content_type or "audio/webm"},
+            method="POST",
+        )
+        try:
+            # 同一时刻只让一条转写占用连接；连续语音时后续句子排队。
+            with self._lock:
+                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                    return self._decode(resp.read())
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "ignore")[:200]
+            raise AsrProxyError(f"HTTP {exc.code}: {detail}") from exc
+        except Exception as exc:
+            raise AsrProxyError(
+                f"云端语音识别失败: {type(exc).__name__}: {exc}"
+            ) from exc
 
 
 class _HTTPError(Exception):
@@ -97,6 +165,7 @@ def _make_handler(
     hub: FrameHub,
     status_provider: Callable[[], dict[str, Any]],
     controller: Any = None,
+    asr_proxy: AsrProxy | None = None,
 ):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -178,6 +247,14 @@ def _make_handler(
                     self._send(204, None, b"", headers)
                 else:
                     self._send(200, "image/jpeg", frame["jpeg"], headers)
+            elif path == "/api/asr/status":
+                if asr_proxy is None:
+                    self._send_json(503, {"ok": False, "error": "语音代理未配置"})
+                    return
+                try:
+                    self._send_json(200, asr_proxy.status())
+                except AsrProxyError as exc:
+                    self._send_json(502, {"ok": False, "error": str(exc)})
             elif path == "/favicon.ico":
                 self._send(204, None)
             else:
@@ -185,7 +262,10 @@ def _make_handler(
 
         def do_POST(self) -> None:
             try:
-                self._handle_post()
+                if urlparse(self.path).path == "/api/asr":
+                    self._handle_asr()
+                else:
+                    self._handle_post()
             except _HTTPError as exc:
                 # 出错时请求体可能未消费，避免把残留字节当成下一个请求。
                 self.close_connection = True
@@ -236,6 +316,27 @@ def _make_handler(
             except ControlRejected as exc:
                 raise _HTTPError(409, str(exc)) from exc
 
+        def _handle_asr(self) -> None:
+            if asr_proxy is None:
+                raise _HTTPError(503, "语音代理未配置")
+            try:
+                length = int(self.headers.get("Content-Length") or "0")
+            except ValueError as exc:
+                raise _HTTPError(400, "Content-Length 非法") from exc
+            if length <= 0:
+                raise _HTTPError(400, "录音为空")
+            if length > _MAX_ASR_BODY_BYTES:
+                self.close_connection = True
+                raise _HTTPError(413, "录音文件过大（上限 25MB）")
+            data = self.rfile.read(length)
+            ctype = (self.headers.get("Content-Type") or "audio/webm").strip()
+            try:
+                result = asr_proxy.transcribe(data, ctype)
+            except AsrProxyError as exc:
+                self._send_json(502, {"ok": False, "error": str(exc)})
+                return
+            self._send_json(200, result)
+
         def _handle_post(self) -> None:
             path = urlparse(self.path).path
             if path not in ("/api/instruction", "/api/stop", "/api/reset"):
@@ -273,12 +374,14 @@ class LocalWebServer:
         host: str = "127.0.0.1",
         port: int = 8090,
         controller: Any = None,
+        asr_proxy: AsrProxy | None = None,
     ):
         self.hub = hub
         self.status_provider = status_provider
         self.host = host
         self.port = int(port)
         self.controller = controller
+        self.asr_proxy = asr_proxy
         self.bound_port: int | None = None
         self._httpd: _HTTPServer | None = None
         self._thread: threading.Thread | None = None
@@ -291,7 +394,12 @@ class LocalWebServer:
         return f"http://{host}:{self.bound_port or self.port}/"
 
     def start(self) -> None:
-        handler = _make_handler(self.hub, self.status_provider, self.controller)
+        handler = _make_handler(
+            self.hub,
+            self.status_provider,
+            self.controller,
+            self.asr_proxy,
+        )
         self._httpd = _HTTPServer((self.host, self.port), handler)
         self.bound_port = int(self._httpd.server_address[1])
         self._thread = threading.Thread(

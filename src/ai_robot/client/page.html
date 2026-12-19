@@ -168,8 +168,42 @@
       align-self: flex-end; padding: 4px 8px; margin-bottom: 7px;
       font-size: 11px; border-radius: 7px;
     }
+    .cmd-form button.cmd-mic {
+      color: var(--accent); background: #0f1828;
+      border: 1px solid var(--line);
+      align-self: flex-end; padding: 4px 8px; margin-bottom: 7px;
+      font-size: 13px; line-height: 1.2; border-radius: 7px;
+    }
+    .cmd-form button.cmd-mic:hover:not(:disabled) { border-color: var(--accent); }
+    .cmd-form button.cmd-mic.active {
+      color: #1a1204; border-color: transparent;
+      background: linear-gradient(140deg, #ffd479, #f1a53c);
+      animation: micPulse 1.4s ease-out infinite;
+    }
+    .cmd-form button.cmd-mic.busy { animation: none; opacity: .75; }
+    @keyframes micPulse {
+      0% { box-shadow: 0 0 0 0 #f3bb5866; }
+      70% { box-shadow: 0 0 0 7px #f3bb5800; }
+      100% { box-shadow: 0 0 0 0 #f3bb5800; }
+    }
     .cmd-form button:disabled { opacity: .4; cursor: not-allowed; }
-    .cmd-form button.cmd-send:disabled { opacity: .4; }
+    .cmd-form button.cmd-send:disabled, .cmd-form button.cmd-mic:disabled { opacity: .4; }
+    .voice-row {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      margin-top: 8px; font-size: 11px; color: var(--muted);
+    }
+    .voice-row label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+    .voice-meter {
+      width: 64px; height: 5px; border-radius: 999px;
+      background: #16243a; overflow: hidden; flex: none;
+    }
+    .voice-meter > i {
+      display: block; height: 100%; width: 0%;
+      background: linear-gradient(90deg, #43d692, #f3bb58, #ff6b6b);
+      transition: width .06s linear;
+    }
+    .voice-state.rec { color: var(--warn); font-weight: 600; }
+    .voice-state.busy { color: var(--accent); }
     .chat-box {
       margin-top: 11px;
       height: 240px;
@@ -400,7 +434,7 @@
           <div class="cmd-head">
             <div>
               <span class="cmd-title">与 Agent 对话</span>
-              <span class="cmd-sub">失败自动重试；可说「继续」「现在到哪了」</span>
+              <span class="cmd-sub">失败自动重试；可说「继续」「现在到哪了」 · 快捷键 B 暂停 / N 继续</span>
             </div>
             <div class="cmd-conn" id="cmdConn" title="云端 /ws 控制通道连接状态">
               <span id="ctrlDot" class="dot"></span>
@@ -415,8 +449,15 @@
             <textarea id="cmdInput" rows="1" maxlength="4000" spellcheck="false"
                    placeholder="输入指令或消息，例如：把方块放进箱子 / 继续 / 现在到哪了？"
                    aria-label="自然语言指令" autocomplete="off"></textarea>
+            <button class="cmd-mic" id="cmdMic" type="button"
+                    title="点击开启持续语音（自动断句并发送）" disabled>🎤</button>
             <button class="cmd-send" id="cmdSend" type="submit" disabled>发送</button>
           </form>
+          <div class="voice-row">
+            <label title="识别完成后直接发送；关闭则只填入输入框"><input type="checkbox" id="voiceAutoSend" checked> 语音识别后自动发送</label>
+            <span class="voice-meter" title="麦克风音量"><i id="voiceMeter"></i></span>
+            <span class="voice-state" id="voiceState">语音：关闭</span>
+          </div>
           <div class="cmd-feedback" id="cmdFeedback">正在连接云端控制通道…</div>
         </section>
       </aside>
@@ -444,6 +485,20 @@
     let controlKey = null;
     let lastLogText = null;
     let lastChatKey = null;
+    let voiceOn = false;
+    let voiceTimer = null;
+    let voiceStream = null;
+    let voiceAudioCtx = null;
+    let voiceSource = null;
+    let voiceAnalyser = null;
+    let voiceRecorder = null;
+    let voiceMime = "";
+    let voiceNoise = 0.008;
+    let voiceAboveSince = 0;
+    let voiceSpeech = false;
+    let voiceSpeechStart = 0;
+    let voiceLastLoud = 0;
+    let voiceRecognizing = false;
     const CTRL_LABEL = {
       connected: "控制通道已连接",
       starting: "控制通道启动中",
@@ -552,8 +607,10 @@
         (lastControl.error ? "\n" + lastControl.error : "");
       $("ctrlSource").textContent = lastControl.url || "—";
       $("cmdSend").disabled = actionBusy || !ready;
+      $("cmdMic").disabled = !ready;
       $("cmdInput").disabled = !!lastControl.session_done;
       $("resetScene").disabled = actionBusy || !ready;
+      if (!ready && voiceOn) stopVoice(true);
     }
 
     function updateChat(chat) {
@@ -621,17 +678,78 @@
       return (err && err.message) || String(err);
     }
 
-    async function submitCommand(event) {
-      event.preventDefault();
-      if (actionBusy || composing) return;
+    async function sendInstruction(text, { clearInput = false, source = "typed" } = {}) {
       if (!lastControl.connected) {
         setFeedback("控制通道未连接，请确认 SSH 隧道与云端 server 已启动。", "bad");
-        return;
+        return false;
       }
       if (lastControl.session_done) {
         setFeedback("云端仿真会话已结束，请重启云端 server 后再发送指令。", "bad");
-        return;
+        return false;
       }
+      if (actionBusy) {
+        if (source === "voice") {
+          const input = $("cmdInput");
+          if (!input.value.trim()) {
+            input.value = text;
+            autoGrowInput();
+          }
+          setFeedback("上一条消息仍在发送，语音内容已填入输入框。", "pending");
+        } else if (source === "shortcut") {
+          setFeedback("上一条消息仍在发送，请稍候再按快捷键。", "pending");
+        }
+        return false;
+      }
+      const input = $("cmdInput");
+      actionBusy = true;
+      updateControlUI(lastControl);
+      setFeedback(
+        source === "voice"
+          ? "语音已识别，正在发送指令…"
+          : source === "shortcut"
+            ? "正在发送快捷键指令：" + text + "…"
+            : "正在把指令发给云端…",
+        "pending"
+      );
+      try {
+        await postJson("/api/instruction", { text });
+        if (clearInput) {
+          input.value = "";
+          autoGrowInput();
+        }
+        setFeedback(
+          source === "voice"
+            ? "语音已发送：" + text
+            : source === "shortcut"
+              ? "快捷键已发送：" + text
+              : "消息已发送，请查看对话回复。",
+          "ok"
+        );
+        refreshStatus();
+        return true;
+      } catch (err) {
+        setFeedback(
+          (source === "voice"
+            ? "语音指令发送失败："
+            : source === "shortcut"
+              ? "快捷键指令发送失败："
+              : "指令发送失败：") + describeError(err),
+          "bad"
+        );
+        if (source === "voice") {
+          input.value = text;
+          autoGrowInput();
+        }
+        return false;
+      } finally {
+        actionBusy = false;
+        updateControlUI(lastControl);
+      }
+    }
+
+    async function submitCommand(event) {
+      event.preventDefault();
+      if (actionBusy || composing) return;
       const input = $("cmdInput");
       const text = input.value.trim();
       if (!text) {
@@ -639,21 +757,7 @@
         input.focus();
         return;
       }
-      actionBusy = true;
-      updateControlUI(lastControl);
-      setFeedback("正在把指令发给云端…", "pending");
-      try {
-        await postJson("/api/instruction", { text });
-        input.value = "";
-        autoGrowInput();
-        setFeedback("消息已发送，请查看对话回复。", "ok");
-        refreshStatus();
-      } catch (err) {
-        setFeedback("指令发送失败：" + describeError(err), "bad");
-      } finally {
-        actionBusy = false;
-        updateControlUI(lastControl);
-      }
+      await sendInstruction(text, { clearInput: true, source: "typed" });
     }
 
     async function stopTask() {
@@ -712,6 +816,292 @@
       el.style.overflowY = el.scrollHeight > max ? "auto" : "hidden";
     }
 
+    // ---- 持续语音：常开监听 + VAD 自动断句 + 自动发送 ----
+    function setVoiceState(kind, text) {
+      const el = $("voiceState");
+      if (!el) return;
+      el.textContent = text;
+      el.className = "voice-state" + (kind ? " " + kind : "");
+    }
+
+    function setVoiceMeter(pct) {
+      const el = $("voiceMeter");
+      if (el) el.style.width = Math.max(0, Math.min(100, pct)) + "%";
+    }
+
+    function updateVoiceUI() {
+      const btn = $("cmdMic");
+      if (!btn) return;
+      btn.classList.toggle("active", voiceOn);
+      btn.classList.toggle("busy", voiceRecognizing);
+      btn.textContent = voiceOn ? (voiceRecognizing ? "⏳" : "●") : "🎤";
+      btn.title = voiceOn
+        ? "持续聆听中：停顿后自动识别并发送，点击关闭"
+        : "点击开启持续语音（自动断句并发送）";
+    }
+
+    function voiceRms() {
+      if (!voiceAnalyser) return 0;
+      const buf = new Float32Array(voiceAnalyser.fftSize);
+      voiceAnalyser.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+      return Math.sqrt(sum / buf.length);
+    }
+
+    function startUtterance() {
+      if (!voiceOn || voiceSpeech || voiceRecognizing || !voiceStream) return;
+      let rec;
+      try {
+        rec = voiceMime
+          ? new MediaRecorder(voiceStream, { mimeType: voiceMime })
+          : new MediaRecorder(voiceStream);
+      } catch (err) {
+        setFeedback("无法启动录音：" + ((err && err.message) || err), "bad");
+        return;
+      }
+      const now = performance.now();
+      voiceSpeech = true;
+      voiceSpeechStart = now;
+      voiceLastLoud = now;
+      voiceRecorder = rec;
+      rec._chunks = [];
+      rec._discard = false;
+      rec.ondataavailable = (e) => {
+        if (e.data && e.data.size) rec._chunks.push(e.data);
+      };
+      rec.onstop = () => {
+        const discard = !!rec._discard;
+        if (voiceRecorder === rec) voiceRecorder = null;
+        if (discard || !voiceOn) return;
+        const blob = new Blob(rec._chunks, {
+          type: rec.mimeType || voiceMime || "audio/webm",
+        });
+        handleUtteranceBlob(blob);
+      };
+      try {
+        rec.start();
+      } catch (err) {
+        voiceSpeech = false;
+        voiceRecorder = null;
+        setFeedback("无法开始录音：" + ((err && err.message) || err), "bad");
+        return;
+      }
+      setVoiceState("rec", "● 说话中…");
+      updateVoiceUI();
+    }
+
+    function endUtterance() {
+      if (!voiceSpeech) return;
+      voiceSpeech = false;
+      voiceAboveSince = 0;
+      voiceRecognizing = true;
+      setVoiceState("busy", "⏳ 识别中…");
+      updateVoiceUI();
+      const rec = voiceRecorder;
+      if (rec && rec.state !== "inactive") {
+        try { rec.stop(); } catch (err) { voiceRecorder = null; handleUtteranceBlob(new Blob()); }
+      } else {
+        voiceRecorder = null;
+        handleUtteranceBlob(new Blob());
+      }
+    }
+
+    async function handleUtteranceBlob(blob) {
+      try {
+        if (!blob || blob.size < 800) {
+          if (voiceOn) {
+            setFeedback("录音太短，请靠近麦克风再说一次。", "pending");
+            setVoiceState("idle", "🎙 持续聆听中…");
+          }
+          return;
+        }
+        const t0 = performance.now();
+        const res = await fetch("/api/asr", {
+          method: "POST",
+          headers: { "Content-Type": blob.type || voiceMime || "audio/webm" },
+          body: blob,
+          signal: AbortSignal.timeout(30000),
+        });
+        let data = null;
+        try { data = await res.json(); } catch (err) { /* 非 JSON 响应 */ }
+        if (!res.ok || !data || !data.ok) {
+          throw new Error((data && data.error) || `HTTP ${res.status}`);
+        }
+        const text = String(data.text || "").trim();
+        if (!text) {
+          if (voiceOn) {
+            setFeedback("没有听清，请再说一次。", "pending");
+            setVoiceState("idle", "🎙 持续聆听中…");
+          }
+          return;
+        }
+        const elapsed = Math.round(performance.now() - t0);
+        if (!$("voiceAutoSend").checked) {
+          const input = $("cmdInput");
+          input.value = text;
+          autoGrowInput();
+          setFeedback(
+            `语音识别完成（${elapsed}ms）：已填入输入框，请确认后发送。`,
+            "ok"
+          );
+          input.focus();
+          stopVoice(true);
+          return;
+        }
+        const input = $("cmdInput");
+        input.value = text;
+        autoGrowInput();
+        await sendInstruction(text, { clearInput: true, source: "voice" });
+      } catch (err) {
+        setFeedback("语音识别失败：" + describeError(err), "bad");
+      } finally {
+        voiceRecognizing = false;
+        voiceAboveSince = 0;
+        if (voiceOn) {
+          setVoiceState("idle", "🎙 持续聆听中…");
+          updateVoiceUI();
+        }
+      }
+    }
+
+    function voiceTick() {
+      if (!voiceOn || !voiceAnalyser) return;
+      const now = performance.now();
+      const rms = voiceRms();
+      setVoiceMeter(rms * 600);
+      if (voiceSpeech) {
+        const endThr = Math.max(0.012, voiceNoise * 1.7 + 0.003);
+        if (rms > endThr) voiceLastLoud = now;
+        const dur = now - voiceSpeechStart;
+        const silence = now - voiceLastLoud;
+        if ((dur >= 250 && silence >= 650) || dur >= 15000) endUtterance();
+        return;
+      }
+      if (voiceRecognizing) return;
+      if (rms < 0.04) voiceNoise = voiceNoise * 0.96 + rms * 0.04;
+      const startThr = Math.max(0.016, voiceNoise * 3.0 + 0.005);
+      if (rms > startThr) {
+        if (!voiceAboveSince) voiceAboveSince = now;
+        if (now - voiceAboveSince >= 80) startUtterance();
+      } else if (rms < startThr * 0.7) {
+        voiceAboveSince = 0;
+      }
+    }
+
+    async function startVoice() {
+      if (voiceOn) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setFeedback("浏览器禁止麦克风：请通过 http://127.0.0.1 或 https 访问页面。", "bad");
+        return;
+      }
+      if (typeof MediaRecorder === "undefined") {
+        setFeedback("当前浏览器不支持 MediaRecorder，请使用新版 Chrome/Edge/Safari。", "bad");
+        return;
+      }
+      if (!lastControl.connected) {
+        setFeedback("控制通道未连接，请确认 SSH 隧道与云端 server 已启动。", "bad");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AC();
+        if (ctx.state === "suspended") {
+          try { await ctx.resume(); } catch (err) { /* ignore */ }
+        }
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 1024;
+        analyser.smoothingTimeConstant = 0.2;
+        source.connect(analyser);
+        // 保持音频图运行（静音输出），确保 analyser 持续有数据。
+        const sink = ctx.createGain();
+        sink.gain.value = 0;
+        analyser.connect(sink);
+        sink.connect(ctx.destination);
+        const preferred = [
+          "audio/webm;codecs=opus",
+          "audio/webm",
+          "audio/ogg;codecs=opus",
+          "audio/mp4",
+        ];
+        let mime = "";
+        for (const t of preferred) {
+          if (MediaRecorder.isTypeSupported(t)) { mime = t; break; }
+        }
+        voiceStream = stream;
+        voiceAudioCtx = ctx;
+        voiceSource = source;
+        voiceAnalyser = analyser;
+        voiceMime = mime;
+        voiceNoise = 0.008;
+        voiceAboveSince = 0;
+        voiceSpeech = false;
+        voiceRecognizing = false;
+        voiceOn = true;
+        setVoiceMeter(0);
+        setVoiceState("idle", "🎙 持续聆听中…");
+        updateVoiceUI();
+        setFeedback(
+          "持续语音已开启：直接说话，停顿约 0.6 秒自动断句；说「停」可中止任务。",
+          "ok"
+        );
+        if (voiceTimer) clearInterval(voiceTimer);
+        voiceTimer = setInterval(voiceTick, 50);
+      } catch (err) {
+        const name = (err && err.name) || "Error";
+        const msg = (err && err.message) || String(err);
+        setFeedback("无法访问麦克风：" + name + " " + msg, "bad");
+        stopVoice(true);
+      }
+    }
+
+    function stopVoice(silent = false) {
+      const wasOn = voiceOn || !!voiceStream;
+      voiceOn = false;
+      if (voiceTimer) { clearInterval(voiceTimer); voiceTimer = null; }
+      voiceSpeech = false;
+      voiceRecognizing = false;
+      voiceAboveSince = 0;
+      const rec = voiceRecorder;
+      voiceRecorder = null;
+      if (rec && rec.state !== "inactive") {
+        rec._discard = true;
+        try { rec.stop(); } catch (err) { /* ignore */ }
+      }
+      if (voiceStream) {
+        voiceStream.getTracks().forEach((t) => { try { t.stop(); } catch (err) {} });
+        voiceStream = null;
+      }
+      if (voiceSource) {
+        try { voiceSource.disconnect(); } catch (err) { /* ignore */ }
+        voiceSource = null;
+      }
+      if (voiceAudioCtx) {
+        try { voiceAudioCtx.close(); } catch (err) { /* ignore */ }
+        voiceAudioCtx = null;
+      }
+      voiceAnalyser = null;
+      setVoiceMeter(0);
+      setVoiceState("", "语音：关闭");
+      updateVoiceUI();
+      if (!silent && wasOn) setFeedback("语音监听已关闭。", "");
+    }
+
+    $("cmdMic").addEventListener("click", () => {
+      if (voiceOn) stopVoice();
+      else startVoice();
+    });
+    window.addEventListener("beforeunload", () => stopVoice(true));
+    updateVoiceUI();
+
     $("cmdForm").addEventListener("submit", submitCommand);
     $("resetScene").addEventListener("click", resetScene);
     $("cmdInput").addEventListener("compositionstart", () => { composing = true; });
@@ -730,6 +1120,24 @@
       if (event.shiftKey) return; // Shift+Enter 换行
       event.preventDefault();
       $("cmdForm").requestSubmit();
+    });
+
+    // 全局快捷键：B = 暂停，N = 请继续（输入框内打字时不触发）
+    window.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented || event.repeat || event.isComposing) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      const tag = target && target.tagName ? target.tagName : "";
+      const inputType = target && target.type ? String(target.type).toLowerCase() : "";
+      const typing = tag === "TEXTAREA" ||
+        (tag === "INPUT" && !["checkbox", "radio", "button", "submit"].includes(inputType)) ||
+        (target && target.isContentEditable);
+      if (typing) return;
+      const key = String(event.key || "").toLowerCase();
+      if (key !== "b" && key !== "n") return;
+      event.preventDefault();
+      const text = key === "b" ? "暂停" : "请继续";
+      sendInstruction(text, { source: "shortcut" });
     });
 
     async function pull(cam) {

@@ -17,7 +17,7 @@ from urllib.parse import urlparse, urlunparse
 from .control import ControlChannel
 from .renderer import CAMERAS, LocalRenderer, encode_jpeg
 from .state_stream import StateStream
-from .web import FrameHub, LocalWebServer
+from .web import AsrProxy, FrameHub, LocalWebServer
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -39,6 +39,13 @@ def _build_parser() -> argparse.ArgumentParser:
         help=(
             "云端指令/事件 WS 地址（默认由 --ws-url 的 /ws/render 推导为 /ws，"
             "走同一个 SSH 隧道）"
+        ),
+    )
+    parser.add_argument(
+        "--asr-base-url", default=None,
+        help=(
+            "云端 ASR HTTP 基础地址（默认由控制通道地址推导，"
+            "如 http://127.0.0.1:8080；走同一个 SSH 隧道）"
         ),
     )
     parser.add_argument(
@@ -81,6 +88,13 @@ def _valid_url(url: str) -> bool:
     return parsed.scheme in ("ws", "wss") and bool(parsed.netloc)
 
 
+def _http_base_from_ws(ws_url: str) -> str:
+    """把 ``ws://host/ws`` 推导为同一个 server 的 ``http://host``。"""
+    parsed = urlparse(ws_url)
+    scheme = {"ws": "http", "wss": "https"}.get(parsed.scheme, "http")
+    return urlunparse((scheme, parsed.netloc, "", "", "", ""))
+
+
 def _control_url_from_render(render_url: str) -> str:
     """把 ``ws://host/ws/render`` 推导为同一个 server 的 ``ws://host/ws``。"""
     parsed = urlparse(render_url)
@@ -104,6 +118,14 @@ def main(argv: list[str] | None = None) -> int:
     if not _valid_url(control_url):
         print(
             f"[client] --control-ws-url 需要 ws:// 或 wss:// 地址: {control_url}",
+            flush=True,
+        )
+        return 2
+    asr_base_url = args.asr_base_url or _http_base_from_ws(control_url)
+    parsed_asr = urlparse(asr_base_url)
+    if parsed_asr.scheme not in ("http", "https") or not parsed_asr.netloc:
+        print(
+            f"[client] --asr-base-url 需要 http:// 或 https:// 地址: {asr_base_url}",
             flush=True,
         )
         return 2
@@ -183,6 +205,7 @@ def main(argv: list[str] | None = None) -> int:
         host=args.web_host,
         port=args.web_port,
         controller=control,
+        asr_proxy=AsrProxy(asr_base_url),
     )
     try:
         web.start()
@@ -193,6 +216,7 @@ def main(argv: list[str] | None = None) -> int:
 
     log(f"云端状态流: {args.ws_url}")
     log(f"云端控制通道: {control_url}")
+    log(f"云端语音 ASR: {asr_base_url.rstrip('/')}/api/asr")
     log(f"本地页面:   {web.url}")
     log("提示: 先开 SSH 隧道把云端 8080 映射到本地；在本地页面输入指令，云端 server 可保持后台运行。")
     if args.open_browser:

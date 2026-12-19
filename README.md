@@ -114,11 +114,14 @@ python -m ai_robot.server --cmd "把方块放进箱子"
 # 本地语音模型首次需下载：./scripts/setup_asr.sh [medium]
 # 可选：--mock  --vision --vision-hz 3 --vision-frames 2 --asr-model medium
 #       --host 0.0.0.0 --port 8080 --stream-fps 20
-# 本地渲染模式（云端只跑仿真/控制，状态经 /ws/render 推给本地渲染端）：
-#   python -m ai_robot.server --cmd "把方块放进箱子" --no-stream --state-hz 30
-#   协议见 docs/render-client-protocol.md
 # 页面支持：front/wrist 双路 MJPEG、随时打断的指令输入框、停止/回原点、
 #          HUD（阶段/轮次/当前 op/plan）、实时指标面板与事件日志
+# 10) 本地渲染客户端（client/server 分离；状态走 /ws/render，本地渲染；指令从本地页面发）
+# 云端：python -m ai_robot.server --no-stream --state-hz 30   # 不用 --cmd，后台常驻即可
+# 本地：ssh -N -L 8080:127.0.0.1:8080 -p <SSH端口> root@<实例地址>
+# 本地：pip install -e ".[client]" && python -m ai_robot.client
+#       浏览器打开 http://127.0.0.1:8090/，在页面输入指令 / 停止并查看云端日志
+#       （参数/协议见 docs/render-client-protocol.md）
 ```
 
 ## 换机器 / 云服务器部署

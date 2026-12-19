@@ -89,6 +89,7 @@ AI_Robot/
         ├── sim/        # MuJoCo 场景、步进、渲染、GPU/EGL 引导
         ├── skills/     # 技能层 / IK / 平滑控制
         ├── planner/    # 大模型决策层（流式规划/预取/可打断）
+        ├── client/     # 本地客户端（/ws/render 状态 → 本地渲染；页面经 /ws 发指令 → 云端）
         └── server/     # Web 控制台、推流、ASR、事件/指标
 ```
 

@@ -23,6 +23,9 @@ voice = [
     "faster-whisper",
     "zhconv",
 ]
+client = [
+    "websockets>=13",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Robot · 本地渲染客户端</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a0f1a;
+      --panel: #111a2b;
+      --panel-2: #0d1524;
+      --line: #22314a;
+      --text: #dbe7f5;
+      --muted: #7f93ad;
+      --accent: #58c7ff;
+      --ok: #43d692;
+      --warn: #f3bb58;
+      --bad: #ff6b6b;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(1100px 550px at 15% -10%, #142642 0%, transparent 65%),
+        radial-gradient(800px 500px at 110% 0%, #15233a 0%, transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text",
+        "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 26px 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .logo {
+      width: 36px; height: 36px; flex: none;
+      display: grid; place-items: center;
+      border-radius: 11px;
+      color: #04131f;
+      background: linear-gradient(140deg, #78ddff, #3a9ee8);
+      font-size: 20px;
+      font-weight: 800;
+      box-shadow: 0 0 22px #2c9ed04d;
+    }
+    h1 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: .01em; }
+    h1 span { color: var(--muted); font-weight: 450; margin-left: 6px; font-size: 13px; }
+    .sub { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .conn {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #0e1727d9;
+      max-width: 46vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 12px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .dot.bad { background: var(--bad); }
+    main { padding: 4px 26px 30px; max-width: 1900px; margin: 0 auto; }
+    .toolbar { display: flex; align-items: center; gap: 8px; margin: 6px 0 14px; flex-wrap: wrap; }
+    .toolbar button {
+      color: var(--muted); background: #0f1828;
+      border: 1px solid var(--line); border-radius: 8px;
+      padding: 6px 13px; font-size: 12px; cursor: pointer;
+    }
+    .toolbar button:hover { color: var(--text); }
+    .toolbar button.active { color: #04131f; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+    .toolbar .spacer { flex: 1; }
+    .toolbar label { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+    .command-panel {
+      margin: 6px 0 16px;
+      padding: 14px 16px 12px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: linear-gradient(180deg, #111c2f 0%, #0d1726 100%);
+      box-shadow: 0 14px 36px #00000026;
+    }
+    .cmd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .cmd-title { color: var(--accent); font-weight: 650; font-size: 14px; letter-spacing: .02em; }
+    .cmd-sub { color: var(--muted); font-size: 12px; margin-left: 10px; }
+    .cmd-conn { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .cmd-form { display: flex; gap: 8px; margin-top: 11px; }
+    .cmd-form input {
+      flex: 1; min-width: 0; padding: 10px 12px; border-radius: 9px;
+      border: 1px solid var(--line); background: #08111f; color: var(--text);
+      font: inherit; outline: none;
+    }
+    .cmd-form input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #58c7ff18; }
+    .cmd-form input:disabled { opacity: .55; }
+    .cmd-form button {
+      padding: 10px 17px; border-radius: 9px; border: 1px solid transparent;
+      font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .cmd-send { color: #04131f; background: linear-gradient(140deg, #78ddff, #3a9ee8); }
+    .cmd-stop { color: #ffb1b1; background: #29181b; border-color: #63383c; }
+    .cmd-stop:hover:not(:disabled) { background: #3a1d21; color: #ffd0d0; }
+    .cmd-form button:disabled { opacity: .4; cursor: not-allowed; }
+    .cmd-feedback { margin-top: 8px; min-height: 18px; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+    .cmd-feedback.ok { color: var(--ok); }
+    .cmd-feedback.bad { color: var(--bad); }
+    .cmd-feedback.pending { color: var(--warn); }
+    .log-panel { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+    .log-panel summary { cursor: pointer; color: var(--muted); font-size: 12px; user-select: none; }
+    .log-count { color: #5f7895; font-variant-numeric: tabular-nums; }
+    .log-panel pre {
+      margin: 8px 0 0; padding: 9px 11px; max-height: 170px; overflow: auto;
+      border: 1px solid #1b2b43; border-radius: 8px; background: #060d18;
+      color: #a9bad0; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    .cams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    body[data-view="front"] .cams, body[data-view="wrist"] .cams { grid-template-columns: minmax(0, 1fr); }
+    body[data-view="front"] .cam-wrist, body[data-view="wrist"] .cam-front { display: none; }
+    .cam {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--panel);
+      box-shadow: 0 16px 40px #00000030;
+    }
+    .cam > header {
+      display: flex; align-items: baseline; gap: 9px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .cam-name { color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .12em; }
+    .cam-desc { color: var(--muted); font-size: 12px; }
+    .cam-meta { margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .screen { position: relative; aspect-ratio: 4 / 3; background: #050a13; }
+    .screen img {
+      display: block; width: 100%; height: 100%;
+      object-fit: contain; cursor: zoom-in;
+    }
+    .placeholder {
+      position: absolute; inset: 0;
+      display: grid; place-items: center;
+      color: var(--muted); font-size: 13px; letter-spacing: .02em;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel-2);
+      padding: 10px 12px;
+      min-width: 0;
+    }
+    .stat .label { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+    .stat .value {
+      font-size: 15px; font-weight: 550;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .stat .value.small {
+      font-size: 12px; font-weight: 500;
+      white-space: normal; line-height: 1.35; overflow-wrap: anywhere;
+    }
+    .stat .value.stale { color: var(--warn); }
+    .errbar {
+      margin-top: 12px; padding: 10px 12px;
+      border: 1px solid #693b3b; border-radius: 9px;
+      color: #ffb4b4; background: #2a1717;
+      font-size: 12px; overflow-wrap: anywhere;
+    }
+    .foot { margin-top: 16px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .foot code { color: #a9c5e2; }
+    @media (max-width: 860px) {
+      .topbar { padding: 14px 14px 10px; align-items: flex-start; flex-direction: column; }
+      .conn { max-width: 100%; }
+      main { padding: 0 14px 24px; }
+      .cams { grid-template-columns: minmax(0, 1fr); }
+      .cmd-sub { display: block; margin: 3px 0 0; }
+      .cmd-form { flex-wrap: wrap; }
+      .cmd-form input { flex-basis: 100%; }
+    }
+  </style>
+</head>
+<body data-view="both">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◈</div>
+      <div>
+        <h1>AI Robot <span>本地渲染客户端</span></h1>
+        <p class="sub">云端 MuJoCo 仿真 → qpos 状态流 → 本机渲染</p>
+      </div>
+    </div>
+    <div class="conn" title="云端 /ws/render 状态流连接状态">
+      <span id="connDot" class="dot"></span>
+      <span id="connText">连接中…</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="command-panel" aria-label="发送指令">
+      <div class="cmd-head">
+        <div>
+          <span class="cmd-title">发送指令</span>
+          <span class="cmd-sub">由本地 Client 发往云端；执行中发送会打断当前动作并重新规划</span>
+        </div>
+        <div class="cmd-conn" id="cmdConn" title="云端 /ws 控制通道连接状态">
+          <span id="ctrlDot" class="dot"></span>
+          <span id="ctrlText">控制通道连接中…</span>
+        </div>
+      </div>
+      <form class="cmd-form" id="cmdForm" autocomplete="off">
+        <input id="cmdInput" type="text" maxlength="4000" spellcheck="false"
+               placeholder="输入自然语言指令，例如：把方块放进箱子"
+               aria-label="自然语言指令" autocomplete="off">
+        <button class="cmd-send" id="cmdSend" type="submit" disabled>发送</button>
+        <button class="cmd-stop" id="cmdStop" type="button" disabled>停止</button>
+      </form>
+      <div class="cmd-feedback" id="cmdFeedback">正在连接云端控制通道…</div>
+      <details class="log-panel" id="logPanel" open>
+        <summary>云端事件日志 <span class="log-count" id="logCount"></span></summary>
+        <pre id="cloudLogs">等待云端日志…</pre>
+      </details>
+    </section>
+
+    <div class="toolbar">
+      <button type="button" data-view="both" class="active">双路</button>
+      <button type="button" data-view="front">仅 Front</button>
+      <button type="button" data-view="wrist">仅 Wrist</button>
+      <span class="spacer"></span>
+      <label><input type="checkbox" id="pause"> 暂停画面</label>
+    </div>
+
+    <section class="cams">
+      <article class="cam cam-front">
+        <header>
+          <span class="cam-name">FRONT</span>
+          <span class="cam-desc">固定前置相机</span>
+          <span class="cam-meta" id="frontMeta">等待…</span>
+        </header>
+        <div class="screen">
+          <img id="img-front" alt="front 相机本地渲染画面" hidden>
+          <div class="placeholder" id="ph-front">等待云端 render_state …</div>
+        </div>
+      </article>
+      <article class="cam cam-wrist">
+        <header>
+          <span class="cam-name">WRIST</span>
+          <span class="cam-desc">腕部相机</span>
+          <span class="cam-meta" id="wristMeta">等待…</span>
+        </header>
+        <div class="screen">
+          <img id="img-wrist" alt="wrist 相机本地渲染画面" hidden>
+          <div class="placeholder" id="ph-wrist">等待云端 render_state …</div>
+        </div>
+      </article>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><div class="label">状态序号 seq</div><div class="value" id="vSeq">—</div></div>
+      <div class="stat"><div class="label">仿真时间 sim_time</div><div class="value" id="vSimTime">—</div></div>
+      <div class="stat"><div class="label">阶段 phase</div><div class="value small" id="vPhase">—</div></div>
+      <div class="stat"><div class="label">轮次 round</div><div class="value" id="vRound">—</div></div>
+      <div class="stat"><div class="label">状态年龄</div><div class="value" id="vAge">—</div></div>
+      <div class="stat"><div class="label">状态速率</div><div class="value" id="vRecvRate">—</div></div>
+      <div class="stat"><div class="label">本地渲染 FPS</div><div class="value" id="vRenderFps">—</div></div>
+      <div class="stat"><div class="label">渲染耗时 / 帧</div><div class="value" id="vRenderMs">—</div></div>
+      <div class="stat"><div class="label">状态丢帧</div><div class="value" id="vDropped">—</div></div>
+      <div class="stat"><div class="label">画面尺寸</div><div class="value small" id="vSize">—</div></div>
+      <div class="stat"><div class="label">帧间插值</div><div class="value small" id="vInterp">—</div></div>
+    </section>
+
+    <div class="errbar" id="errbar" hidden></div>
+    <p class="foot">
+      文本指令与停止请求由本地 Client 发往云端控制通道；云端 server 可以一直后台运行。
+      <br>画面状态源：<code id="wsSource">—</code> · 控制源：<code id="ctrlSource">—</code>
+    </p>
+  </main>
+
+  <script>
+  (() => {
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+    const cams = ["front", "wrist"];
+    const lastSeq = { front: -1, wrist: -1 };
+    const shown = { front: 0, wrist: 0 };
+    const lastStateSeq = { front: -1, wrist: -1 };
+    let paused = false;
+    let view = "both";
+    let actionBusy = false;
+    let composing = false;
+    let lastControl = {};
+    let controlKey = null;
+    let lastLogText = null;
+    const CTRL_LABEL = {
+      connected: "控制通道已连接",
+      starting: "控制通道启动中",
+      connecting: "控制通道连接中",
+      reconnecting: "控制通道重连中",
+      stopped: "控制通道已停止",
+    };
+
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const camVisible = (cam) => view === "both" || view === cam;
+    const fmt = (v, digits = 1) => {
+      if (v === null || v === undefined || !Number.isFinite(Number(v))) return "—";
+      return Number(v).toFixed(digits);
+    };
+
+    document.querySelectorAll(".toolbar [data-view]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        view = btn.dataset.view;
+        document.body.dataset.view = view;
+        document.querySelectorAll(".toolbar [data-view]").forEach((b) =>
+          b.classList.toggle("active", b.dataset.view === view));
+      });
+    });
+    $("pause").addEventListener("change", (event) => {
+      paused = event.target.checked;
+    });
+
+    function setFeedback(text, tone = "") {
+      const el = $("cmdFeedback");
+      el.textContent = text;
+      el.className = "cmd-feedback" + (tone ? " " + tone : "");
+    }
+
+    function updateControlUI(c) {
+      lastControl = c || {};
+      const ready = !!lastControl.connected && !lastControl.session_done;
+      const state = lastControl.status ||
+        (lastControl.connected ? "connected" : "connecting");
+      const key = [
+        lastControl.connected, state,
+        lastControl.session_done, lastControl.error || "",
+      ].join("|");
+      if (key !== controlKey) {
+        controlKey = key;
+        if (ready) {
+          setFeedback("控制通道已连接，可以发送指令。", "");
+        } else if (lastControl.session_done) {
+          setFeedback("云端仿真会话已结束，请重启云端 server 后再发送指令。", "bad");
+        } else if (state === "reconnecting") {
+          setFeedback("云端控制通道未连接，正在重连…" +
+            (lastControl.error ? "（" + lastControl.error + "）" : ""), "bad");
+        } else if (state === "stopped") {
+          setFeedback("控制通道已停止。", "bad");
+        } else {
+          setFeedback("正在连接云端控制通道…", "pending");
+        }
+      }
+      const bad = lastControl.session_done || state === "reconnecting" ||
+        state === "stopped";
+      $("ctrlDot").className = "dot " + (ready ? "ok" : (bad ? "bad" : "warn"));
+      $("ctrlText").textContent = (CTRL_LABEL[state] || state) +
+        (lastControl.session_done ? " · 会话结束" : "");
+      $("cmdConn").title = (lastControl.url || "云端 /ws") +
+        (lastControl.error ? "\n" + lastControl.error : "");
+      $("ctrlSource").textContent = lastControl.url || "—";
+      $("cmdSend").disabled = actionBusy || !ready;
+      $("cmdStop").disabled = actionBusy || !ready;
+      $("cmdInput").disabled = !!lastControl.session_done;
+    }
+
+    function updateCloudLogs(logs) {
+      const lines = Array.isArray(logs) ? logs : [];
+      const text = lines.join("\n");
+      if (text === lastLogText) return;
+      const el = $("cloudLogs");
+      const stick = lastLogText === null ||
+        el.scrollHeight - el.scrollTop - el.clientHeight < 32;
+      lastLogText = text;
+      el.textContent = text || "暂无云端日志";
+      $("logCount").textContent = lines.length ? `（最近 ${lines.length} 条）` : "";
+      if (stick) el.scrollTop = el.scrollHeight;
+    }
+
+    async function postJson(path, payload) {
+      const res = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(12000),
+      });
+      let data = null;
+      try { data = await res.json(); } catch (err) { /* 非 JSON 错误响应 */ }
+      if (!res.ok || (data && data.ok === false)) {
+        throw new Error((data && data.error) || `HTTP ${res.status}`);
+      }
+      return data || {};
+    }
+
+    function describeError(err) {
+      if (err && err.name === "TimeoutError") {
+        return "等待云端确认超时，请查看云端日志确认是否已送达，再决定是否重试";
+      }
+      return (err && err.message) || String(err);
+    }
+
+    async function submitCommand(event) {
+      event.preventDefault();
+      if (actionBusy || composing) return;
+      if (!lastControl.connected) {
+        setFeedback("控制通道未连接，请确认 SSH 隧道与云端 server 已启动。", "bad");
+        return;
+      }
+      if (lastControl.session_done) {
+        setFeedback("云端仿真会话已结束，请重启云端 server 后再发送指令。", "bad");
+        return;
+      }
+      const input = $("cmdInput");
+      const text = input.value.trim();
+      if (!text) {
+        setFeedback("请先输入指令。", "bad");
+        input.focus();
+        return;
+      }
+      actionBusy = true;
+      updateControlUI(lastControl);
+      setFeedback("正在把指令发给云端…", "pending");
+      try {
+        const data = await postJson("/api/instruction", { text });
+        input.value = "";
+        setFeedback(`云端已接受指令 #${data.instr_id}，正在规划 / 执行…`, "ok");
+        refreshStatus();
+      } catch (err) {
+        setFeedback("指令发送失败：" + describeError(err), "bad");
+      } finally {
+        actionBusy = false;
+        updateControlUI(lastControl);
+      }
+    }
+
+    async function stopTask() {
+      if (actionBusy) return;
+      if (!lastControl.connected) {
+        setFeedback("控制通道未连接，无法请求停止。", "bad");
+        return;
+      }
+      actionBusy = true;
+      updateControlUI(lastControl);
+      setFeedback("正在请求云端停止…", "pending");
+      try {
+        await postJson("/api/stop", {});
+        setFeedback("云端已接受停止请求。", "ok");
+        refreshStatus();
+      } catch (err) {
+        setFeedback("停止请求失败：" + describeError(err), "bad");
+      } finally {
+        actionBusy = false;
+        updateControlUI(lastControl);
+      }
+    }
+
+    $("cmdForm").addEventListener("submit", submitCommand);
+    $("cmdStop").addEventListener("click", stopTask);
+    $("cmdInput").addEventListener("compositionstart", () => { composing = true; });
+    $("cmdInput").addEventListener("compositionend", () => { composing = false; });
+    $("cmdInput").addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && event.isComposing) event.preventDefault();
+    });
+
+    async function pull(cam) {
+      const img = $("img-" + cam);
+      const ph = $("ph-" + cam);
+      while (true) {
+        if (paused || document.hidden || !camVisible(cam)) {
+          await sleep(120);
+          continue;
+        }
+        const t0 = performance.now();
+        try {
+          const res = await fetch(
+            `/frame/${cam}?since=${lastSeq[cam]}&t=${Date.now()}`,
+            { cache: "no-store", signal: AbortSignal.timeout(4000) });
+          if (res.ok) {
+            const seq = Number(res.headers.get("X-Frame-Seq") || "-1");
+            const stateSeq = Number(res.headers.get("X-State-Seq") || "-1");
+            const blob = await res.blob();
+            if (seq >= 0) lastSeq[cam] = seq;
+            if (stateSeq >= 0) lastStateSeq[cam] = stateSeq;
+            const oldUrl = img.dataset.objectUrl;
+            const url = URL.createObjectURL(blob);
+            img.src = url;
+            // 等这一帧真正解码完成后再取下一帧，避免高速刷新时上一帧加载被取消。
+            try {
+              await img.decode();
+            } catch (err) {
+              URL.revokeObjectURL(url);
+              if (oldUrl) img.src = oldUrl;
+              await sleep(100);
+              continue;
+            }
+            if (oldUrl) URL.revokeObjectURL(oldUrl);
+            img.dataset.objectUrl = url;
+            img.hidden = false;
+            ph.hidden = true;
+            shown[cam] += 1;
+            const meta = $(cam + "Meta");
+            if (meta) {
+              meta.textContent = `帧 #${lastSeq[cam]} · 状态 #${lastStateSeq[cam]} · 已显示 ${shown[cam]}`;
+            }
+          }
+        } catch (err) {
+          await sleep(250);
+        }
+        const rest = 12 - (performance.now() - t0);
+        if (rest > 0) await sleep(rest);
+      }
+    }
+    cams.forEach((cam) => { pull(cam); });
+
+    cams.forEach((cam) => {
+      const img = $("img-" + cam);
+      img.addEventListener("click", () => {
+        if (img.requestFullscreen) img.requestFullscreen().catch(() => {});
+      });
+    });
+
+    const STATUS_LABEL = {
+      connected: "已连接",
+      connecting: "连接中",
+      reconnecting: "重连中",
+      error: "协议/模型错误",
+      starting: "启动中",
+      stopped: "已停止",
+    };
+
+    async function refreshStatus() {
+      let s;
+      try {
+        const res = await fetch("/api/status", { cache: "no-store" });
+        s = await res.json();
+      } catch (err) {
+        return;
+      }
+      const state = s.status || (s.connected ? "connected" : "connecting");
+      $("connDot").className = "dot " + (
+        s.connected ? "ok" : (state === "error" ? "bad" : "warn"));
+      $("connText").textContent = (STATUS_LABEL[state] || state) +
+        (s.url ? " · " + s.url.replace(/^wss?:\/\//, "") : "");
+      $("wsSource").textContent = s.url || "—";
+      updateControlUI(s.control || {});
+      updateCloudLogs((s.control || {}).logs || []);
+
+      $("vSeq").textContent = s.seq ?? "—";
+      $("vSimTime").textContent = s.sim_time === null || s.sim_time === undefined
+        ? "—" : fmt(s.sim_time, 2) + " s";
+      $("vPhase").textContent = s.phase || "—";
+      $("vRound").textContent = s.round ?? "—";
+      const age = s.state_age_ms;
+      const ageEl = $("vAge");
+      ageEl.textContent = fmt(age, 0) + (age === null || age === undefined ? "" : " ms");
+      ageEl.classList.toggle("stale", Number(age) > 2000);
+      $("vRecvRate").textContent = fmt(s.recv_rate, 1) + " Hz";
+      const r = s.render || {};
+      $("vRenderFps").textContent = fmt(r.fps, 1) + " FPS";
+      $("vRenderMs").textContent = fmt(r.ms, 1) + " ms";
+      $("vDropped").textContent = String(s.dropped ?? 0);
+      $("vSize").textContent = `${r.width ?? "—"}×${r.height ?? "—"} · JPEG ${r.quality ?? "—"}` +
+        (r.shadows === undefined ? "" : (r.shadows ? " · 阴影" : " · 无阴影"));
+      $("vInterp").textContent = s.interpolate
+        ? `开 · ${fmt(s.interp_delay_ms, 0)}ms · α ${fmt(r.alpha, 2)}`
+        : "关";
+      const err = $("errbar");
+      if (s.error) {
+        err.hidden = false;
+        err.textContent = "⚠ " + s.error;
+      } else {
+        err.hidden = true;
+      }
+    }
+    refreshStatus();
+    setInterval(refreshStatus, 500);
+  })();
+  </script>
+</body>
+</html>

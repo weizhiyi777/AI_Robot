@@ -30,7 +30,16 @@
     "joint_vel": [...]
   },
   "objects": {
-    "red_block": {"pos": [0.5, -0.15, 0.2399], "size": 0.04},
+    "blocks": {
+      "red_block": {"pos": [0.5, 0.0, 0.2399], "size": 0.04},
+      "green_block": {"pos": [0.36, 0.0, 0.2399], "size": 0.04},
+      "blue_block": {"pos": [0.64, 0.0, 0.2399], "size": 0.04}
+    },
+    "bins": {
+      "blue_bin": {"center": [0.5, 0.22, 0.245], "rim_z": 0.27, "inner_half": 0.072},
+      "green_bin": {"center": [0.5, -0.22, 0.245], "rim_z": 0.27, "inner_half": 0.072}
+    },
+    "red_block": {"pos": [0.5, 0.0, 0.2399], "size": 0.04},
     "blue_bin": {"center": [0.5, 0.22, 0.245], "rim_z": 0.27, "inner_half": 0.072}
   },
   "table_z": 0.22

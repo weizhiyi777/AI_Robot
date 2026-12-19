@@ -29,13 +29,138 @@ TABLE_TOP_Z = TABLE_POS[2] + TABLE_SIZE[2]  # 0.22
 
 # 方块
 CUBE_HALF = 0.02
-CUBE_START_XY = (0.50, -0.15)
+CUBE_START_XY = (0.50, 0.0)
 
 # 目标箱（开口盒子）
 BIN_CENTER_XY = (0.50, 0.22)
 BIN_HALF = 0.08       # 外半宽
 BIN_WALL = 0.008      # 壁厚
 BIN_HEIGHT = 0.05     # 壁高
+
+DEFAULT_BLOCK = "red_block"
+DEFAULT_BIN = "blue_bin"
+
+# 多物体场景配置：3 个彩色方块 + 2 个目标箱。
+# red_block 继续使用旧 body 名 "cube"，保持兼容。
+BLOCK_SPECS = {
+    "red_block": {
+        "body": "cube",
+        "xy": CUBE_START_XY,
+        "rgba": (0.85, 0.15, 0.15, 1.0),
+        "label": "红方块",
+    },
+    "green_block": {
+        "body": "cube_green",
+        "xy": (0.36, 0.0),
+        "rgba": (0.15, 0.68, 0.25, 1.0),
+        "label": "绿方块",
+    },
+    "blue_block": {
+        "body": "cube_blue",
+        "xy": (0.64, 0.0),
+        "rgba": (0.15, 0.35, 0.85, 1.0),
+        "label": "蓝方块",
+    },
+}
+
+BIN_SPECS = {
+    "blue_bin": {
+        "xy": BIN_CENTER_XY,
+        "rgba": (0.15, 0.35, 0.75, 1.0),
+        "label": "蓝箱",
+    },
+    "green_bin": {
+        "xy": (0.50, -0.22),
+        "rgba": (0.15, 0.62, 0.28, 1.0),
+        "label": "绿箱",
+    },
+}
+
+BLOCK_ALIASES = {
+    "red_block": "red_block",
+    "red": "red_block",
+    "redblock": "red_block",
+    "red cube": "red_block",
+    "红方块": "red_block",
+    "红色方块": "red_block",
+    "红": "red_block",
+    "红色": "red_block",
+    "green_block": "green_block",
+    "green": "green_block",
+    "greenblock": "green_block",
+    "green cube": "green_block",
+    "绿方块": "green_block",
+    "绿色方块": "green_block",
+    "绿": "green_block",
+    "绿色": "green_block",
+    "blue_block": "blue_block",
+    "blue": "blue_block",
+    "blueblock": "blue_block",
+    "blue cube": "blue_block",
+    "蓝方块": "blue_block",
+    "蓝色方块": "blue_block",
+    "蓝": "blue_block",
+    "蓝色": "blue_block",
+}
+
+BIN_ALIASES = {
+    "blue_bin": "blue_bin",
+    "blue": "blue_bin",
+    "bluebin": "blue_bin",
+    "蓝箱": "blue_bin",
+    "蓝箱子": "blue_bin",
+    "蓝色箱": "blue_bin",
+    "蓝色箱子": "blue_bin",
+    "蓝框": "blue_bin",
+    "蓝方框": "blue_bin",
+    "蓝色方框": "blue_bin",
+    "蓝色框": "blue_bin",
+    "蓝": "blue_bin",
+    "蓝色": "blue_bin",
+    "green_bin": "green_bin",
+    "green": "green_bin",
+    "greenbin": "green_bin",
+    "绿箱": "green_bin",
+    "绿箱子": "green_bin",
+    "绿色箱": "green_bin",
+    "绿色箱子": "green_bin",
+    "绿框": "green_bin",
+    "绿方框": "green_bin",
+    "绿色方框": "green_bin",
+    "绿色框": "green_bin",
+    "绿": "green_bin",
+    "绿色": "green_bin",
+}
+
+
+def resolve_block_name(value=None) -> str:
+    if value is None or str(value).strip() == "":
+        return DEFAULT_BLOCK
+    key = str(value).strip().lower()
+    if key in BLOCK_ALIASES:
+        return BLOCK_ALIASES[key]
+    raise ValueError(f"未知方块 {value!r}，可选: {', '.join(BLOCK_SPECS)}")
+
+
+def resolve_bin_name(value=None) -> str:
+    if value is None or str(value).strip() == "":
+        return DEFAULT_BIN
+    key = str(value).strip().lower()
+    if key in BIN_ALIASES:
+        return BIN_ALIASES[key]
+    raise ValueError(f"未知箱子 {value!r}，可选: {', '.join(BIN_SPECS)}")
+
+
+def block_body_name(value=None) -> str:
+    return BLOCK_SPECS[resolve_block_name(value)]["body"]
+
+
+def block_xy(value=None) -> tuple[float, float]:
+    return BLOCK_SPECS[resolve_block_name(value)]["xy"]
+
+
+def bin_center_xy(value=None) -> tuple[float, float]:
+    return BIN_SPECS[resolve_bin_name(value)]["xy"]
 
 
 def look_at_quat(
@@ -71,57 +196,68 @@ def _add_table(spec: mujoco.MjSpec) -> None:
     g.friction[:] = (1.0, 0.005, 0.0001)
 
 
-def _add_cube(spec: mujoco.MjSpec, xy: tuple[float, float]) -> None:
+def _add_cube(
+    spec: mujoco.MjSpec,
+    key: str,
+    body_name: str,
+    xy: tuple[float, float],
+    rgba,
+) -> None:
     body = spec.worldbody.add_body()
-    body.name = "cube"
+    body.name = body_name
     body.pos[:] = (xy[0], xy[1], TABLE_TOP_Z + CUBE_HALF)
     joint = body.add_freejoint()
-    joint.name = "cube_free"
+    joint.name = f"{body_name}_free"
 
     g = body.add_geom()
-    g.name = "cube_geom"
+    g.name = f"{body_name}_geom"
     g.type = mujoco.mjtGeom.mjGEOM_BOX
     g.size[:] = (CUBE_HALF, CUBE_HALF, CUBE_HALF)
-    g.rgba[:] = (0.85, 0.15, 0.15, 1.0)
+    g.rgba[:] = rgba
     g.mass = 0.05
 
 
-def _add_bin(spec: mujoco.MjSpec, xy: tuple[float, float]) -> None:
+def _add_bin(
+    spec: mujoco.MjSpec,
+    name: str,
+    xy: tuple[float, float],
+    rgba,
+) -> None:
     cx, cy = xy
     bottom_z = TABLE_TOP_Z + 0.005
     wall_z = TABLE_TOP_Z + BIN_HEIGHT / 2.0
     outer = BIN_HALF
     wall_offset = outer - BIN_WALL / 2.0
-    color = (0.15, 0.35, 0.75, 1.0)
+    color = rgba
 
-    def box(name: str, pos, size) -> None:
+    def box(part: str, pos, size) -> None:
         g = spec.worldbody.add_geom()
-        g.name = name
+        g.name = f"{name}_{part}"
         g.type = mujoco.mjtGeom.mjGEOM_BOX
         g.size[:] = size
         g.pos[:] = pos
         g.rgba[:] = color
 
     # 底板
-    box("bin_bottom", (cx, cy, bottom_z), (outer, outer, 0.005))
+    box("bottom", (cx, cy, bottom_z), (outer, outer, 0.005))
     # 四面墙（高度 BIN_HEIGHT）
     box(
-        "bin_wall_y+",
+        "wall_y+",
         (cx, cy + wall_offset, wall_z),
         (outer, BIN_WALL / 2.0, BIN_HEIGHT / 2.0),
     )
     box(
-        "bin_wall_y-",
+        "wall_y-",
         (cx, cy - wall_offset, wall_z),
         (outer, BIN_WALL / 2.0, BIN_HEIGHT / 2.0),
     )
     box(
-        "bin_wall_x+",
+        "wall_x+",
         (cx + wall_offset, cy, wall_z),
         (BIN_WALL / 2.0, outer, BIN_HEIGHT / 2.0),
     )
     box(
-        "bin_wall_x-",
+        "wall_x-",
         (cx - wall_offset, cy, wall_z),
         (BIN_WALL / 2.0, outer, BIN_HEIGHT / 2.0),
     )
@@ -167,8 +303,15 @@ def build_task_model(
         int(spec.visual.global_.offheight), 1080
     )
     _add_table(spec)
-    _add_cube(spec, cube_xy or CUBE_START_XY)
-    _add_bin(spec, BIN_CENTER_XY)
+    for key, block in BLOCK_SPECS.items():
+        xy = (
+            cube_xy
+            if key == "red_block" and cube_xy is not None
+            else block["xy"]
+        )
+        _add_cube(spec, key, block["body"], xy, block["rgba"])
+    for key, bin_spec in BIN_SPECS.items():
+        _add_bin(spec, key, bin_spec["xy"], bin_spec["rgba"])
     _add_cameras(spec)
     _add_tcp_site(spec)
     return spec.compile()

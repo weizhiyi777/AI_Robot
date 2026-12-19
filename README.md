@@ -73,11 +73,12 @@ pip install -e ".[server,voice]"
 # 3) 跑 M1 演示：步进物理并离屏渲染一帧到 artifacts/m1_frame.png
 python -m ai_robot.sim.demo --steps 500
 
-# 4) 预览 M2 任务场景：桌面 + 方块 + 箱子，front / wrist 两路相机
+# 4) 预览 M2 任务场景：桌面 + 3 个彩色方块（红/绿/蓝）+ 2 个箱子（蓝/绿），front / wrist 两路相机
 python -m ai_robot.sim.preview
 
 # 5) M2 完整抓放：文字指令 -> 技能（IK + 平滑限速），快照存到 artifacts/m2_run/
-python -m ai_robot.skills.pick_place --cmd "把方块放进箱子"
+python -m ai_robot.skills.pick_place --cmd "把绿色方块放进绿色箱子"
+# 也可用 --object green_block --bin green_bin 指定对象/目标箱（默认 red_block / blue_bin）
 
 # 6) 录一段完整视频（左 front + 右 wrist，默认 30fps）→ artifacts/m2_pick_place.mp4
 python -m ai_robot.skills.pick_place --cmd "把方块放进箱子" \
@@ -93,7 +94,12 @@ python -m ai_robot.planner.agent --cmd "把方块放进箱子"
 #       --max-rounds 10 (单任务最多自动续规划轮数)
 #       --reasoning none|default|low|medium|high
 
-# 7b) 开放长任务（多轮闭环规划示例）
+# 7b) 多物体 + 开放长任务示例
+python -m ai_robot.planner.agent \
+  --cmd "把绿色方块放进蓝箱，把红色方块放进绿箱，把蓝色方块放到桌子上" \
+  --video artifacts/open_task_multi.mp4
+
+# 7c) 单个方块围绕蓝色箱子 4 个方位（旧长任务回归示例）
 python -m ai_robot.planner.agent \
   --cmd "把红色方块分别放到蓝色箱子的前后左右四个方位,然后再将红色方块放回起点" \
   --video artifacts/open_task_2.mp4

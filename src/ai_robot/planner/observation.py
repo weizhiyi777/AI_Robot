@@ -11,10 +11,11 @@ import numpy as np
 from PIL import Image
 
 from ..sim.scene import (
-    BIN_CENTER_XY,
     BIN_HALF,
     BIN_HEIGHT,
+    BIN_SPECS,
     BIN_WALL,
+    BLOCK_SPECS,
     TABLE_TOP_Z,
 )
 from ..skills.ik import mat_to_quat
@@ -79,8 +80,25 @@ def build_observation(
     ]
     gripper_open = float(np.mean(fq) / 0.04) if fq else 0.0
 
-    cube = sim.get_body_pos("cube")
-    bx, by = BIN_CENTER_XY
+    blocks = {}
+    for key, spec in BLOCK_SPECS.items():
+        pos = sim.get_body_pos(spec["body"])
+        blocks[key] = {
+            "pos": [round(float(v), 4) for v in pos],
+            "size": 0.04,
+        }
+    bins = {}
+    for key, spec in BIN_SPECS.items():
+        bx, by = spec["xy"]
+        bins[key] = {
+            "center": [
+                round(bx, 4),
+                round(by, 4),
+                round(TABLE_TOP_Z + BIN_HEIGHT / 2.0, 4),
+            ],
+            "rim_z": round(TABLE_TOP_Z + BIN_HEIGHT, 4),
+            "inner_half": round(BIN_HALF - BIN_WALL, 4),
+        }
     return {
         "time": round(float(data.time), 3),
         "robot": {
@@ -91,19 +109,11 @@ def build_observation(
             "joint_vel": [round(float(v), 3) for v in qd],
         },
         "objects": {
-            "red_block": {
-                "pos": [round(float(v), 4) for v in cube],
-                "size": 0.04,
-            },
-            "blue_bin": {
-                "center": [
-                    round(bx, 4),
-                    round(by, 4),
-                    round(TABLE_TOP_Z + BIN_HEIGHT / 2.0, 4),
-                ],
-                "rim_z": round(TABLE_TOP_Z + BIN_HEIGHT, 4),
-                "inner_half": round(BIN_HALF - BIN_WALL, 4),
-            },
+            "blocks": blocks,
+            "bins": bins,
+            # 兼容旧版字段：默认红方块 / 蓝箱
+            "red_block": blocks["red_block"],
+            "blue_bin": bins["blue_bin"],
         },
         "table_z": TABLE_TOP_Z,
     }

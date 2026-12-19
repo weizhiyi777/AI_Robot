@@ -18,12 +18,18 @@ def mock_plan(
     image_jpeg=None,
     context: str | None = None,
 ) -> Plan:
-    kind = parse_command(instruction).kind
-    op = _KIND_TO_OP.get(kind, "pick_and_place")
+    cmd = parse_command(instruction)
+    kind = cmd.kind
+    op_name = _KIND_TO_OP.get(kind, "pick_and_place")
+    op: dict = {"op": op_name}
+    if op_name in ("pick", "flip", "pick_and_place") and cmd.object:
+        op["object"] = cmd.object
+    if op_name in ("place", "pick_and_place") and cmd.bin:
+        op["bin"] = cmd.bin
     return Plan(
         instruction=instruction,
         plan=f"规则匹配: {kind}",
-        ops=[{"op": op}],
+        ops=[op],
         status="done",
         source="mock",
     )

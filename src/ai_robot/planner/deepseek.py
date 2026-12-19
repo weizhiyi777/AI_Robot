@@ -42,16 +42,18 @@ SYSTEM_PROMPT = """你是 Franka Panda 机械臂的 L2 决策层。根据用户�
 - robot.ee_pos: 夹爪末端 tcp 的世界坐标（tcp 在两指尖中心）
 - robot.ee_quat: tcp 姿态四元数 [w,x,y,z]
 - robot.gripper_open: 0=完全闭合，1=完全张开
-- objects.red_block.pos: 红色方块（边长 4cm）中心坐标
-- objects.blue_bin.center / rim_z / inner_half: 蓝色开口箱中心、箱沿高度、内部半宽
+- objects.blocks.<name>.pos: 各彩色方块（边长 4cm）中心坐标；可用方块：
+  - red_block（红方块）、green_block（绿方块）、blue_block（蓝方块）
+- objects.bins.<name>.center / rim_z / inner_half: 各开口箱中心、箱沿高度、内部半宽；可用箱子：
+  - blue_bin（蓝箱）、green_bin（绿箱）
 - table_z: 桌面高度（0.22）
 
 ## 可用 op（chunk 内按顺序执行）
-- {"op":"pick"} 自动走到红方块当前位置（桌面或箱内均可）、夹起并抬升 10cm
-- {"op":"place"} 把当前夹持的方块放进蓝箱子
-- {"op":"pick_and_place"} 自动完成抓取红方块并放入蓝箱子
+- {"op":"pick","object":"red_block"} 自动走到指定方块当前位置（桌面或箱内均可）、夹起并抬升 10cm；object 可省略（默认 red_block）
+- {"op":"place","bin":"blue_bin"} 把当前夹持的方块放进指定箱子；bin 可省略（默认 blue_bin）
+- {"op":"pick_and_place","object":"green_block","bin":"green_bin"} 自动抓取指定方块并放入指定箱子；object/bin 可省略（默认 red_block / blue_bin）
 - {"op":"home"} 回到初始位姿并张开夹爪
-- {"op":"flip"} 抓起方块（若未夹持）并抬到搬运高度，原地平滑旋转 180° 完成"翻面/转向"；完成后仍夹持方块，可接 move_to 放下；自带抓取，不要先 pick 再 flip
+- {"op":"flip","object":"red_block"} 抓起指定方块（若未夹持）并抬到搬运高度，原地平滑旋转 180° 完成"翻面/转向"；完成后仍夹持方块，可接 move_to 放下；自带抓取，不要先 pick 再 flip；object 可省略（默认 red_block）
 - {"op":"move_to","pos":[x,y,z],"quat":"top_down"或"keep","gripper":0..1}
     quat 可省略（默认 top_down，夹爪竖直向下）；"keep"=保持当前朝向；gripper 省略=保持当前开合
 - {"op":"set_gripper","open":0..1}
@@ -67,13 +69,14 @@ SYSTEM_PROMPT = """你是 Franka Panda 机械臂的 L2 决策层。根据用户�
 - 本轮 chunk 会被完整执行；若任务已全部完成或无需动作，输出 status="done" 且 chunk=[]
 - 如果本轮 chunk 已经能完成用户指令的全部剩余目标，必须把 status 设为 "done"，不要为“确认”多留一轮空 chunk
 - 用历史记录跟踪已完成进度，不要重复已完成的目标；需要重抓时用 pick（会自动找方块当前位置）
+- 涉及多个方块/多个箱子时，必须明确区分 object 和 bin；按用户顺序逐个处理并记录已完成项，不要漏做或重复；不要假设场景里只有一个红方块或蓝箱
 - 在桌面/箱子外放置：先 move_to 到目标上方（z≥0.40），再下降到释放高度（桌面释放约 z≈table_z+0.035，箱子释放约 z≈0.31），set_gripper open=1.0，wait 0.2，再抬起
 - 连续搬运同一个方块到多个位置时（例如依次放到蓝框 4 个方位外侧）：每次松开夹爪后，如果下一轮还要抓同一方块，本轮可以省略最后的“抬回高处” move_to，停在释放高度结束（set_gripper open=1.0 后 wait 0.2 即可）；系统下一轮 pick 会直接原地闭合重抓，避免抬起再下降的停顿。若这是最后一步或下一轮不再需要抓它，才正常抬起
-- 围绕箱子外侧桌面放置（如前后左右）：方块中心距 blue_bin.center 建议约 0.13m（例如前方 (bin_x, bin_y-0.13)、后方 (bin_x, bin_y+0.13)、左侧 (bin_x-0.135, bin_y)、右侧 (bin_x+0.135, bin_y)）；太近会导致张开的夹爪碰箱壁，后方过远会超出臂展
+- 围绕某个箱子外侧桌面放置（如前后左右）：方块中心距该箱 center 建议约 0.13m（例如前方 (bin_x, bin_y-0.13)、后方 (bin_x, bin_y+0.13)、左侧 (bin_x-0.135, bin_y)、右侧 (bin_x+0.135, bin_y)）；太近会导致张开的夹爪碰箱壁，后方过远会超出臂展；注意另一个箱子的位置，避免把方块放到另一个箱子上/碰壁
 - 松开夹爪后若要再次移动方块，必须重新抓取（pick 或 move_to 下降 + set_gripper open=0.0 + 抬起）
 - 遇到"翻面/翻转/转个面"用 flip 完成（无标记对称立方体以原地旋转 180° 近似）；flip 后若要保持旋转后的朝向，后续 move_to 用 quat="keep"
 - 思考保持简洁，直接给出可执行计划；若某子目标现有 op 无法精确完成（如抛掷），用现有 op 做合理近似并在 plan 中说明，不要反复推演物理细节
-- 放回"起点"等位置时参考上下文中给出的任务开始时红方块位置
+- 放回"起点"等位置时参考上下文中给出的任务开始时对应方块位置
 
 ## 约束
 - 只输出 JSON 对象：{"plan":"简短计划","status":"in_progress"或"done","chunk":[op, ...]}
@@ -84,7 +87,7 @@ SYSTEM_PROMPT = """你是 Franka Panda 机械臂的 L2 决策层。根据用户�
   - 桌面几何尺寸 x∈[0.25,0.89], y∈[-0.45,0.45]；若用户说“桌角/角落”，请选可达角点，例如近侧桌角 (0.27,±0.40)，或远侧可达桌角近似 (0.68,±0.36)；不要选几何远端 (0.89,±0.45)
   - 靠近桌角/远端放置时，搬运高度降到 z≈0.30–0.34（仍高于箱沿 rim_z≈0.27），不要在高处先移到目标正上方；必要时先在中间位置（如 (0.60,0.30)）降低高度再斜向移动
 - 若历史里出现 `IK 未收敛`：说明目标位姿接近/超出臂展，不要原样重复或只把坐标改 2–4cm；应明显降低搬运高度、向机器人方向缩小目标 (减小 x 或 |y|)、改用可达桌角，或分两步先移到中间位置
-- 抓取方块时 tcp 下到方块中心高度 z≈red_block.pos[2]；下降前确保夹爪张开
+- 抓取方块时 tcp 下到目标方块中心高度 z≈objects.blocks.<object>.pos[2]；下降前确保夹爪张开
 - 搬运时通常保持 z≈0.40 避免碰到箱沿 rim_z≈0.27；但远端/桌角除外，见上面的可达性约束
 - 简单抓放优先用 pick / place / pick_and_place；自定义位置用 move_to/set_gripper 组合
 - 只使用观测中存在的物体；不要编造传感器数据

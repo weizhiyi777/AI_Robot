@@ -183,19 +183,22 @@ class PlanExecutor:
                 seconds = min(seconds, 0.30)
             self.ctrl.wait(seconds)
         elif name == "pick":
-            if not self.skill.pick():
+            if not self.skill.pick(block=op.get("object", "red_block")):
                 raise RuntimeError("pick 失败")
         elif name == "place":
-            if not self.skill.place():
+            if not self.skill.place(bin=op.get("bin", "blue_bin")):
                 raise RuntimeError("place 失败")
         elif name == "pick_and_place":
-            if not self.skill.pick_and_place():
+            if not self.skill.pick_and_place(
+                block=op.get("object", "red_block"),
+                bin=op.get("bin", "blue_bin"),
+            ):
                 raise RuntimeError("pick_and_place 失败")
         elif name == "home":
             if not self.ctrl.go_home():
                 raise RuntimeError("home 超时")
         elif name == "flip":
-            if not self.skill.flip():
+            if not self.skill.flip(block=op.get("object", "red_block")):
                 raise RuntimeError("flip 失败")
         else:
             raise RuntimeError(f"未知 op: {name}")

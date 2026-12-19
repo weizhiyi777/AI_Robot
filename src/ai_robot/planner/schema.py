@@ -7,7 +7,11 @@ import threading
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..sim.scene import TABLE_TOP_Z
+from ..sim.scene import (
+    TABLE_TOP_Z,
+    resolve_bin_name,
+    resolve_block_name,
+)
 
 # 流式计划哨兵：模型输出结束（无更多 op）
 STREAM_END = object()
@@ -92,7 +96,22 @@ def validate_op(item: Any, i: int) -> dict:
         raise PlanError(f"chunk[{i}] 缺少 op")
 
     if op in SKILL_OPS:
-        return {"op": op}
+        out: dict[str, Any] = {"op": op}
+        if op in ("pick", "flip", "pick_and_place"):
+            if "object" in item or "block" in item:
+                raw = item.get("object", item.get("block"))
+                try:
+                    out["object"] = resolve_block_name(raw)
+                except ValueError as e:
+                    raise PlanError(f"chunk[{i}] {e}") from e
+        if op in ("place", "pick_and_place"):
+            if "bin" in item or "target" in item:
+                raw = item.get("bin", item.get("target"))
+                try:
+                    out["bin"] = resolve_bin_name(raw)
+                except ValueError as e:
+                    raise PlanError(f"chunk[{i}] {e}") from e
+        return out
 
     if op == "move_to":
         pos = item.get("pos")

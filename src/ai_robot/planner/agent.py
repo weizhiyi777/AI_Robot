@@ -36,14 +36,63 @@ import numpy as np
 
 from ..sim.env import PandaSim
 from ..sim.scene import (
-    BIN_CENTER_XY,
     BIN_HALF,
+    BIN_SPECS,
     BIN_WALL,
+    BLOCK_SPECS,
     TABLE_TOP_Z,
     build_task_model,
 )
 from ..skills.controller import Interrupted, SkillController
 from ..skills.pick_place import PickPlaceSkill, cube_in_bin
+
+DEFAULT_BLOCK = "red_block"
+DEFAULT_BIN = "blue_bin"
+
+
+def _obs_blocks(data: dict) -> dict:
+    """从观测中取各方块信息；兼容旧版只有 red_block 的字段。"""
+    objs = (data or {}).get("objects") or {}
+    blocks = objs.get("blocks")
+    if isinstance(blocks, dict):
+        return blocks
+    out = {}
+    for key in BLOCK_SPECS:
+        item = objs.get(key) or (objs.get("red_block") if key == "red_block" else None)
+        if isinstance(item, dict):
+            out[key] = item
+    return out
+
+
+def _obs_bins(data: dict) -> dict:
+    objs = (data or {}).get("objects") or {}
+    bins = objs.get("bins")
+    if isinstance(bins, dict):
+        return bins
+    out = {}
+    if isinstance(objs.get("blue_bin"), dict):
+        out["blue_bin"] = objs["blue_bin"]
+    return out
+
+
+def _block_positions_from_sim(sim) -> dict[str, list[float]]:
+    return {
+        key: [round(float(v), 4) for v in sim.get_body_pos(spec["body"])]
+        for key, spec in BLOCK_SPECS.items()
+    }
+
+
+def _block_positions_from_obs(data: dict) -> dict[str, list[float] | None]:
+    blocks = _obs_blocks(data)
+    out: dict[str, list[float] | None] = {}
+    for key in BLOCK_SPECS:
+        pos = (blocks.get(key) or {}).get("pos")
+        out[key] = (
+            [round(float(v), 4) for v in pos]
+            if isinstance(pos, (list, tuple)) and len(pos) == 3
+            else None
+        )
+    return out
 from .deepseek import (
     DeepSeekClient,
     DeepSeekError,
@@ -212,7 +261,7 @@ class PlannerAgent:
         self._task_lock = threading.Lock()
         self._task_id = 0
         self._task_instruction = ""
-        self._task_initial_cube: list[float] | None = None
+        self._task_initial_blocks: dict[str, list[float]] | None = None
         self._task_history: list[dict] = []
         self._task_complete = True
         self._task_status = "idle"  # idle/running/holding/done/failed/stopped/interrupted
@@ -404,6 +453,7 @@ class PlannerAgent:
                     "qpos": data.qpos.tolist(),
                     "qvel": data.qvel.tolist(),
                     "cube_pos": self.sim.get_body_pos("cube").tolist(),
+                    "blocks": _block_positions_from_sim(self.sim),
                     "hand_pos": self.sim.get_body_pos("hand").tolist(),
                     "phase": self._phase,
                     "round": int(self._current_round),
@@ -519,22 +569,28 @@ class PlannerAgent:
 
     @staticmethod
     def _build_context(
-        initial_cube: list[float] | None,
+        initial_blocks: dict[str, list[float]] | None,
         history: list[dict],
         round_no: int,
         in_progress: dict | None = None,
     ) -> str:
         lines: list[str] = []
-        if initial_cube is not None:
-            lines.append(f"任务开始时的红方块位置: {initial_cube}")
+        if initial_blocks is not None:
+            lines.append(
+                "任务开始时各方块位置: "
+                + json.dumps(initial_blocks, ensure_ascii=False)
+            )
         if history:
             lines.append("已执行轮次历史:")
             for h in history:
                 ops_s = json.dumps(h.get("ops", []), ensure_ascii=False)
+                after = h.get("blocks_after")
+                if after is None and h.get("cube_pos_after") is not None:
+                    after = {"red_block": h.get("cube_pos_after")}
                 line = (
                     f"- 第{h['round']}轮: {h.get('plan', '')} | "
                     f"ops={ops_s} | 本轮status={h.get('status')} | "
-                    f"执行后红方块位置={h.get('cube_pos_after')}"
+                    f"执行后方块位置={after}"
                 )
                 if h.get("error"):
                     line += f" | 失败原因={h['error']}"
@@ -729,13 +785,10 @@ class PlannerAgent:
     ) -> dict:
         """把失败轮次写入任务历史，并决定自动重试还是通知用户。"""
         obs = self.stream.latest()
-        cube = None
+        blocks = None
         gripper = None
         if obs is not None:
-            cube = [
-                round(float(v), 4)
-                for v in obs.data["objects"]["red_block"]["pos"]
-            ]
+            blocks = _block_positions_from_obs(obs.data)
             gripper = obs.data["robot"].get("gripper_open")
         with self._task_lock:
             if (
@@ -750,7 +803,8 @@ class PlannerAgent:
                 "ops": [dict(o) for o in ops],
                 "status": "error",
                 "error": str(error_text)[:300],
-                "cube_pos_after": cube,
+                "blocks_after": blocks,
+                "cube_pos_after": (blocks or {}).get("red_block"),
                 "gripper_open": gripper,
                 "time": round(float(self.sim.data.time), 2),
             }
@@ -848,8 +902,8 @@ class PlannerAgent:
                 return
             self._round_state[next_round] = "prefetching"
             initial = (
-                list(self._task_initial_cube)
-                if self._task_initial_cube is not None
+                {k: list(v) for k, v in self._task_initial_blocks.items()}
+                if self._task_initial_blocks is not None
                 else None
             )
             history = [dict(h) for h in self._task_history]
@@ -885,7 +939,11 @@ class PlannerAgent:
         if kind == "prefetch":
             text = str(item["text"])
             init0 = item.get("initial")
-            initial = list(init0) if init0 is not None else None
+            initial = (
+                {k: list(v) for k, v in init0.items()}
+                if isinstance(init0, dict)
+                else None
+            )
             history = [dict(h) for h in item.get("history", [])]
             in_progress = item.get("in_progress")
             round_no = int(item["round"])
@@ -912,8 +970,8 @@ class PlannerAgent:
                     return
                 text = self._task_instruction
                 initial = (
-                    list(self._task_initial_cube)
-                    if self._task_initial_cube is not None
+                    {k: list(v) for k, v in self._task_initial_blocks.items()}
+                    if self._task_initial_blocks is not None
                     else None
                 )
                 history = [dict(h) for h in self._task_history]
@@ -932,9 +990,11 @@ class PlannerAgent:
             with self._task_lock:
                 self._task_id = iid
                 self._task_instruction = text
-                self._task_initial_cube = list(
-                    obs_probe.data["objects"]["red_block"]["pos"]
-                )
+                self._task_initial_blocks = {
+                    k: list(v)
+                    for k, v in _block_positions_from_obs(obs_probe.data).items()
+                    if v is not None
+                }
                 self._task_history = []
                 self._task_complete = False
                 self._task_status = "running"
@@ -943,7 +1003,10 @@ class PlannerAgent:
                 self._task_hold_required = self._needs_hold(text)
                 self._round_state = {1: "planning"}
                 self._retry_counts = {}
-                initial = list(self._task_initial_cube)
+                initial = {
+                    k: list(v)
+                    for k, v in self._task_initial_blocks.items()
+                }
                 history = []
             round_no = 1
 
@@ -1136,7 +1199,8 @@ class PlannerAgent:
                     plan.round_index or self._current_round,
                 )
 
-        cube = self.sim.get_body_pos("cube")
+        blocks = _block_positions_from_sim(self.sim)
+        cube = blocks.get(DEFAULT_BLOCK) or [0.0, 0.0, 0.0]
         inside = cube_in_bin(self.sim)
         need_continue = False
         note_done = False
@@ -1156,9 +1220,8 @@ class PlannerAgent:
                             "plan": plan.plan,
                             "ops": plan.ops,
                             "status": plan.status,
-                            "cube_pos_after": [
-                                round(float(v), 4) for v in cube
-                            ],
+                            "blocks_after": blocks,
+                            "cube_pos_after": blocks.get(DEFAULT_BLOCK),
                             "time": round(
                                 float(self.sim.data.time), 2
                             ),
@@ -1225,7 +1288,7 @@ class PlannerAgent:
         if note_holding:
             self._chat(
                 "agent",
-                "已夹起红方块并进入持续夹持监控，我会一直盯着它是否掉落。"
+                "已夹起方块并进入持续夹持监控，我会一直盯着它是否掉落。"
                 + self._scene_brief(),
             )
         if note_max_rounds:
@@ -1267,7 +1330,7 @@ class PlannerAgent:
             f"(指令#{plan.instr_id} 第{self._current_round}轮) "
             f"结束: {status} | plan_status={plan.status} | "
             f"t={self.sim.data.time:.2f}s | cube_in_bin={inside} | "
-            f"cube={np.round(cube, 4).tolist()}"
+            f"blocks={blocks}"
             + (" → 继续下一轮规划" if need_continue else "")
         )
         self._emit(
@@ -1279,6 +1342,7 @@ class PlannerAgent:
             plan_status=plan.status,
             cube_in_bin=inside,
             cube=[round(float(v), 4) for v in cube],
+            blocks=blocks,
             need_continue=need_continue,
         )
         if need_continue:
@@ -1308,25 +1372,42 @@ class PlannerAgent:
         if obs is None:
             return "当前暂无观测。"
         data = obs.data
-        cube = [round(float(v), 3) for v in data["objects"]["red_block"]["pos"]]
+        blocks = _obs_blocks(data)
         robot = data.get("robot") or {}
         hand = [round(float(v), 3) for v in (robot.get("ee_pos") or [])]
         gripper = robot.get("gripper_open")
-        inside = self._cube_in_bin_from_obs(data)
-        on_table = bool(cube and cube[2] <= TABLE_TOP_Z + 0.06)
-        held = bool(
-            cube
-            and cube[2] > TABLE_TOP_Z + 0.06
-            and (gripper is None or float(gripper) < 0.8)
-        )
         gtxt = (
             f"{float(gripper):.2f}" if gripper is not None else "未知"
         )
+        parts: list[str] = []
+        for key, spec in BLOCK_SPECS.items():
+            pos = (blocks.get(key) or {}).get("pos")
+            if not isinstance(pos, (list, tuple)) or len(pos) != 3:
+                continue
+            pos = [round(float(v), 3) for v in pos]
+            in_bin = None
+            for bin_key, bin_spec in BIN_SPECS.items():
+                if self._block_in_bin_from_obs(data, key, bin_key):
+                    in_bin = bin_spec["label"]
+                    break
+            in_bin_txt = f"在{in_bin}内" if in_bin else "不在箱内"
+            on_table = pos[2] <= TABLE_TOP_Z + 0.06
+            held = (
+                pos[2] > TABLE_TOP_Z + 0.06
+                and (gripper is None or float(gripper) < 0.8)
+            )
+            state = (
+                "在桌面上"
+                if on_table
+                else ("疑似被夹持/举起" if held else "离开桌面")
+            )
+            parts.append(
+                f"{spec['label']}位置={pos}；{in_bin_txt}；{state}"
+            )
+        body = "；".join(parts) if parts else "没有方块观测"
         return (
-            f"红方块位置={cube}；{'在蓝箱内' if inside else '不在蓝箱内'}；"
-            f"{'在桌面上' if on_table else '离开桌面'}；"
-            f"{'疑似被夹持/举起' if held else '当前未被夹持'}；"
-            f"夹爪开合={gtxt}；末端位置={hand}；阶段={self._phase}。"
+            f"{body}；夹爪开合={gtxt}；末端位置={hand}；"
+            f"阶段={self._phase}。"
         )
 
     def _state_brief(self) -> str:
@@ -1411,10 +1492,14 @@ class PlannerAgent:
         self._chat("agent", reply)
 
     def _check_hold(self, t: float) -> None:
-        """持续夹持任务监控：方块离开夹爪掉落时通知用户。"""
-        cube = self.sim.get_body_pos("cube")
-        cube_z = float(cube[2])
-        if cube_z > TABLE_TOP_Z + 0.06:
+        """持续夹持任务监控：所有方块都落回低位时认为被夹持物掉落。"""
+        blocks = _block_positions_from_sim(self.sim)
+        elevated = [
+            k
+            for k, pos in blocks.items()
+            if float(pos[2]) > TABLE_TOP_Z + 0.06
+        ]
+        if elevated:
             return
         obs = self.stream.latest()
         gripper = None
@@ -1426,32 +1511,33 @@ class PlannerAgent:
             self._task_status = "failed"
             self._task_complete = True
             self._errored = True
-            err = "红方块已掉落（不再被夹持/离开桌面）"
+            err = "方块已掉落（当前没有方块被夹持/举起）"
             entry = {
                 "round": self._current_round,
                 "plan": "持续夹持监控",
                 "ops": [],
                 "status": "error",
                 "error": err,
-                "cube_pos_after": [round(float(v), 4) for v in cube],
+                "blocks_after": blocks,
+                "cube_pos_after": blocks.get(DEFAULT_BLOCK),
                 "gripper_open": gripper,
                 "time": round(t, 2),
             }
             self._task_history.append(entry)
             self._task_failure = entry
         self.log(
-            f"[L3] 检测到红方块掉落: cube={np.round(cube, 4).tolist()} "
-            f"t={t:.2f}s"
+            f"[L3] 检测到方块掉落: blocks={blocks} t={t:.2f}s"
         )
         self._chat(
             "agent",
-            f"检测到红方块已经掉落（当前位置 "
-            f"{[round(float(v), 3) for v in cube]}）。"
+            "检测到被夹持的方块已经掉落（当前各方块位置 "
+            f"{ {k: [round(float(v), 3) for v in pos] for k, pos in blocks.items()} }）。"
             "持续夹持任务失败。你可以说「继续」让我重新抓起。",
         )
         self._emit(
             "hold_failed",
-            cube=[round(float(v), 4) for v in cube],
+            cube=[round(float(v), 4) for v in blocks.get(DEFAULT_BLOCK, [])],
+            blocks=blocks,
         )
 
     def _answer_status(self) -> str:
@@ -1497,7 +1583,8 @@ class PlannerAgent:
     @staticmethod
     def _answer_help() -> str:
         return (
-            "我可以执行自然语言机器人指令（如「把方块放进箱子」），"
+            "我可以执行自然语言机器人指令（如「把绿色方块放进绿色箱子」、"
+            "「把红方块放进蓝箱」），支持红/绿/蓝三个方块和蓝/绿两个箱子；"
             "任务失败时会自动有限次重试；也可以说「继续」恢复失败/停止的任务，"
             "或问「现在到哪了」查看进度。随时输入「停」「停止」可立即中止当前动作。"
         )
@@ -1606,7 +1693,7 @@ class PlannerAgent:
             self._latest_user_id = iid
             self._task_id = iid
             self._task_instruction = ""
-            self._task_initial_cube = None
+            self._task_initial_blocks = None
             self._task_history = []
             self._task_complete = True
             self._task_status = "idle"
@@ -1653,15 +1740,19 @@ class PlannerAgent:
 
         # 推进一个控制周期，立即产生 home 观测和渲染状态
         self.ctrl.tick(1)
-        cube = self.sim.get_body_pos("cube")
+        blocks = _block_positions_from_sim(self.sim)
+        cube = blocks.get(DEFAULT_BLOCK) or [0.0, 0.0, 0.0]
         self.log(
             "[L3] 场景已重置: 机器人回到初始位姿，任务状态=idle | "
-            f"cube={np.round(cube, 4).tolist()} "
-            f"t={self.sim.data.time:.2f}s"
+            f"blocks={blocks} t={self.sim.data.time:.2f}s"
         )
         # 通知服务端/客户端清空对话记录，保持纯初始界面
         self._emit("chat_reset")
-        self._emit("scene_reset", cube=[round(float(v), 4) for v in cube])
+        self._emit(
+            "scene_reset",
+            cube=[round(float(v), 4) for v in cube],
+            blocks=blocks,
+        )
 
     def _classify_intent(self, text: str) -> str:
         """优先用大模型做意图分类；不可用或解析失败时回退规则。"""
@@ -1789,15 +1880,35 @@ class PlannerAgent:
         return iid
 
     @staticmethod
-    def _cube_in_bin_from_obs(data: dict) -> bool:
-        cube = data["objects"]["red_block"]["pos"]
-        bx, by = BIN_CENTER_XY
-        inner = BIN_HALF - BIN_WALL
+    def _block_in_bin_from_obs(
+        data: dict,
+        block: str = DEFAULT_BLOCK,
+        bin_name: str = DEFAULT_BIN,
+    ) -> bool:
+        blocks = _obs_blocks(data)
+        bins = _obs_bins(data)
+        pos = (blocks.get(block) or {}).get("pos")
+        binfo = bins.get(bin_name) or {}
+        center = binfo.get("center")
+        if (
+            not isinstance(pos, (list, tuple))
+            or len(pos) != 3
+            or not isinstance(center, (list, tuple))
+            or len(center) < 2
+        ):
+            return False
+        inner = float(binfo.get("inner_half", BIN_HALF - BIN_WALL))
+        bx, by = float(center[0]), float(center[1])
         return bool(
-            abs(cube[0] - bx) < inner
-            and abs(cube[1] - by) < inner
-            and TABLE_TOP_Z < cube[2] < TABLE_TOP_Z + 0.12
+            abs(float(pos[0]) - bx) < inner
+            and abs(float(pos[1]) - by) < inner
+            and TABLE_TOP_Z < float(pos[2]) < TABLE_TOP_Z + 0.12
         )
+
+    @classmethod
+    def _cube_in_bin_from_obs(cls, data: dict) -> bool:
+        """兼容旧名：红方块是否在蓝箱内。"""
+        return cls._block_in_bin_from_obs(data)
 
     def stats(self) -> dict:
         """供 Web 控制台轮询的线程安全快照。"""
@@ -1841,11 +1952,30 @@ class PlannerAgent:
             "current_op": self._current_op,
         }
         if obs is not None:
+            blocks = _obs_blocks(obs.data)
+            block_in_bins = {}
+            for block_key in BLOCK_SPECS:
+                block_in_bins[block_key] = next(
+                    (
+                        bin_key
+                        for bin_key in BIN_SPECS
+                        if self._block_in_bin_from_obs(
+                            obs.data, block_key, bin_key
+                        )
+                    ),
+                    None,
+                )
+            red_pos = (blocks.get(DEFAULT_BLOCK) or {}).get("pos")
             out.update(
                 {
                     "robot": obs.data.get("robot"),
                     "objects": obs.data.get("objects"),
-                    "cube_pos": obs.data["objects"]["red_block"]["pos"],
+                    "blocks": {
+                        key: (blocks.get(key) or {}).get("pos")
+                        for key in BLOCK_SPECS
+                    },
+                    "block_in_bins": block_in_bins,
+                    "cube_pos": red_pos,
                     "cube_in_bin": self._cube_in_bin_from_obs(obs.data),
                 }
             )
@@ -1968,10 +2098,23 @@ class PlannerAgent:
 
     def summary(self) -> dict:
         state = self.sim.get_state()
+        blocks = _block_positions_from_sim(self.sim)
         return {
             "sim_time": round(state["time"], 2),
             "cube_pos": [round(float(v), 4) for v in state["cube_pos"]],
             "cube_in_bin": cube_in_bin(self.sim),
+            "blocks": blocks,
+            "block_in_bins": {
+                key: next(
+                    (
+                        bin_key
+                        for bin_key in BIN_SPECS
+                        if cube_in_bin(self.sim, key, bin_key)
+                    ),
+                    None,
+                )
+                for key in BLOCK_SPECS
+            },
             "obs_seq": self._obs_seq,
             "rounds": len(self._task_history),
         }

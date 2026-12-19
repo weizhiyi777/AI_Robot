@@ -504,13 +504,24 @@
       `${(st.sim_time ?? 0).toFixed(1)}s / ${(lastRates.sim_rate ?? 0).toFixed(2)}×`);
     setText("mRounds",
       `${st.history_rounds ?? 0} 轮 / ${m.tokens_total ?? 0}`);
-    const cp = st.cube_pos;
-    setText("mCube", cp ? `[${cp[0].toFixed(2)}, ${cp[1].toFixed(2)}, ${cp[2].toFixed(2)}]` : "—");
+    const blockPos = st.blocks || {};
+    const blockShort = { red_block: "红", green_block: "绿", blue_block: "蓝" };
+    const binShort = { blue_bin: "蓝箱", green_bin: "绿箱" };
+    const posText = Object.keys(blockShort).map((k) => {
+      const p = blockPos[k];
+      return p ? `${blockShort[k]}[${p[0].toFixed(2)},${p[1].toFixed(2)}]` : `${blockShort[k]}[?]`;
+    }).join(" ");
+    setText("mCube", posText || "—");
     const elTask = $("mTask");
-    elTask.textContent = (st.cube_in_bin ? "在箱内" : "不在箱内") +
-      " / " + (st.task_complete ? "完成" : "进行中");
+    const inBins = st.block_in_bins || {};
+    const binText = Object.keys(blockShort).map((k) => {
+      const b = inBins[k];
+      return `${blockShort[k]}:${b ? (binShort[b] || b) : "—"}`;
+    }).join(" ");
+    elTask.textContent = binText + " / " + (st.task_complete ? "完成" : "进行中");
+    const allDone = Object.values(inBins).length > 0 && Object.values(inBins).every(Boolean);
     elTask.classList.remove("good", "warn");
-    elTask.classList.add(st.cube_in_bin ? "good" : "warn");
+    elTask.classList.add(allDone ? "good" : "warn");
 
     setText("hudPhase", st.phase || "—");
     setText("hudRound", "r" + (st.round || 0));
@@ -553,16 +564,18 @@
     ctx.lineWidth = 1;
     ctx.strokeRect(pad, pad, W - 2 * pad, H - 2 * pad);
 
-    // 蓝箱
-    const bin = st.objects && st.objects.blue_bin;
-    if (bin) {
+    // 两个箱子
+    const bins = (st.objects && st.objects.bins) || {};
+    const binColors = { blue_bin: "#4da3ff", green_bin: "#4ddb7a" };
+    for (const [name, bin] of Object.entries(bins)) {
+      const c = binColors[name] || "#9aa7bd";
       const bx = px(bin.center[0] - 0.08), by = py(bin.center[1] - 0.08);
       const bw = px(bin.center[0] + 0.08) - bx;
       const bh = py(bin.center[1] + 0.08) - by;
-      ctx.strokeStyle = "#4da3ff";
+      ctx.strokeStyle = c;
       ctx.lineWidth = 2;
       ctx.strokeRect(bx, by, bw, bh);
-      ctx.fillStyle = "rgba(77,163,255,0.12)";
+      ctx.fillStyle = c + "22";
       ctx.fillRect(bx, by, bw, bh);
     }
     // 目标点（当前 move_to）
@@ -576,10 +589,16 @@
       ctx.moveTo(txp, typ - 6); ctx.lineTo(txp, typ + 6);
       ctx.stroke();
     }
-    // 红方块
-    if (st.cube_pos) {
-      const cx = px(st.cube_pos[0]), cy = py(st.cube_pos[1]);
-      ctx.fillStyle = "#ff5b5b";
+    // 三个彩色方块
+    const blocks = (st.objects && st.objects.blocks) || {};
+    const blockColors = { red_block: "#ff5b5b", green_block: "#37d67a", blue_block: "#4da3ff" };
+    const drawBlocks = Object.keys(blocks).length
+      ? Object.entries(blocks)
+      : (st.cube_pos ? [["red_block", { pos: st.cube_pos }]] : []);
+    for (const [name, b] of drawBlocks) {
+      if (!b || !b.pos) continue;
+      const cx = px(b.pos[0]), cy = py(b.pos[1]);
+      ctx.fillStyle = blockColors[name] || "#ff5b5b";
       ctx.fillRect(cx - 4, cy - 4, 8, 8);
     }
     // 末端
@@ -593,7 +612,7 @@
     // 图例
     ctx.fillStyle = "#7d8ca6";
     ctx.font = "10px ui-monospace, monospace";
-    ctx.fillText("俯视示意: 红=方块 绿=TCP 蓝=箱 黄=目标", pad, H - 3);
+    ctx.fillText("俯视示意: 红/绿/蓝=方块与箱子 亮绿=TCP 黄=目标", pad, H - 3);
   }
 
   function submitCmd() {

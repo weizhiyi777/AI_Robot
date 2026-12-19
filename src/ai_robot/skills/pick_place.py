@@ -14,11 +14,18 @@ from PIL import Image
 
 from ..sim.env import PROJECT_ROOT, PandaSim
 from ..sim.scene import (
-    BIN_CENTER_XY,
     BIN_HALF,
     BIN_WALL,
+    BIN_SPECS,
+    BLOCK_SPECS,
+    DEFAULT_BIN,
+    DEFAULT_BLOCK,
     TABLE_TOP_Z,
+    bin_center_xy,
+    block_body_name,
     build_task_model,
+    resolve_bin_name,
+    resolve_block_name,
 )
 from .controller import SkillController
 from .ik import mat_to_quat, top_down_quat
@@ -34,16 +41,30 @@ PICK_SETTLE_WAIT = 0.15       # 夹爪闭合后让接触稳定的短暂等待
 PLACE_RELEASE_WAIT = 0.25     # 松开后等待手指离开方块，随后边抬升边继续张开
 
 
-def cube_in_bin(sim: PandaSim) -> bool:
-    """判断方块是否落在目标箱内。"""
-    cube = sim.get_body_pos("cube")
-    bx, by = BIN_CENTER_XY
+def cube_in_bin(
+    sim: PandaSim,
+    block: str = DEFAULT_BLOCK,
+    bin_name: str = DEFAULT_BIN,
+) -> bool:
+    """判断指定方块是否落在指定目标箱内（默认红方块 / 蓝箱）。"""
+    block = resolve_block_name(block)
+    bin_name = resolve_bin_name(bin_name)
+    cube = sim.get_body_pos(block_body_name(block))
+    bx, by = bin_center_xy(bin_name)
     inner = BIN_HALF - BIN_WALL
     return bool(
         abs(cube[0] - bx) < inner
         and abs(cube[1] - by) < inner
         and TABLE_TOP_Z < cube[2] < TABLE_TOP_Z + 0.12
     )
+
+
+def block_bin_name(sim: PandaSim, block: str) -> str | None:
+    """返回方块当前所在的目标箱名；不在任何箱内返回 None。"""
+    for bin_name in BIN_SPECS:
+        if cube_in_bin(sim, block=block, bin_name=bin_name):
+            return bin_name
+    return None
 
 
 class PickPlaceSkill:
@@ -54,9 +75,12 @@ class PickPlaceSkill:
         self.on_event = on_event or (lambda phase: None)
 
     # ---- 抓取 -----------------------------------------------------
-    def _pick_attempt(self, yaw: float, lift: bool) -> bool:
+    def _pick_attempt(
+        self, yaw: float, lift: bool, block: str = DEFAULT_BLOCK
+    ) -> bool:
         c = self.c
-        cube = c.sim.get_body_pos("cube")
+        block = resolve_block_name(block)
+        cube = c.sim.get_body_pos(block_body_name(block))
         quat = top_down_quat(yaw)
         above_cube = cube + np.array([0.0, 0.0, APPROACH_DZ])
 
@@ -99,37 +123,47 @@ class PickPlaceSkill:
             ):
                 return False
             self.on_event("pick_lift")
-            cube_now = c.sim.get_body_pos("cube")
+            cube_now = c.sim.get_body_pos(block_body_name(block))
             if cube_now[2] < cube[2] + 0.03:
                 print(
-                    f"[warn] 抓取可能失败: cube_z={cube_now[2]:.3f} "
+                    f"[warn] 抓取 {block} 可能失败: cube_z={cube_now[2]:.3f} "
                     f"(期望 > {cube[2] + 0.03:.3f})"
                 )
                 return False
         return True
 
-    def pick(self, *, yaw: float = 0.0, lift: bool = True) -> bool:
+    def pick(
+        self,
+        *,
+        yaw: float = 0.0,
+        lift: bool = True,
+        block: str = DEFAULT_BLOCK,
+    ) -> bool:
+        block = resolve_block_name(block)
         try:
-            if self._pick_attempt(yaw, lift):
+            if self._pick_attempt(yaw, lift, block):
                 return True
         except RuntimeError as e:
-            print(f"[warn] pick 尝试失败: {e}")
+            print(f"[warn] pick {block} 尝试失败: {e}")
         # 回退：回到安全 home 位姿后旋转 90° 再抓
         # （避免张开的夹爪与箱壁干涉，也避免 IK 陷入局部极小）
         alt = yaw + float(np.pi) / 2.0
-        print(f"[warn] pick 失败，回 home 后旋转 90° 重试 (yaw={alt:.2f})")
+        print(f"[warn] pick {block} 失败，回 home 后旋转 90° 重试 (yaw={alt:.2f})")
         self.c.go_home()
         try:
-            if self._pick_attempt(alt, lift):
+            if self._pick_attempt(alt, lift, block):
                 return True
         except RuntimeError as e:
-            print(f"[warn] pick 旋转重试失败: {e}")
+            print(f"[warn] pick {block} 旋转重试失败: {e}")
         return False
 
     # ---- 放置 -----------------------------------------------------
-    def place(self, *, yaw: float = 0.0) -> bool:
+    def place(
+        self, *, yaw: float = 0.0, bin: str = DEFAULT_BIN
+    ) -> bool:
         c = self.c
-        bx, by = BIN_CENTER_XY
+        bin = resolve_bin_name(bin)
+        bx, by = bin_center_xy(bin)
         quat = top_down_quat(yaw)
         above_bin = np.array([bx, by, LIFT_Z])
         release = np.array([bx, by, PLACE_Z])
@@ -162,21 +196,24 @@ class PickPlaceSkill:
         return True
 
     # ---- 翻面 / 原地旋转 180° -------------------------------------
-    def flip(self, *, yaw: float = 0.0) -> bool:
+    def flip(
+        self, *, yaw: float = 0.0, block: str = DEFAULT_BLOCK
+    ) -> bool:
         """抓起方块并抬到搬运高度，原地平滑旋转 180°；完成后仍夹持方块。
 
         若方块已在夹爪中则跳过抓取直接旋转（兼容先 pick 再 flip）。
         对无标记对称立方体，这相当于翻面/转向。
         """
         c = self.c
-        cube = c.sim.get_body_pos("cube")
+        block = resolve_block_name(block)
+        cube = c.sim.get_body_pos(block_body_name(block))
         tcp, R = c.tcp_pose()
         holding = bool(
             np.linalg.norm(cube - tcp) < 0.06
             and float(cube[2]) > TABLE_TOP_Z + 0.06
         )
         if not holding:
-            if not self.pick(yaw=yaw):
+            if not self.pick(yaw=yaw, block=block):
                 return False
             tcp, R = c.tcp_pose()
 
@@ -191,10 +228,10 @@ class PickPlaceSkill:
         self.on_event("flip_lift")
         if not c.move_to_pose(pos, q_flip):
             return False
-        cube_now = c.sim.get_body_pos("cube")
+        cube_now = c.sim.get_body_pos(block_body_name(block))
         if float(cube_now[2]) < z - 0.08:
             print(
-                f"[warn] 翻面后方块未保持夹持: cube_z={cube_now[2]:.3f} "
+                f"[warn] 翻面后 {block} 未保持夹持: cube_z={cube_now[2]:.3f} "
                 f"(tcp_z={z:.3f})"
             )
             return False
@@ -202,10 +239,18 @@ class PickPlaceSkill:
         return True
 
     # ---- 完整抓放 -------------------------------------------------
-    def pick_and_place(self, *, yaw: float = 0.0) -> bool:
-        if not self.pick(yaw=yaw):
+    def pick_and_place(
+        self,
+        *,
+        yaw: float = 0.0,
+        block: str = DEFAULT_BLOCK,
+        bin: str = DEFAULT_BIN,
+    ) -> bool:
+        block = resolve_block_name(block)
+        bin = resolve_bin_name(bin)
+        if not self.pick(yaw=yaw, block=block):
             return False
-        return self.place(yaw=yaw)
+        return self.place(yaw=yaw, bin=bin)
 
 
 def main() -> None:
@@ -219,6 +264,16 @@ def main() -> None:
         "--skill",
         choices=["auto", "pick_place", "pick", "home"],
         default="auto",
+    )
+    parser.add_argument(
+        "--object",
+        default=DEFAULT_BLOCK,
+        help="要抓取的方块（默认 red_block）",
+    )
+    parser.add_argument(
+        "--bin",
+        default=DEFAULT_BIN,
+        help="放置目标箱（默认 blue_bin）",
     )
     parser.add_argument(
         "--out-dir",
@@ -244,7 +299,12 @@ def main() -> None:
 
     command = parse_command(args.cmd)
     skill = args.skill if args.skill != "auto" else command.kind
-    print(f"指令: {args.cmd!r} -> 技能: {skill}")
+    object_name = resolve_block_name(args.object)
+    bin_name = resolve_bin_name(args.bin)
+    print(
+        f"指令: {args.cmd!r} -> 技能: {skill} | "
+        f"object={object_name} bin={bin_name}"
+    )
 
     model = build_task_model()
     with PandaSim(model=model) as sim:
@@ -306,9 +366,9 @@ def main() -> None:
         if skill == "home":
             ok = ctrl.go_home()
         elif skill == "pick":
-            ok = runner.pick()
+            ok = runner.pick(block=object_name)
         else:
-            ok = runner.pick_and_place()
+            ok = runner.pick_and_place(block=object_name, bin=bin_name)
 
         ctrl.wait(0.3)
         if recorder is not None:
@@ -330,7 +390,7 @@ def main() -> None:
             )
             recorder.close()
         state = sim.get_state()
-        inside = cube_in_bin(sim)
+        inside = cube_in_bin(sim, block=object_name, bin_name=bin_name)
         if skill == "pick_place":
             final_ok = bool(ok and inside)
         else:

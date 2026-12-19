@@ -21,3 +21,6 @@ assets/models/
 .idea/
 .vscode/
 .DS_Store
+
+# macOS AppleDouble companion files
+._*

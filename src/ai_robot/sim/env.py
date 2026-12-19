@@ -7,10 +7,13 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
-# 必须在 import mujoco 之前设置：headless 环境使用 EGL 离屏渲染
-os.environ.setdefault("MUJOCO_GL", "egl")
+# 必须在 import mujoco 之前设置：Linux headless 环境使用 EGL 离屏渲染；
+# macOS 交给 MuJoCo 选择原生 GLFW/OpenGL 后端。
+if sys.platform.startswith("linux"):
+    os.environ.setdefault("MUJOCO_GL", "egl")
 
 from .gpu_render import enable_nvidia_egl
 

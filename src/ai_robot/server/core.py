@@ -103,6 +103,10 @@ class ServerConfig:
     stream_fps: float | None = None
     stream_width: int = 1280
     stream_height: int = 960
+    # 是否在服务端渲染并推流 JPEG；本地渲染客户端模式下可关掉
+    stream_enabled: bool = True
+    # 面向本地渲染客户端的场景状态推送频率（Hz）
+    state_hz: float = 30.0
     realtime: bool = True
     asr_model: str = "medium"
 
@@ -125,6 +129,9 @@ class AgentSession:
         self.agent: PlannerAgent | None = None
         self._thread: threading.Thread | None = None
         self._done = False
+        self._render_lock = threading.Lock()
+        self._render_seq = 0
+        self._render_state: dict | None = None
         self._rate_lock = threading.Lock()
         self._rate_last: float | None = None
         self._rate_prev: dict[str, float] = {}
@@ -155,9 +162,11 @@ class AgentSession:
             reasoning_effort=cfg.reasoning_effort,
             log=self._log,
             event_cb=self._on_event,
-            stream_cb=self._on_frame,
+            stream_cb=self._on_frame if cfg.stream_enabled else None,
             stream_hz=self.stream_fps,
             stream_size=(cfg.stream_width, cfg.stream_height),
+            state_cb=self._on_render_state,
+            state_hz=cfg.state_hz,
         )
         self.agent.ctrl.set_realtime(cfg.realtime)
         # 软件渲染下关闭阴影给推流留预算；GPU 渲染保留阴影提升画面质量
@@ -217,6 +226,18 @@ class AgentSession:
 
     def _on_frame(self, camera: str, jpeg: bytes, sim_t: float) -> None:
         self.hub.publish(camera, jpeg, sim_t)
+
+    def _on_render_state(self, state: dict) -> None:
+        with self._render_lock:
+            self._render_seq += 1
+            snap = dict(state)
+            snap["seq"] = self._render_seq
+            snap["wall_time"] = round(time.time(), 3)
+            self._render_state = snap
+
+    def latest_render_state(self) -> tuple[int, dict | None]:
+        with self._render_lock:
+            return self._render_seq, self._render_state
 
     # ---- 外部操作 -------------------------------------------------
     def submit_instruction(self, text: str) -> int:
@@ -318,6 +339,8 @@ class AgentSession:
                 "vision_frames": cfg.vision_frames,
                 "max_rounds": cfg.max_rounds,
                 "stream_fps": self.stream_fps,
+                "stream_enabled": cfg.stream_enabled,
+                "state_hz": cfg.state_hz,
                 "stream_width": cfg.stream_width,
                 "stream_height": cfg.stream_height,
                 "render_backend": render_backend(),
@@ -326,5 +349,6 @@ class AgentSession:
                     "front": "/video/front",
                     "wrist": "/video/wrist",
                 },
+                "render_ws": "/ws/render",
             },
         }

@@ -38,6 +38,17 @@ def main() -> None:
     parser.add_argument("--stream-width", type=int, default=1280)
     parser.add_argument("--stream-height", type=int, default=960)
     parser.add_argument(
+        "--no-stream",
+        action="store_true",
+        help="关闭服务端 JPEG 渲染推流（配合 /ws/render 本地渲染客户端使用）",
+    )
+    parser.add_argument(
+        "--state-hz",
+        type=float,
+        default=30.0,
+        help="向本地渲染客户端推送场景状态的频率（默认 30 Hz）",
+    )
+    parser.add_argument(
         "--asr-model",
         default="medium",
         help="本地语音识别模型（small/medium/large-v3，默认 medium）",
@@ -70,13 +81,20 @@ def main() -> None:
         stream_fps=args.stream_fps,
         stream_width=args.stream_width,
         stream_height=args.stream_height,
+        stream_enabled=not args.no_stream,
+        state_hz=args.state_hz,
         asr_model=args.asr_model,
     )
     app = create_app(cfg)
     session = app.state.session
     print(
         f"[server] 渲染后端: {session.snapshot()['config']['render_backend']} | "
-        f"推流 {args.stream_width}x{args.stream_height} @ {session.stream_fps:g} FPS",
+        + (
+            "云推流: 关闭（使用 /ws/render 本地渲染）"
+            if args.no_stream
+            else f"推流 {args.stream_width}x{args.stream_height} @ {session.stream_fps:g} FPS"
+        )
+        + f" | 状态流 {args.state_hz:g} Hz",
         flush=True,
     )
     print(

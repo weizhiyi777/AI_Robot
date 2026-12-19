@@ -79,11 +79,15 @@ class PlannerAgent:
         stream_cb=None,
         stream_hz: float = 4.0,
         stream_size: tuple[int, int] = (1280, 960),
+        state_cb=None,
+        state_hz: float = 30.0,
     ):
         self.log = log
         self.event_cb = event_cb
         self.stream_cb = stream_cb
         self.stream_hz = max(0.5, float(stream_hz))
+        self.state_cb = state_cb
+        self.state_hz = max(1.0, float(state_hz))
         self.stream_size = (
             int(stream_size[0]),
             int(stream_size[1]),
@@ -121,6 +125,7 @@ class PlannerAgent:
         self._current_instruction = ""
         self._current_round = 0
         self._next_stream_t = 0.0
+        self._next_state_t = 0.0
         self._vision_captures = 0
         self._stream_frames = 0
         self.ctrl.on_tick = self._on_tick
@@ -347,6 +352,27 @@ class PlannerAgent:
         except Exception:
             pass
 
+    def _emit_state(self, t: float) -> None:
+        """向本地渲染客户端输出紧凑场景状态（不含图像）。"""
+        if self.state_cb is None:
+            return
+        try:
+            data = self.sim.data
+            self.state_cb(
+                {
+                    "type": "render_state",
+                    "sim_time": float(t),
+                    "qpos": data.qpos.tolist(),
+                    "qvel": data.qvel.tolist(),
+                    "cube_pos": self.sim.get_body_pos("cube").tolist(),
+                    "hand_pos": self.sim.get_body_pos("hand").tolist(),
+                    "phase": self._phase,
+                    "round": int(self._current_round),
+                }
+            )
+        except Exception:
+            pass
+
     def _capture_stream(self, t: float) -> None:
         w, h = self.stream_size
         front = self.sim.render(width=w, height=h, camera="front")
@@ -368,6 +394,11 @@ class PlannerAgent:
 
     def _on_tick(self, _ctrl) -> None:
         t = float(self.sim.data.time)
+
+        # 本地渲染客户端的状态快照（无图像，几十字节到几百字节）
+        if self.state_cb is not None and t + 1e-9 >= self._next_state_t:
+            self._emit_state(t)
+            self._next_state_t = t + 1.0 / self.state_hz
 
         # 视频采样
         if self._video is not None and t + 1e-9 >= self._next_video_t:

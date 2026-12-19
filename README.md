@@ -114,6 +114,9 @@ python -m ai_robot.server --cmd "把方块放进箱子"
 # 本地语音模型首次需下载：./scripts/setup_asr.sh [medium]
 # 可选：--mock  --vision --vision-hz 3 --vision-frames 2 --asr-model medium
 #       --host 0.0.0.0 --port 8080 --stream-fps 20
+# 本地渲染模式（云端只跑仿真/控制，状态经 /ws/render 推给本地渲染端）：
+#   python -m ai_robot.server --cmd "把方块放进箱子" --no-stream --state-hz 30
+#   协议见 docs/render-client-protocol.md
 # 页面支持：front/wrist 双路 MJPEG、随时打断的指令输入框、停止/回原点、
 #          HUD（阶段/轮次/当前 op/plan）、实时指标面板与事件日志
 ```
@@ -163,6 +166,7 @@ python -m ai_robot.server --cmd "把方块放进箱子"
 - [docs/route-b-structured-action.md](docs/route-b-structured-action.md) — B 路线「结构化动作式」详解
 - [docs/m3-decision-layer.md](docs/m3-decision-layer.md) — M3 决策层：观测/动作 schema、并发与打断时序、实测指标
 - [docs/m4-web-console.md](docs/m4-web-console.md) — M4 Web 控制台：推流/WebSocket/ASR 语音/指标面板/GPU 渲染/远程访问说明
+- [docs/render-client-protocol.md](docs/render-client-protocol.md) — 云端仿真 + 本地渲染客户端协议（`/ws/render` 状态流，Mac mini 端实现参考）
 - [docs/roadmap.md](docs/roadmap.md) — 后续路线：长时记忆（P4）与对话式交互 Agent（P5）的设计与验收标准
 
 ## MVP 里程碑

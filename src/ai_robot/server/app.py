@@ -117,6 +117,123 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         snap = session.snapshot()
         return {"state": snap["state"], "rates": snap["rates"]}
 
+    @app.get("/api/render/state")
+    async def api_render_state():
+        """最新一份本地渲染状态（无图像，供调试/简单客户端轮询）。"""
+        seq, state = session.latest_render_state()
+        if state is None:
+            raise HTTPException(status_code=503, detail="no render state yet")
+        return {"seq": seq, **{k: v for k, v in state.items() if k != "seq"}}
+
+    def _render_model_info() -> dict:
+        agent = session.agent
+        if agent is None:
+            return {}
+        try:
+            model = agent.sim.model
+            return {
+                "builder": "ai_robot.sim.scene.build_task_model",
+                "scene_path": str(agent.sim.scene_path)
+                if agent.sim.scene_path
+                else None,
+                "nq": int(model.nq),
+                "nv": int(model.nv),
+                "nbody": int(model.nbody),
+                "ngeom": int(model.ngeom),
+                "cameras": ["front", "wrist"],
+            }
+        except Exception:
+            return {}
+
+    @app.websocket("/ws/render")
+    async def ws_render(ws: WebSocket):
+        """向本地渲染客户端推送场景状态（不含图像，只保留最新一份）。"""
+        await ws.accept()
+        send_lock = asyncio.Lock()
+
+        async def send_json(obj: dict) -> None:
+            async with send_lock:
+                await ws.send_json(obj)
+
+        await send_json(
+            {
+                "type": "render_hello",
+                "protocol": "ai-robot-render/1",
+                "model": _render_model_info(),
+                "state_hz": float(cfg.state_hz),
+                "render_hint": {
+                    "width": int(cfg.stream_width),
+                    "height": int(cfg.stream_height),
+                    "fps": 30,
+                    "shadows": True,
+                    "jpeg_quality": 75,
+                },
+            }
+        )
+
+        hz = max(1.0, min(120.0, float(cfg.state_hz)))
+
+        async def sender() -> None:
+            last_seq = -1
+            last_sent = 0.0
+            loop = asyncio.get_running_loop()
+            while True:
+                seq, st = session.latest_render_state()
+                now = loop.time()
+                interval = 1.0 / hz
+                if (
+                    st is not None
+                    and seq != last_seq
+                    and now - last_sent >= interval
+                ):
+                    await send_json(st)
+                    last_seq = seq
+                    last_sent = now
+                else:
+                    await asyncio.sleep(0.004)
+
+        try:
+            sender_task = asyncio.create_task(sender())
+            try:
+                while True:
+                    msg = await ws.receive_json()
+                    if not isinstance(msg, dict):
+                        continue
+                    mtype = str(msg.get("type", ""))
+                    if mtype == "ping":
+                        await send_json({"type": "pong"})
+                    elif mtype == "set_hz":
+                        try:
+                            hz = max(
+                                1.0,
+                                min(120.0, float(msg.get("hz", hz))),
+                            )
+                        except (TypeError, ValueError):
+                            pass
+                        await send_json(
+                            {"type": "ack", "ok": True, "state_hz": hz}
+                        )
+                    else:
+                        await send_json(
+                            {
+                                "type": "ack",
+                                "ok": False,
+                                "error": f"未知消息类型: {mtype}",
+                            }
+                        )
+            except WebSocketDisconnect:
+                pass
+            except Exception:
+                pass
+            finally:
+                sender_task.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await sender_task
+        except WebSocketDisconnect:
+            pass
+        except Exception:
+            pass
+
     @app.get("/frame/{camera}")
     async def frame(camera: str, since: int | None = None):
         """返回最新一帧 JPEG（无队列、无长连接）。

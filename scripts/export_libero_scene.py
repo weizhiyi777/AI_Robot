@@ -49,6 +49,35 @@ _COMPILER_RE = re.compile(rb"<compiler[^>]*>")
 _ATTR_RE = re.compile(rb'([a-zA-Z_]+)="([^"]*)"')
 _MESH_FILE_RE = re.compile(rb'<(?:mesh|heightfield)[^>]*file="([^"]+)"')
 _TEX_FILE_RE = re.compile(rb'<texture[^>]*file="([^"]+)"')
+_GLOBAL_RE = re.compile(rb"<global[^>]*>")
+
+
+def _fix_offscreen(xml_bytes: bytes, size: int = 1920) -> bytes:
+    """确保 <visual><global offwidth/offheight> 足够 client 离屏渲染。
+
+    robosuite 导出的 MJCF 通常不设 offwidth（mujoco 默认 640×480），
+    而本地客户端默认按 render_hint 1280×960 渲染，会直接崩。
+    """
+    m = _GLOBAL_RE.search(xml_bytes)
+    if m:
+        g = m.group(0)
+        new_g = g
+        if b'offwidth=' in new_g:
+            new_g = re.sub(rb'offwidth="\d+"', f'offwidth="{size}"'.encode(), new_g)
+        else:
+            new_g = new_g.replace(b"<global", f'<global offwidth="{size}"'.encode(), 1)
+        if b'offheight=' in new_g:
+            new_g = re.sub(rb'offheight="\d+"', f'offheight="{size}"'.encode(), new_g)
+        else:
+            new_g = new_g.replace(b"<global", f'<global offheight="{size}"'.encode(), 1)
+        return xml_bytes.replace(g, new_g, 1)
+    inject = f'<visual><global offwidth="{size}" offheight="{size}"/></visual>'.encode()
+    if b"<visual" in xml_bytes:
+        return xml_bytes.replace(b"<visual", inject + b"<visual", 1)
+    mm = re.search(rb"<mujoco[^>]*>", xml_bytes)
+    if mm:
+        return xml_bytes[: mm.end()] + b"\n  " + inject + xml_bytes[mm.end() :]
+    return xml_bytes
 
 
 def _compiler_dirs(xml_bytes: bytes) -> tuple[str, str]:
@@ -117,6 +146,8 @@ def main(argv: list[str] | None = None) -> int:
     out.mkdir(parents=True)
     xml_path = out / "scene.xml"
     mujoco.mj_saveLastXML(str(xml_path), native)
+    # 离屏 framebuffer 提到 1920（client 默认按 1280×960 渲染）
+    xml_path.write_bytes(_fix_offscreen(xml_path.read_bytes()))
     print(f"[export] 已保存 {xml_path} (nq={native.nq} nv={native.nv})")
 
     # 解析 XML 中的 file 引用并拷贝资产（保持 compiler meshdir/texturedir

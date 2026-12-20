@@ -83,7 +83,16 @@ class PickPlaceSkill:
         # 优先用显式传入的 spec，其次用 controller 携带的（LIBERO 后端），
         # 最后回落到原 M2 场景 —— 保证不传时行为与重构前一致。
         self.spec = spec or getattr(controller, "spec", None) or DEFAULT_SPEC
-        self.on_event = on_event or (lambda phase: None)
+        # 最近阶段/失败原因：executor 抛错时带给模型定位（A：失败信息带阶段）
+        self.last_stage = "idle"
+        self.last_error = ""
+        _cb = on_event or (lambda phase: None)
+
+        def _track(phase: str) -> None:
+            self.last_stage = phase
+            _cb(phase)
+
+        self.on_event = _track
         # 抓取时的撚取偏移（世界系 xy 向量）：宽物体挂在 TCP 一侧，
         # 放置时需反向补偿，否则落点偏离目标中心（LIBERO 的 On 要求 <0.03m）。
         self._held_offset = np.zeros(2)
@@ -94,6 +103,7 @@ class PickPlaceSkill:
     ) -> bool:
         c = self.c
         spec = self.spec
+        self.last_error = ""
         block = spec.resolve_object(block)
         obj_spec = spec.object_spec(block)
         cube = c.sim.get_body_pos(spec.object_body(block))
@@ -130,9 +140,15 @@ class PickPlaceSkill:
                 blend_tol=0.012,
                 blend_rot_tol=BLEND_ROT_TOL,
             ):
+                self.last_error = (
+                    "move_to(物体上方)未达容差（目标点可能不可达/运动受限）"
+                )
                 return False
             self.on_event("pick_above_cube")
             if not c.move_to_pose(target, quat):
+                self.last_error = (
+                    "move_to(抓取点下降)未达容差（可能碰撞/限位）"
+                )
                 return False
         self.on_event("pick_descend")
         c.set_gripper(0.0)
@@ -148,6 +164,7 @@ class PickPlaceSkill:
                 blend_tol=BLEND_TOL,
                 blend_rot_tol=BLEND_ROT_TOL,
             ):
+                self.last_error = "move_to(抬升)未达容差"
                 return False
             self.on_event("pick_lift")
             cube_now = c.sim.get_body_pos(spec.object_body(block))
@@ -156,6 +173,7 @@ class PickPlaceSkill:
                     f"[warn] 抓取 {block} 可能失败: cube_z={cube_now[2]:.3f} "
                     f"(期望 > {cube[2] + 0.03:.3f})"
                 )
+                self.last_error = "夹取后物体未随夹爪抬升（可能没抓稳/滑落）"
                 return False
         return True
 
@@ -193,6 +211,7 @@ class PickPlaceSkill:
     ) -> bool:
         c = self.c
         spec = self.spec
+        self.last_error = ""
         bin = spec.resolve_receptacle(bin)
         bx, by = spec.receptacle_center(bin)
         # 反向补偿撚取偏移：物体中心 ≈ TCP - offset
@@ -209,9 +228,14 @@ class PickPlaceSkill:
             blend_tol=BLEND_TOL,
             blend_rot_tol=BLEND_ROT_TOL,
         ):
+            self.last_error = (
+                "move_to(目标上方)未达容差（目标点可能不可达，"
+                "如贴近机器人本体/超出运动范围）"
+            )
             return False
         self.on_event("place_above_bin")
         if not c.move_to_pose(release, quat):
+            self.last_error = "move_to(释放点下降)未达容差（可能碰撞/限位）"
             return False
         self.on_event("place_descend")
         # 先让夹爪开始张开，短暂等待方块脱离后立刻抬升，
@@ -226,6 +250,7 @@ class PickPlaceSkill:
             blend_tol=BLEND_TOL,
             blend_rot_tol=BLEND_ROT_TOL,
         ):
+            self.last_error = "move_to(撤离抬升)未达容差"
             return False
         self.on_event("place_retreat")
         return True

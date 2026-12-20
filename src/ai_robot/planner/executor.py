@@ -185,16 +185,16 @@ class PlanExecutor:
         elif name == "pick":
             # object 缺省时传 None，由技能层按 spec.default_object 解析
             if not self.skill.pick(block=op.get("object")):
-                raise RuntimeError("pick 失败")
+                raise RuntimeError(self._skill_fail("pick"))
         elif name == "place":
             if not self.skill.place(bin=op.get("bin")):
-                raise RuntimeError("place 失败")
+                raise RuntimeError(self._skill_fail("place"))
         elif name == "pick_and_place":
             if not self.skill.pick_and_place(
                 block=op.get("object"),
                 bin=op.get("bin"),
             ):
-                raise RuntimeError("pick_and_place 失败")
+                raise RuntimeError(self._skill_fail("pick_and_place"))
         elif name == "home":
             if not self.ctrl.go_home():
                 raise RuntimeError("home 超时")
@@ -203,6 +203,18 @@ class PlanExecutor:
                 raise RuntimeError("flip 失败")
         else:
             raise RuntimeError(f"未知 op: {name}")
+
+    def _skill_fail(self, op: str) -> str:
+        """技能失败信息：带最后阶段与原因，供模型定位（不再笼统）。"""
+        s = self.skill
+        stage = getattr(s, "last_stage", "") or ""
+        err = getattr(s, "last_error", "") or ""
+        msg = f"{op} 失败"
+        if stage and stage != "idle":
+            msg += f"（最后阶段={stage}）"
+        if err:
+            msg += f"：{err}"
+        return msg
 
     def execute(self, plan: Plan) -> str:
         """顺序执行 chunk（流式计划边生成边执行）。被抢占时抛 Interrupted。"""

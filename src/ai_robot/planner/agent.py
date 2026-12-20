@@ -849,7 +849,7 @@ class PlannerAgent:
         gripper = None
         if obs is not None:
             blocks = _block_positions_from_obs(obs.data)
-            gripper = obs.data["robot"].get("gripper_open")
+            gripper = (obs.data.get("robot") or {}).get("gripper_open")
         with self._task_lock:
             if (
                 iid != self._task_id
@@ -1680,7 +1680,7 @@ class PlannerAgent:
         obs = self.stream.latest()
         gripper = None
         if obs is not None:
-            gripper = obs.data["robot"].get("gripper_open")
+            gripper = (obs.data.get("robot") or {}).get("gripper_open")
         with self._task_lock:
             if self._task_status != "holding":
                 return
@@ -2205,11 +2205,13 @@ class PlannerAgent:
             return
         obs = self.stream.latest()
         if obs is not None:
-            robot = obs.data["robot"]
+            robot = obs.data.get("robot") or {}
             # 仅在未夹持物体且末端高度安全时摆动
+            #（image 档无 proprio 状态：不摆动，保守停止）
             if (
-                robot["gripper_open"] < 0.8
-                or robot["ee_pos"][2] < 0.34
+                not robot
+                or robot.get("gripper_open", 1.0) < 0.8
+                or (robot.get("ee_pos") or [0.0, 0.0, 1.0])[2] < 0.34
             ):
                 if self.ctrl.idle_active:
                     self.ctrl.stop_idle()

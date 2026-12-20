@@ -14,6 +14,7 @@ import mujoco
 import numpy as np
 
 from ..sim.env import PandaSim
+from ..sim.scene import DEFAULT_SPEC
 from .ik import ARM_JOINT_NAMES, IKSolver, quat_to_mat
 from .smoother import JointSmoother, Ramp
 
@@ -37,6 +38,8 @@ class SkillController:
         on_tick=None,
     ):
         self.sim = sim
+        # 场景规格（与 LiberoController 对齐，供技能层算抓取/释放高度）
+        self.spec = DEFAULT_SPEC
         self.model = sim.model
         self.data = sim.data
         self.dt_phys = float(self.model.opt.timestep)

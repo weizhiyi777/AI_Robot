@@ -250,6 +250,10 @@ class PickPlaceSkill:
             )
             return False
         self.on_event("place_above_bin")
+        if getattr(spec, "ground", False):
+            # 上方点是 blend 进圈即返（带残速）：停稳再下降，
+            # 否则手指水平漂移碰飞轻篮（实测 basket 被推 5~11cm）
+            c.wait(0.2)
         if not c.move_to_pose(release, quat) and not c.move_to_pose(
             release, quat, rot_tol=0.12, pos_tol=0.02
         ):

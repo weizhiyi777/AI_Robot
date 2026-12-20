@@ -364,7 +364,8 @@ def build_spec(backend: LiberoBackend) -> SceneSpec:
             top_z=float(top_z),
             inner=float(inner),
             z_lo=table_top_z,
-            z_hi=float(top_z) + 0.12,
+            # 地面场景收紧高度区间：防物体悬空架在篮边仍报“在内”
+            z_hi=float(top_z) + (0.08 if ground else 0.12),
             place_dz=DEFAULT_PLACE_DZ,
         )
 
@@ -410,7 +411,7 @@ def build_spec(backend: LiberoBackend) -> SceneSpec:
             continue
         # 盘/碗类：上表面近似其 body 原点高度
         center = region_c if (region_c and name == goal_t) else (pos[0], pos[1])
-        _add(name, body, center, float(pos[2]) + 0.015, 0.07, label=name)
+        _add(name, body, center, float(pos[2]) + 0.015, 0.05 if ground else 0.07, label=name)
 
     workspace = {
         "x": (-0.50, 0.50),

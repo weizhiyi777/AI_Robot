@@ -1320,10 +1320,23 @@ class PlannerAgent:
                     elif (
                         success is False and plan.status == "done"
                     ):
-                        self.log(
-                            "[L1] 模型输出 status=done 但后端判定未成功 "
-                            "(check_success=False)，按结束处理"
-                        )
+                        if (
+                            self.official_success
+                            and self.success_fn is not None
+                        ):
+                            # 评测语义：官方判定为准——done 但未成功
+                            # → 打回续规划（M2 success_fn=None / 页面
+                            # official_success=False 均不触发）
+                            self.log(
+                                "[L1] 模型输出 status=done 但官方判定"
+                                "未成功 (check_success=False) → 打回续规划"
+                            )
+                            plan.status = "in_progress"
+                        else:
+                            self.log(
+                                "[L1] 模型输出 status=done 但后端判定未成功 "
+                                "(check_success=False)，按结束处理"
+                            )
                     if (
                         plan.status == "in_progress"
                         and plan.ops

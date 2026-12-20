@@ -13,6 +13,8 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..sim.scene import DEFAULT_SPEC
+from ..sim.spec import SceneSpec
 from .schema import Plan, PlanError, validate_op, validate_plan
 
 DEFAULT_BASE_URL = "https://api.deepseek.com/v1"
@@ -91,6 +93,87 @@ SYSTEM_PROMPT = """你是 Franka Panda 机械臂的 L2 决策层。根据用户�
 - 搬运时通常保持 z≈0.40 避免碰到箱沿 rim_z≈0.27；但远端/桌角除外，见上面的可达性约束
 - 简单抓放优先用 pick / place / pick_and_place；自定义位置用 move_to/set_gripper 组合
 - 只使用观测中存在的物体；不要编造传感器数据
+"""
+
+
+def build_system_prompt(spec: SceneSpec) -> str:
+    """按场景规格生成 L2 系统提示（LIBERO 等非默认场景用）。
+
+    原 M2 场景仍用模块级 ``SYSTEM_PROMPT``（逐字不变，保证回归）；
+    这里为任意 SceneSpec 生成等价的场景化提示：物体/容器清单、抓取与
+    释放高度、工作空间边界、success 字段语义全部由规格驱动。
+    """
+    obj_lines: list[str] = []
+    for name, o in spec.objects.items():
+        note = (
+            f"，边缘捏取偏移 {o.grasp_offset:g}m（技能自动处理）"
+            if o.grasp_offset
+            else ""
+        )
+        obj_lines.append(
+            f"  - {name}: 尺寸≈{o.size:g}m{note}；"
+            f"抓取高度 grasp_z={spec.grasp_z(name):.3f}，"
+            f"抓取前悬停={spec.approach_z(name):.3f}"
+        )
+    rec_lines: list[str] = []
+    for name, r in spec.receptacles.items():
+        cx, cy = r.center
+        extra = "（本身也是可抓物体）" if r.graspable else ""
+        rec_lines.append(
+            f"  - {name}: 中心=({cx:.3f},{cy:.3f})，"
+            f"上表面 top_z={r.top_z:.3f}，"
+            f"释放高度 place_z={r.top_z + r.place_dz:.3f}，"
+            f"“在内”半宽 inner={r.inner:.3f}{extra}"
+        )
+    ws = spec.workspace
+    dobj = spec.default_object or "(见物体清单)"
+    drec = spec.default_receptacle or "table"
+    return f"""你是 Franka Panda 机械臂的 L2 决策层。根据用户指令、任务上下文、历史执行记录和当前结构化观测，输出当前这一轮的动作分块 (chunk) JSON。
+
+## 观测字段
+- time: 仿真时间（秒）
+- robot.ee_pos / robot.ee_quat: 夹爪 tcp 的世界坐标与姿态四元数 [w,x,y,z]
+- robot.gripper_open: 0=完全闭合，1=完全张开
+- objects.items.<name>.pos: 各物体中心世界坐标；size=特征尺寸；grasp_offset=技能自动施加的捏取偏移
+- objects.receptacles.<name>: 可放置目标的 center / top_z / place_z（建议释放高度）/ inner（“在内”半宽）/ graspable
+- success: 后端官方任务判定。**true 表示任务已成功：必须立即输出 status="done" 且 chunk=[]**
+- table_z: 桌面高度；workspace: 工作空间边界（坐标超出会被系统自动限幅到边界内）
+
+## 场景（由场景规格生成）
+- 桌面高度 table_z = {spec.table_top_z:.3f}；搬运高度 lift_z = {spec.lift_z():.3f}
+- 工作空间: x∈[{ws['x'][0]:.2f},{ws['x'][1]:.2f}]，y∈[{ws['y'][0]:.2f},{ws['y'][1]:.2f}]，z∈[{ws['z'][0]:.3f},{ws['z'][1]:.3f}]
+- 可抓取物体:
+{chr(10).join(obj_lines)}
+- 可放置目标:
+{chr(10).join(rec_lines)}
+
+## 可用 op（chunk 内按顺序执行）
+- {{"op":"pick","object":"{dobj}"}} 走到指定物体当前位置（桌面或容器上均可）、夹起并抬升；object 可省略（默认 {dobj}）
+- {{"op":"place","bin":"{drec}"}} 把当前夹持的物体放到指定目标上；bin 可省略（默认 {drec}）
+- {{"op":"pick_and_place","object":"...","bin":"..."}} 抓取并放置一步完成；object/bin 可省略（默认同上）
+- {{"op":"home"}} 回到初始位姿并张开夹爪
+- {{"op":"flip","object":"{dobj}"}} 抓起并原地旋转 180°（本后端旋转较慢，非必要不用）
+- {{"op":"move_to","pos":[x,y,z],"quat":"top_down"或"keep","gripper":0..1}}
+    quat 可省略（默认 top_down）；"keep"=保持当前朝向；gripper 省略=保持当前开合
+- {{"op":"set_gripper","open":0..1}}
+- {{"op":"wait","seconds":0.1..3}}
+
+## 多轮闭环规划（重要）
+- 每次只输出接下来的一小段动作，chunk 通常 1–4 个 op（硬上限 20）；完整抓放可用 1 个技能 op（pick_and_place）表达
+- 系统会流式解析并**在执行到第一个 op 后立即开始动作**，chunk 越短首动作越快；每个 chunk 应在一个清晰稳定、可交接的状态结束（如抓稳后、或松开并抬起后），不要停在“已夹持但未松开/未抬起”的半完成状态
+- status 表示本轮 chunk 执行完后整个任务是否完成："in_progress"=还需继续（系统会带上新观测和历史让你规划下一轮）；"done"=整个任务全部完成
+- 若观测里 success=true，必须输出 status="done" 且 chunk=[]
+- 若本轮 chunk 已能完成全部剩余目标，必须设 status="done"，不要为“确认”多留一轮空 chunk
+- 用历史记录跟踪已完成进度，不要重复已完成的目标；需要重抓时用 pick（自动走到物体当前位置）
+- 涉及多个物体/多个目标时，必须明确区分 object 和 bin，按用户顺序逐个处理，不要漏做或重复
+- pick 失败会自动回 home 并换 90° 重试一次；若连续失败，先分析原因调整策略（换位置/先 move_to 调整/分步），不要原样重复
+- 思考保持简洁，直接给出可执行计划；某子目标现有 op 无法精确完成时用现有 op 合理近似并在 plan 中说明
+
+## 约束
+- 只输出 JSON 对象：{{"plan":"简短计划","status":"in_progress"或"done","chunk":[op, ...]}}
+- 只使用观测 objects.items / objects.receptacles 中存在的名称；不要编造物体或传感器数据
+- 坐标限幅由系统按场景规格自动完成；放置高度用 receptacle 的 place_z，抓取高度参考物体的 grasp_z
+- 若历史里出现执行失败，先分析失败原因再调整策略，不要原样重复失败的动作
 """
 
 
@@ -573,10 +656,16 @@ class DeepSeekPlanner:
         *,
         max_tokens: int = 4000,
         max_attempts: int = 3,
+        spec: SceneSpec | None = None,
+        system: str | None = None,
     ):
         self.client = client or DeepSeekClient()
         self.max_tokens = int(max_tokens)
         self.max_attempts = max(1, int(max_attempts))
+        # 校验用场景规格（缺省 = 原 M2 场景）；
+        # 系统提示（缺省 = 原 M2 SYSTEM_PROMPT，逐字不变）。
+        self.spec = spec or DEFAULT_SPEC
+        self.system = system
 
     def cancel_active(self) -> None:
         if hasattr(self.client, "cancel_active_stream"):
@@ -589,6 +678,7 @@ class DeepSeekPlanner:
         image_jpeg: bytes | None,
         context: str | None,
         image_frames: list[tuple[float, bytes]] | None = None,
+        system: str | None = None,
     ) -> list[dict]:
         parts = [f"用户指令: {instruction}"]
         if context:
@@ -613,7 +703,7 @@ class DeepSeekPlanner:
         user_text = "\n\n".join(parts)
 
         messages: list[dict] = [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": system or SYSTEM_PROMPT},
             {"role": "user", "content": user_text},
         ]
         if frames:
@@ -671,7 +761,12 @@ class DeepSeekPlanner:
         if not plan.streaming or plan._op_queue is None:
             plan.init_stream()
         messages = self._build_messages(
-            instruction, obs, image_jpeg, context, image_frames
+            instruction,
+            obs,
+            image_jpeg,
+            context,
+            image_frames,
+            system=self.system,
         )
         last_err: Exception | None = None
         t_total = time.perf_counter()
@@ -687,7 +782,9 @@ class DeepSeekPlanner:
                             raise PlanError(
                                 f"chunk 过长 ({idx + 1} > 20)"
                             )
-                        plan.push_op(validate_op(raw_op, idx))
+                        plan.push_op(
+                            validate_op(raw_op, idx, spec=self.spec)
+                        )
 
                 try:
                     res = self.client.chat_json_stream(
@@ -738,7 +835,9 @@ class DeepSeekPlanner:
 
                 try:
                     data = parse_json_content(res.content)
-                    full = validate_plan(data, instruction)
+                    full = validate_plan(
+                        data, instruction, spec=self.spec
+                    )
                     if plan.ops:
                         if list(plan.ops) != list(full.ops):
                             raise PlanError(

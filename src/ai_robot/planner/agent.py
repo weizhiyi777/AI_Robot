@@ -40,6 +40,7 @@ from ..sim.scene import (
     BIN_SPECS,
     BIN_WALL,
     BLOCK_SPECS,
+    DEFAULT_SPEC,
     TABLE_TOP_Z,
     build_task_model,
 )
@@ -138,6 +139,12 @@ class PlannerAgent:
         stream_size: tuple[int, int] = (1280, 960),
         state_cb=None,
         state_hz: float = 30.0,
+        # ---- 后端注入（LIBERO 等；缺省 = 自建 M2 场景，行为不变） ----
+        backend=None,
+        controller=None,
+        spec=None,
+        success_fn=None,
+        system_prompt=None,
     ):
         self.log = log
         self.event_cb = event_cb
@@ -156,11 +163,26 @@ class PlannerAgent:
         self.max_rounds = max(1, int(max_rounds))
         self.max_retries = max(0, int(max_retries))
 
-        self.model = build_task_model()
-        self.sim = PandaSim(model=self.model)
-        self.ctrl = SkillController(self.sim)
+        if backend is None:
+            # 原 M2 场景：自建仿真与控制器
+            self.model = build_task_model()
+            self.sim = PandaSim(model=self.model)
+            self.ctrl = SkillController(self.sim)
+            self.spec = spec or DEFAULT_SPEC
+            self.success_fn = None
+            self._spec_obs = False
+        else:
+            # 注入后端（LIBERO 等）：观测/简报/成功判定全走 spec
+            self.model = None
+            self.sim = backend
+            self.ctrl = controller
+            self.spec = (
+                spec or getattr(backend, "spec", None) or DEFAULT_SPEC
+            )
+            self.success_fn = success_fn
+            self._spec_obs = True
         self.skill = PickPlaceSkill(
-            self.ctrl, on_event=self._on_skill_event
+            self.ctrl, spec=self.spec, on_event=self._on_skill_event
         )
         self.executor = PlanExecutor(
             self.ctrl,
@@ -222,7 +244,11 @@ class PlannerAgent:
         if use_llm:
             try:
                 client = DeepSeekClient(reasoning_effort=reasoning_effort)
-                self.planner = DeepSeekPlanner(client=client)
+                self.planner = DeepSeekPlanner(
+                    client=client,
+                    spec=self.spec,
+                    system=system_prompt,
+                )
                 r = client.reasoning_effort or "default"
                 self.log(
                     f"[L2] 决策层: DeepSeek ({self.planner.client.model})"
@@ -540,7 +566,12 @@ class PlannerAgent:
             jpeg = self._last_jpeg
             frames = list(self._vision_frames_buf)
 
-        data = build_observation(self.sim, self.ctrl)
+        data = build_observation(
+            self.sim,
+            self.ctrl,
+            spec=(self.spec if self._spec_obs else None),
+            success=(self._success_now() if self._spec_obs else None),
+        )
         self._obs_seq += 1
         self.stream.publish(
             Observation(
@@ -555,6 +586,15 @@ class PlannerAgent:
         self._next_obs_t = t + 1.0 / self.obs_hz
 
     # ---- L2 决策线程 ----------------------------------------------
+    def _success_now(self) -> bool | None:
+        """后端官方成功判定；未注入 success_fn 时返回 None。"""
+        if self.success_fn is None:
+            return None
+        try:
+            return bool(self.success_fn())
+        except Exception:  # noqa: BLE001
+            return None
+
     def _wait_obs(self, timeout: float = 5.0) -> Observation | None:
         t0 = time.perf_counter()
         obs = self.stream.latest()
@@ -990,11 +1030,24 @@ class PlannerAgent:
             with self._task_lock:
                 self._task_id = iid
                 self._task_instruction = text
-                self._task_initial_blocks = {
-                    k: list(v)
-                    for k, v in _block_positions_from_obs(obs_probe.data).items()
-                    if v is not None
-                }
+                if self._spec_obs:
+                    items = (
+                        (obs_probe.data.get("objects") or {}).get("items")
+                        or {}
+                    )
+                    self._task_initial_blocks = {
+                        k: list(v["pos"])
+                        for k, v in items.items()
+                        if isinstance(v.get("pos"), (list, tuple))
+                    }
+                else:
+                    self._task_initial_blocks = {
+                        k: list(v)
+                        for k, v in _block_positions_from_obs(
+                            obs_probe.data
+                        ).items()
+                        if v is not None
+                    }
                 self._task_history = []
                 self._task_complete = False
                 self._task_status = "running"
@@ -1199,9 +1252,22 @@ class PlannerAgent:
                     plan.round_index or self._current_round,
                 )
 
-        blocks = _block_positions_from_sim(self.sim)
-        cube = blocks.get(DEFAULT_BLOCK) or [0.0, 0.0, 0.0]
-        inside = cube_in_bin(self.sim)
+        if self._spec_obs:
+            blocks = {
+                name: [
+                    round(float(v), 4)
+                    for v in self.sim.get_body_pos(o.body or name)
+                ]
+                for name, o in self.spec.objects.items()
+            }
+            cube = blocks.get(self.spec.default_object) or [0.0, 0.0, 0.0]
+            success = self._success_now()
+            inside = bool(success)  # spec 路径下“在目标内”即官方判定
+        else:
+            blocks = _block_positions_from_sim(self.sim)
+            cube = blocks.get(DEFAULT_BLOCK) or [0.0, 0.0, 0.0]
+            inside = cube_in_bin(self.sim)
+            success = None
         need_continue = False
         note_done = False
         note_holding = False
@@ -1227,7 +1293,26 @@ class PlannerAgent:
                             ),
                         }
                     )
-                    if plan.status == "in_progress" and plan.ops:
+                    if (
+                        success is True
+                        and plan.status == "in_progress"
+                    ):
+                        self.log(
+                            "[L1] 后端判定任务已成功 "
+                            "(check_success=True) → 结束续规划"
+                        )
+                    elif (
+                        success is False and plan.status == "done"
+                    ):
+                        self.log(
+                            "[L1] 模型输出 status=done 但后端判定未成功 "
+                            "(check_success=False)，按结束处理"
+                        )
+                    if (
+                        plan.status == "in_progress"
+                        and plan.ops
+                        and success is not True
+                    ):
                         if self._current_round >= self.max_rounds:
                             self.log(
                                 f"[L1] 警告: 达到最大轮次 "
@@ -1329,8 +1414,9 @@ class PlannerAgent:
             f"[L1] 计划 v{plan.version} "
             f"(指令#{plan.instr_id} 第{self._current_round}轮) "
             f"结束: {status} | plan_status={plan.status} | "
-            f"t={self.sim.data.time:.2f}s | cube_in_bin={inside} | "
-            f"blocks={blocks}"
+            f"t={self.sim.data.time:.2f}s | cube_in_bin={inside}"
+            + (f" | success={success}" if success is not None else "")
+            + f" | blocks={blocks}"
             + (" → 继续下一轮规划" if need_continue else "")
         )
         self._emit(
@@ -1341,6 +1427,7 @@ class PlannerAgent:
             status=status,
             plan_status=plan.status,
             cube_in_bin=inside,
+            success=success,
             cube=[round(float(v), 4) for v in cube],
             blocks=blocks,
             need_continue=need_continue,
@@ -1368,6 +1455,8 @@ class PlannerAgent:
         )
 
     def _scene_brief(self) -> str:
+        if self._spec_obs:
+            return self._scene_brief_spec()
         obs = self.stream.latest()
         if obs is None:
             return "当前暂无观测。"
@@ -1408,6 +1497,53 @@ class PlannerAgent:
         return (
             f"{body}；夹爪开合={gtxt}；末端位置={hand}；"
             f"阶段={self._phase}。"
+        )
+
+    def _scene_brief_spec(self) -> str:
+        """按场景规格生成简报（LIBERO 等注入后端）。"""
+        obs = self.stream.latest()
+        if obs is None:
+            return "当前暂无观测。"
+        data = obs.data
+        items = ((data.get("objects") or {}).get("items")) or {}
+        robot = data.get("robot") or {}
+        gripper = robot.get("gripper_open")
+        gtxt = f"{float(gripper):.2f}" if gripper is not None else "未知"
+        parts: list[str] = []
+        for name, o in self.spec.objects.items():
+            pos = (items.get(name) or {}).get("pos")
+            if not isinstance(pos, (list, tuple)) or len(pos) != 3:
+                continue
+            p = [round(float(v), 3) for v in pos]
+            where = None
+            # 优先判定在某个放置目标上/内（按上表面从高到低）
+            for rname in sorted(
+                self.spec.receptacles,
+                key=lambda n: self.spec.receptacles[n].top_z,
+                reverse=True,
+            ):
+                if rname == "table":
+                    continue
+                if self.spec.object_in_receptacle(p, rname):
+                    where = f"在{rname}上/内"
+                    break
+            if where is None:
+                if p[2] > self.spec.table_top_z + 0.06:
+                    where = (
+                        "被夹持/举起"
+                        if gripper is None or float(gripper) < 0.8
+                        else "离开桌面"
+                    )
+                else:
+                    where = "在桌面上"
+            parts.append(f"{o.label or name}位置={p}；{where}")
+        success = data.get("success")
+        stxt = {True: "成功", False: "未成功"}.get(success, "未知")
+        body = "；".join(parts) if parts else "没有物体观测"
+        hand = [round(float(v), 3) for v in (robot.get("ee_pos") or [])]
+        return (
+            f"{body}；夹爪开合={gtxt}；末端位置={hand}；"
+            f"阶段={self._phase}；任务判定={stxt}。"
         )
 
     def _state_brief(self) -> str:
@@ -1727,6 +1863,14 @@ class PlannerAgent:
         # 仿真与控制器回到 home
         self.sim.reset()
         self.ctrl.reset()
+        if self._spec_obs:
+            # 后端 reset 会重建 SceneSpec，同步到技能层与规划器
+            new_spec = getattr(self.sim, "spec", None)
+            if new_spec is not None and new_spec is not self.spec:
+                self.spec = new_spec
+                self.skill.spec = new_spec
+                if self.planner is not None:
+                    self.planner.spec = new_spec
         self._phase = "idle"
         self._errored = False
         self._next_obs_t = 0.0
@@ -1794,13 +1938,16 @@ class PlannerAgent:
         return classify_intent(text)
 
     # ---- 外部接口 --------------------------------------------------
-    def submit_instruction(self, text: str) -> int:
+    def submit_instruction(
+        self, text: str, *, intent: str | None = None
+    ) -> int:
         text = str(text).strip()
         if not text:
             raise ValueError("指令不能为空")
         # 先显示用户消息，再做意图分类（大模型调用需要几百毫秒）
         self._chat("user", text)
-        intent = self._classify_intent(text)
+        if intent is None:
+            intent = self._classify_intent(text)
         if intent == "help":
             self._chat("agent", self._answer_help())
             return self._instruction_id
@@ -2035,6 +2182,7 @@ class PlannerAgent:
         *,
         interactive: bool = False,
         initial_cmd: str | None = None,
+        initial_intent: str | None = None,
         use_stdin: bool = True,
         interrupt_cmd: str | None = None,
         interrupt_after: float = 2.0,
@@ -2042,7 +2190,8 @@ class PlannerAgent:
         self._planner_thread.start()
         self.ctrl.tick(1)  # 生成首帧观测（同时录第一帧视频）
         if initial_cmd:
-            self.submit_instruction(initial_cmd)
+            # initial_intent="command" 可跳过意图分类（评测场景确定性入口）
+            self.submit_instruction(initial_cmd, intent=initial_intent)
         if interrupt_cmd:
             self._scheduled_interrupt = (
                 float(interrupt_after),
@@ -2097,6 +2246,21 @@ class PlannerAgent:
         return not self._errored
 
     def summary(self) -> dict:
+        if self._spec_obs:
+            blocks = {
+                name: [
+                    round(float(v), 4)
+                    for v in self.sim.get_body_pos(o.body or name)
+                ]
+                for name, o in self.spec.objects.items()
+            }
+            return {
+                "sim_time": round(float(self.sim.data.time), 2),
+                "success": self._success_now(),
+                "blocks": blocks,
+                "obs_seq": self._obs_seq,
+                "rounds": len(self._task_history),
+            }
         state = self.sim.get_state()
         blocks = _block_positions_from_sim(self.sim)
         return {

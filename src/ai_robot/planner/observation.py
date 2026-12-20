@@ -18,6 +18,7 @@ from ..sim.scene import (
     BLOCK_SPECS,
     TABLE_TOP_Z,
 )
+from ..sim.spec import SceneSpec
 from ..skills.ik import mat_to_quat
 
 
@@ -62,9 +63,21 @@ def encode_jpeg(frame_rgb: np.ndarray, quality: int = 70) -> bytes:
 
 
 def build_observation(
-    sim, ctrl, *, image_jpeg: bytes | None = None
+    sim,
+    ctrl,
+    *,
+    image_jpeg: bytes | None = None,
+    spec: SceneSpec | None = None,
+    success: bool | None = None,
 ) -> dict:
-    """把当前仿真状态打包成给 LLM 的结构化观测（真值）。"""
+    """把当前仿真状态打包成给 LLM 的结构化观测（真值）。
+
+    spec=None：原 M2 格式（红绿蓝方块 + 两箱，逐字不变）。
+    spec 非 None：按场景规格生成通用格式（objects.items / 
+    objects.receptacles / success），供 LIBERO 等新后端使用。
+    """
+    if spec is not None:
+        return _build_obs_spec(sim, ctrl, spec, success)
     model, data = sim.model, sim.data
     ee_pos, R = ctrl.tcp_pose()
     ee_quat = mat_to_quat(R)
@@ -116,4 +129,53 @@ def build_observation(
             "blue_bin": bins["blue_bin"],
         },
         "table_z": TABLE_TOP_Z,
+    }
+
+
+def _build_obs_spec(
+    sim, ctrl, spec: SceneSpec, success: bool | None
+) -> dict:
+    """按场景规格打包观测（LIBERO 等后端；字段由 spec 驱动）。"""
+    ee_pos, R = ctrl.tcp_pose()
+    ee_quat = mat_to_quat(R)
+    # 两个控制器的 gripper.value 都是 0..255（255=全开）
+    grip = float(getattr(ctrl.gripper, "value", 0.0)) / 255.0
+    items: dict[str, dict] = {}
+    for name, o in spec.objects.items():
+        pos = sim.get_body_pos(o.body or name)
+        items[name] = {
+            "pos": [round(float(v), 4) for v in pos],
+            "size": round(float(o.size), 4),
+            "grasp_offset": round(float(o.grasp_offset), 4),
+        }
+    receptacles: dict[str, dict] = {}
+    for name, r in spec.receptacles.items():
+        cx, cy = r.center
+        receptacles[name] = {
+            "center": [round(float(cx), 4), round(float(cy), 4)],
+            "top_z": round(float(r.top_z), 4),
+            "place_z": round(float(r.top_z + r.place_dz), 4),
+            "inner": round(float(r.inner), 4),
+            "graspable": bool(r.graspable),
+        }
+    try:
+        joint_pos = [round(float(v), 4) for v in ctrl.arm_q()]
+    except Exception:  # noqa: BLE001
+        joint_pos = []
+    return {
+        "time": round(float(sim.data.time), 3),
+        "robot": {
+            "ee_pos": [round(float(v), 4) for v in ee_pos],
+            "ee_quat": [round(float(v), 4) for v in ee_quat],
+            "gripper_open": round(min(max(grip, 0.0), 1.0), 3),
+            "joint_pos": joint_pos,
+        },
+        "objects": {"items": items, "receptacles": receptacles},
+        # 后端官方判定：True=任务已成功（None=无判定钩子）
+        "success": None if success is None else bool(success),
+        "table_z": round(float(spec.table_top_z), 4),
+        "workspace": {
+            k: [round(float(v[0]), 4), round(float(v[1]), 4)]
+            for k, v in spec.workspace.items()
+        },
     }

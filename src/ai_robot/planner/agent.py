@@ -148,6 +148,7 @@ class PlannerAgent:
         # 可视化页面模式：官方 success 与任意用户指令不对齐，不参与
         # （观测不带该字段、不做成功短路）；评测/官方任务保持 True
         official_success: bool = True,
+        obs_mode: str = "gt",
     ):
         self.log = log
         self.event_cb = event_cb
@@ -159,7 +160,7 @@ class PlannerAgent:
             int(stream_size[0]),
             int(stream_size[1]),
         )
-        self.vision = vision
+        self.vision = vision or (obs_mode == "image")
         self.obs_hz = max(1.0, float(obs_hz))
         self.vision_hz = max(0.1, float(vision_hz))
         self.vision_frames = max(1, int(vision_frames))
@@ -185,6 +186,7 @@ class PlannerAgent:
             self.success_fn = success_fn
             self._spec_obs = True
         self.official_success = official_success
+        self.obs_mode = obs_mode
         self.skill = PickPlaceSkill(
             self.ctrl, spec=self.spec, on_event=self._on_skill_event
         )
@@ -576,6 +578,7 @@ class PlannerAgent:
             self.ctrl,
             spec=(self.spec if self._spec_obs else None),
             success=(self._success_now() if self._spec_obs else None),
+            mode=self.obs_mode,
         )
         self._obs_seq += 1
         self.stream.publish(
@@ -622,9 +625,10 @@ class PlannerAgent:
         history: list[dict],
         round_no: int,
         in_progress: dict | None = None,
+        mode: str = "gt",
     ) -> str:
         lines: list[str] = []
-        if initial_blocks is not None:
+        if initial_blocks is not None and mode != "image":
             lines.append(
                 "任务开始时各方块位置: "
                 + json.dumps(initial_blocks, ensure_ascii=False)
@@ -636,11 +640,18 @@ class PlannerAgent:
                 after = h.get("blocks_after")
                 if after is None and h.get("cube_pos_after") is not None:
                     after = {"red_block": h.get("cube_pos_after")}
-                line = (
-                    f"- 第{h['round']}轮: {h.get('plan', '')} | "
-                    f"ops={ops_s} | 本轮status={h.get('status')} | "
-                    f"执行后方块位置={after}"
-                )
+                if mode == "image":
+                    # image 档：位置是特权信息，只留动作与结果反馈
+                    line = (
+                        f"- 第{h['round']}轮: {h.get('plan', '')} | "
+                        f"ops={ops_s} | 本轮status={h.get('status')}"
+                    )
+                else:
+                    line = (
+                        f"- 第{h['round']}轮: {h.get('plan', '')} | "
+                        f"ops={ops_s} | 本轮status={h.get('status')} | "
+                        f"执行后方块位置={after}"
+                    )
                 if h.get("error"):
                     line += f" | 失败原因={h['error']}"
                 if h.get("gripper_open") is not None:
@@ -1090,7 +1101,7 @@ class PlannerAgent:
             return
 
         context = self._build_context(
-            initial, history, round_no, in_progress
+            initial, history, round_no, in_progress, mode=self.obs_mode
         )
         t0 = time.perf_counter()
 

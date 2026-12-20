@@ -16,6 +16,7 @@ from ..sim.scene import (
     BIN_SPECS,
     BIN_WALL,
     BLOCK_SPECS,
+    DEFAULT_SPEC,
     TABLE_TOP_Z,
 )
 from ..sim.spec import SceneSpec
@@ -69,13 +70,24 @@ def build_observation(
     image_jpeg: bytes | None = None,
     spec: SceneSpec | None = None,
     success: bool | None = None,
+    mode: str = "gt",
 ) -> dict:
     """把当前仿真状态打包成给 LLM 的结构化观测（真值）。
 
     spec=None：原 M2 格式（红绿蓝方块 + 两箱，逐字不变）。
-    spec 非 None：按场景规格生成通用格式（objects.items / 
+    spec 非 None：按场景规格生成通用格式（objects.items /
     objects.receptacles / success），供 LIBERO 等新后端使用。
+
+    mode="image"（P4 image 档）：只暴露符号接口（合法物体/容器
+    名字清单）；位置、姿态、成功判定等特权信息一律不进观测，
+    物体在哪需模型从图像判断（OpenVLA 类口径）。
     """
+    if mode == "image":
+        s = spec if spec is not None else DEFAULT_SPEC
+        return {
+            "available_objects": list(s.objects.keys()),
+            "available_receptacles": list(s.receptacles.keys()),
+        }
     if spec is not None:
         return _build_obs_spec(sim, ctrl, spec, success)
     model, data = sim.model, sim.data

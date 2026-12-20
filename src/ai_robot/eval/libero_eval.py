@@ -55,6 +55,7 @@ def run_trial(
     max_rounds: int = 20,
     reasoning_effort: str | None = None,
     use_llm: bool = True,
+    obs_mode: str = "gt",
     log=None,
 ) -> TrialResult:
     """跑单个试验：任务语言 → DeepSeek 多轮规划 → LIBERO 官方判定。
@@ -65,7 +66,10 @@ def run_trial(
     from ..libero.backend import LiberoBackend
     from ..libero.controller import LiberoController
     from ..planner.agent import PlannerAgent
-    from ..planner.deepseek import build_system_prompt
+    from ..planner.deepseek import (
+        build_image_system_prompt,
+        build_system_prompt,
+    )
 
     log = log or (lambda *a, **k: None)
     res = TrialResult(suite=suite_name, task=task_id, episode=episode)
@@ -84,9 +88,11 @@ def run_trial(
         )
         log(f"       receptacles={list(spec.receptacles)}")
 
+        image_mode = obs_mode == "image"
         agent = PlannerAgent(
             use_llm=use_llm,
-            vision=False,
+            vision=image_mode,
+            obs_mode=obs_mode,
             obs_hz=5.0,
             max_rounds=max_rounds,
             reasoning_effort=reasoning_effort,
@@ -94,7 +100,11 @@ def run_trial(
             controller=ctrl,
             spec=spec,
             success_fn=backend.check_success,
-            system_prompt=build_system_prompt(spec),
+            system_prompt=(
+                build_image_system_prompt(spec)
+                if image_mode
+                else build_system_prompt(spec)
+            ),
             log=log,
         )
         agent.run(
@@ -209,6 +219,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--max-rounds", type=int, default=20)
     p.add_argument("--reasoning", default=None)
     p.add_argument(
+        "--obs-mode",
+        choices=("gt", "image"),
+        default="gt",
+        help="观测口径：gt=结构化真值（P2/P3）；"
+        "image=俯视图+名字清单（P4，无位置特权信息）",
+    )
+    p.add_argument(
         "--mock", action="store_true", help="规则 mock（仅连通性）"
     )
     p.add_argument(
@@ -231,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
     if not tasks:
         p.error(f"任务选择 {args.tasks!r} 超出范围（共 {n_tasks} 个任务）")
     episodes = max(1, int(args.episodes))
-    mode = "mock" if args.mock else "gt+deepseek"
+    mode = "mock" if args.mock else f"{args.obs_mode}+deepseek"
     print(
         f"[eval] suite={args.suite} tasks={tasks} "
         f"episodes/task={episodes} mode={mode}"
@@ -249,6 +266,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_rounds=args.max_rounds,
                 reasoning_effort=args.reasoning,
                 use_llm=not args.mock,
+                obs_mode=args.obs_mode,
                 log=print if args.verbose else quiet,
             )
             results.append(r)
@@ -278,6 +296,7 @@ def main(argv: list[str] | None = None) -> int:
                     "episodes": episodes,
                     "max_rounds": args.max_rounds,
                     "reasoning": args.reasoning,
+                    "obs_mode": args.obs_mode,
                 },
                 "summary": summary,
                 "results": [r.as_dict() for r in results],

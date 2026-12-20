@@ -27,14 +27,36 @@ def bootstrap_gl() -> str:
         return f"unknown ({type(e).__name__}: {e})"
 
 
+def _relax_weights_only(torch) -> None:  # noqa: ANN001
+    """torch 2.6 起 ``torch.load`` 默认 ``weights_only=True``。
+
+    LIBERO 的 ``get_task_init_states`` 等第三方调用加载的 .pt 内含 numpy
+    对象（numpy 1.x 模块路径不在 torch 默认白名单），会抛 UnpicklingError
+    —— 装真 torch 前由 shim 加载（不检查）所以未暴露。这里 wrap 默认
+    ``weights_only=False``（这些文件来自本仓库/官方数据，可信）；
+    调用方显式传入的值优先（``setdefault`` 不覆盖）。
+    """
+    if getattr(torch, "_ai_robot_weights_only_relaxed", False):
+        return
+    orig_load = torch.load
+
+    def _load(*args, **kwargs):  # noqa: ANN001, ANN002
+        kwargs.setdefault("weights_only", False)
+        return orig_load(*args, **kwargs)
+
+    torch.load = _load
+    torch._ai_robot_weights_only_relaxed = True  # type: ignore[attr-defined]
+
+
 def ensure_torch() -> str:
     """保证 ``import torch`` 可用（真 torch 优先，否则装 shim）。"""
     try:
         import torch  # noqa: F401
-
-        return "real-torch"
     except ImportError:
         pass
+    else:
+        _relax_weights_only(torch)
+        return "real-torch"
 
     import io
     import pickle

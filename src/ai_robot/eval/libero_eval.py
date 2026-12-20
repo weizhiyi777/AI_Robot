@@ -42,9 +42,26 @@ class TrialResult:
     obs_seq: int = 0
     blocks: dict = dataclasses.field(default_factory=dict)
     error: str | None = None
+    #: 执行方式（P5-1）：hand=DeepSeek+手工技能 / vla=OpenVLA-OFT 端到端
+    exec_mode: str = "hand"
+    vla_steps: int = 0
+    vla_requeries: int = 0
 
     def as_dict(self) -> dict:
         return dataclasses.asdict(self)
+
+
+#: 进程级模型缓存（加载 ~20s + int8 显存 8.5GB，多个 trial 共享一份）
+_VLA_CACHE: dict = {}
+
+
+def _get_vla(quant: str = "8bit"):
+    """获取进程内共享的 OpenVLAOFT 实例（懒加载）。"""
+    if "inst" not in _VLA_CACHE:
+        from ..vla import OpenVLAOFT
+
+        _VLA_CACHE["inst"] = OpenVLAOFT(quant=quant)
+    return _VLA_CACHE["inst"]
 
 
 def run_trial(
@@ -56,13 +73,76 @@ def run_trial(
     reasoning_effort: str | None = None,
     use_llm: bool = True,
     obs_mode: str = "gt",
+    exec_mode: str = "hand",
+    vla_quant: str = "8bit",
     log=None,
 ) -> TrialResult:
-    """跑单个试验：任务语言 → DeepSeek 多轮规划 → LIBERO 官方判定。
+    """跑单个试验，返回结果。
+
+    - ``exec_mode="hand"``（默认）：DeepSeek 多轮规划 + 手工技能（P1-P4）
+    - ``exec_mode="vla"``：OpenVLA-OFT 端到端执行（P5-1，无 LLM 规划）
 
     log: 过程日志回调（默认静默）；传 ``print`` 可看全量 L1/L2 日志。
     每次试验用全新的 backend/agent（线程与任务状态隔离）。
     """
+    from ..libero.backend import LiberoBackend
+
+    log = log or (lambda *a, **k: None)
+    res = TrialResult(
+        suite=suite_name, task=task_id, episode=episode,
+        exec_mode=exec_mode,
+    )
+    backend_holder: list = [None]  # try 外持有，保证异常也能 close
+    t0 = time.perf_counter()
+    try:
+        if exec_mode == "vla":
+            # P5-1：VLA 端到端。图像须 256x256（训练原始分辨率），
+            # 官方 num_steps_wait/max_steps 口径见 VlaSkill。
+            from ..skills.vla_skill import VlaSkill
+
+            backend = LiberoBackend(
+                suite_name, task_id, episode, width=256, height=256
+            )
+            backend_holder[0] = backend
+            res.instruction = backend.instruction
+            log(f"[task] {backend.name}")
+            log(f"[goal] {res.instruction}")
+            skill = VlaSkill(
+                backend, _get_vla(vla_quant), log=log
+            )
+            stats = skill.run(res.instruction)
+            res.success = bool(stats["success"])
+            res.vla_steps = int(stats["steps"])
+            res.vla_requeries = int(stats["requeries"])
+            res.sim_time = float(stats.get("sim_time") or 0.0)
+        else:
+            _run_hand_trial(res, backend_holder, log, {
+                "max_rounds": max_rounds,
+                "reasoning_effort": reasoning_effort,
+                "use_llm": use_llm,
+                "obs_mode": obs_mode,
+            })
+    except Exception as e:  # noqa: BLE001
+        res.error = f"{type(e).__name__}: {e}"
+        log(f"[eval] trial 异常: {res.error}")
+    finally:
+        res.wall_s = round(time.perf_counter() - t0, 1)
+        backend = backend_holder[0]
+        if backend is not None:
+            try:
+                backend.close()
+            except Exception:  # noqa: BLE001
+                pass
+    return res
+
+
+def _run_hand_trial(
+    res: TrialResult,
+    backend_holder: list,
+    log,
+    opts: dict,
+) -> None:
+    """P1-P4 主线：DeepSeek 规划 + 手工技能（原 run_trial 主体）。"""
     from ..libero.backend import LiberoBackend
     from ..libero.controller import LiberoController
     from ..planner.agent import PlannerAgent
@@ -71,67 +151,53 @@ def run_trial(
         build_system_prompt,
     )
 
-    log = log or (lambda *a, **k: None)
-    res = TrialResult(suite=suite_name, task=task_id, episode=episode)
-    backend = None
-    t0 = time.perf_counter()
-    try:
-        backend = LiberoBackend(suite_name, task_id, episode)
-        ctrl = LiberoController(backend)
-        spec = backend.spec
-        res.instruction = backend.instruction
-        log(f"[task] {backend.name}")
-        log(f"[goal] {res.instruction}")
-        log(
-            f"[spec] table_z={spec.table_top_z:.3f} "
-            f"objects={list(spec.objects)}"
-        )
-        log(f"       receptacles={list(spec.receptacles)}")
+    obs_mode = opts["obs_mode"]
+    backend = LiberoBackend(res.suite, res.task, res.episode)
+    backend_holder[0] = backend
+    ctrl = LiberoController(backend)
+    spec = backend.spec
+    res.instruction = backend.instruction
+    log(f"[task] {backend.name}")
+    log(f"[goal] {res.instruction}")
+    log(
+        f"[spec] table_z={spec.table_top_z:.3f} "
+        f"objects={list(spec.objects)}"
+    )
+    log(f"       receptacles={list(spec.receptacles)}")
 
-        image_mode = obs_mode == "image"
-        agent = PlannerAgent(
-            use_llm=use_llm,
-            vision=image_mode,
-            obs_mode=obs_mode,
-            obs_hz=5.0,
-            max_rounds=max_rounds,
-            reasoning_effort=reasoning_effort,
-            backend=backend,
-            controller=ctrl,
-            spec=spec,
-            success_fn=backend.check_success,
-            system_prompt=(
-                build_image_system_prompt(spec)
-                if image_mode
-                else build_system_prompt(spec)
-            ),
-            log=log,
-        )
-        agent.run(
-            interactive=False,
-            initial_cmd=res.instruction,
-            initial_intent="command",
-        )
-        res.success = backend.check_success()
-        stats = agent.summary()
-        res.rounds = int(stats.get("rounds") or 0)
-        res.obs_seq = int(stats.get("obs_seq") or 0)
-        res.sim_time = float(stats.get("sim_time") or 0.0)
-        res.blocks = dict(stats.get("blocks") or {})
-        metrics = (agent.stats().get("metrics") or {})
-        res.plans = int(metrics.get("plans") or 0)
-        res.tokens = int(metrics.get("tokens_total") or 0)
-    except Exception as e:  # noqa: BLE001
-        res.error = f"{type(e).__name__}: {e}"
-        log(f"[eval] trial 异常: {res.error}")
-    finally:
-        res.wall_s = round(time.perf_counter() - t0, 1)
-        if backend is not None:
-            try:
-                backend.close()
-            except Exception:  # noqa: BLE001
-                pass
-    return res
+    image_mode = obs_mode == "image"
+    agent = PlannerAgent(
+        use_llm=opts["use_llm"],
+        vision=image_mode,
+        obs_mode=obs_mode,
+        obs_hz=5.0,
+        max_rounds=opts["max_rounds"],
+        reasoning_effort=opts["reasoning_effort"],
+        backend=backend,
+        controller=ctrl,
+        spec=spec,
+        success_fn=backend.check_success,
+        system_prompt=(
+            build_image_system_prompt(spec)
+            if image_mode
+            else build_system_prompt(spec)
+        ),
+        log=log,
+    )
+    agent.run(
+        interactive=False,
+        initial_cmd=res.instruction,
+        initial_intent="command",
+    )
+    res.success = backend.check_success()
+    stats = agent.summary()
+    res.rounds = int(stats.get("rounds") or 0)
+    res.obs_seq = int(stats.get("obs_seq") or 0)
+    res.sim_time = float(stats.get("sim_time") or 0.0)
+    res.blocks = dict(stats.get("blocks") or {})
+    metrics = (agent.stats().get("metrics") or {})
+    res.plans = int(metrics.get("plans") or 0)
+    res.tokens = int(metrics.get("tokens_total") or 0)
 
 
 def parse_tasks(spec: str, n_tasks: int) -> list[int]:
@@ -184,10 +250,13 @@ def report_text(results: list[TrialResult], summary: dict) -> str:
     ]
     for r in results:
         err = f"  ERROR={r.error}" if r.error else ""
+        extra = ""
+        if r.exec_mode == "vla":
+            extra = f" vla_steps={r.vla_steps}"
         lines.append(
             f"{r.task:>5} {r.episode:>4} {str(r.success):>6} "
             f"{r.rounds:>7} {r.wall_s:>8.1f} {r.tokens:>6}  "
-            f"{r.instruction[:58]}{err}"
+            f"{r.instruction[:58]}{extra}{err}"
         )
     lines.append(
         f"总计: {summary['success']}/{summary['n']} = "
@@ -223,7 +292,21 @@ def main(argv: list[str] | None = None) -> int:
         choices=("gt", "image"),
         default="gt",
         help="观测口径：gt=结构化真值（P2/P3）；"
-        "image=俯视图+名字清单（P4，无位置特权信息）",
+        "image=俯视图+名字清单（P4，无位置特权信息）；"
+        "仅 hand 档生效",
+    )
+    p.add_argument(
+        "--exec-mode",
+        choices=("hand", "vla"),
+        default="hand",
+        help="执行方式：hand=DeepSeek+手工技能（P1-P4）；"
+        "vla=OpenVLA-OFT 端到端（P5-1，忽略 --obs-mode）",
+    )
+    p.add_argument(
+        "--vla-quant",
+        choices=("8bit", "4bit"),
+        default="8bit",
+        help="VLA 权重量化（exec-mode=vla 时生效）",
     )
     p.add_argument(
         "--mock", action="store_true", help="规则 mock（仅连通性）"
@@ -248,7 +331,10 @@ def main(argv: list[str] | None = None) -> int:
     if not tasks:
         p.error(f"任务选择 {args.tasks!r} 超出范围（共 {n_tasks} 个任务）")
     episodes = max(1, int(args.episodes))
-    mode = "mock" if args.mock else f"{args.obs_mode}+deepseek"
+    if args.exec_mode == "vla":
+        mode = f"vla+openvla-oft-{args.vla_quant}"
+    else:
+        mode = "mock" if args.mock else f"{args.obs_mode}+deepseek"
     print(
         f"[eval] suite={args.suite} tasks={tasks} "
         f"episodes/task={episodes} mode={mode}"
@@ -267,6 +353,8 @@ def main(argv: list[str] | None = None) -> int:
                 reasoning_effort=args.reasoning,
                 use_llm=not args.mock,
                 obs_mode=args.obs_mode,
+                exec_mode=args.exec_mode,
+                vla_quant=args.vla_quant,
                 log=print if args.verbose else quiet,
             )
             results.append(r)
@@ -297,6 +385,8 @@ def main(argv: list[str] | None = None) -> int:
                     "max_rounds": args.max_rounds,
                     "reasoning": args.reasoning,
                     "obs_mode": args.obs_mode,
+                    "exec_mode": args.exec_mode,
+                    "vla_quant": args.vla_quant,
                 },
                 "summary": summary,
                 "results": [r.as_dict() for r in results],

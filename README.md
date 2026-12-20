@@ -130,6 +130,29 @@ python -m ai_robot.server --cmd "把方块放进箱子"
 #       （参数/协议见 docs/render-client-protocol.md）
 ```
 
+## LIBERO 评测（P0–P2 已完成，P3 待做）
+
+在标准 benchmark [LIBERO](https://libero-project.github.io/) 上评测 L2/L3 决策层。**独立 venv**（LIBERO 锁 robosuite 1.4.x + mujoco 3.2.3，与主环境的 mujoco 4.2.0 冲突，互不污染）：
+
+```bash
+# P0：一键安装（py3.10 venv + LIBERO 克隆 + torch shim，幂等可重跑）
+./scripts/setup_libero_env.sh
+
+# P1：脚本化验收（计划硬编码，验证 L0/L1 技能在 LIBERO 上能抓放）
+.venv-libero/bin/python -m ai_robot.libero.scripted --suite libero_spatial --task 0
+
+# P2：接 DeepSeek 端到端（任务语言来自 bddl，L2/L3 现场规划，官方判定）
+.venv-libero/bin/python -m ai_robot.libero.llm_run --suite libero_spatial --task 0 --max-rounds 20
+# 退出码 0=官方 check_success 成功；--mock 仅验证连通性（规则不认 LIBERO 场景）
+```
+
+当前状态（`libero_spatial` 前 5 任务）：**P1 脚本化 4/5，P2 DeepSeek 端到端 4/5**（task 4 “柜子顶层”为已知限制：受限空间抓取，`grasp_z` 按桌面假设）；M0–M4 回归不受影响。关键实现：
+
+- `src/ai_robot/libero/`：compat（EGL/torch shim）/ bddl（任务语义）/ backend（SimBackend 实现，SceneSpec 由 bddl+真值生成）/ controller（L1 实现）/ scripted（P1）/ llm_run（P2）
+- `SceneSpec`（`sim/spec.py`）：场景规格驱动名称解析、限幅、抓取/释放高度；缺省 = 原 M2 场景，现有行为不变
+- 宽物体（碗/盘 > 夹爪开口 0.08m）自动边缘捏取（`grasp_offset`），放置时反向补偿（LIBERO 的 On 谓词要求水平偏差 <0.03m）
+- **口径**：当前观测为真值（GT-obs，privileged info），不能与 OpenVLA 等纯视觉方法直接对比；P3 报告将分 GT / vla / image 三档
+
 ## 换机器 / 云服务器部署
 
 项目**不强制需要 GPU**：MuJoCo 用 CPU 跑物理，离屏渲染无 GPU 时走 Mesa（EGL/OSMesa）软件回退；有 NVIDIA 设备时可用项目脚本启用 GPU 离屏渲染（1280×960 双路推流从 4 FPS 提升到 15 FPS）。换机器时注意：

@@ -155,11 +155,24 @@ def main(argv: list[str] | None = None) -> int:
             if key.startswith(("http://", "https://", "file://")):
                 continue
             pth = Path(key)
-            # 实体查找：先按 <prefix>/<key>（编译时的真实相对路径），再按 key
+            # 实体查找：相对 key 先按 <prefix>/<key>（编译时真实相对路径），
+            # 再按 key；绝对 key 直接用（robosuite 会把部分纹理写成绝对路径）。
             rel = f"{prefix}/{key}".lstrip("/") if prefix else key
             src: Path | None = None
-            if pth.is_absolute() and pth.is_file():
-                src = pth
+            if pth.is_absolute():
+                if pth.is_file():
+                    src = pth
+                else:
+                    src = _find_asset(key, roots)
+                if src is not None:
+                    # 绝对 key：导出目录内改用相对某个资产根的路径
+                    rel = src.name
+                    for root in roots:
+                        try:
+                            rel = str(src.relative_to(root))
+                            break
+                        except ValueError:
+                            continue
             else:
                 for candidate in (rel, key):
                     src = _find_asset(candidate, roots)
@@ -170,6 +183,8 @@ def main(argv: list[str] | None = None) -> int:
                 missing.append(key)
                 continue
             dst = out / rel
+            if src.resolve() == dst.resolve():
+                continue  # 已在导出目录内
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
             copied += 1

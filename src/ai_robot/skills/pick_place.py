@@ -153,12 +153,16 @@ class PickPlaceSkill:
             if not c.move_to_pose(target, quat) and not c.move_to_pose(
                 target, quat, rot_tol=0.12, pos_tol=0.02
             ):
-                # 贴地目标：OSC 低 z 区旋转/位置精度受限，放宽容差再试一次
-                #（仅原失败路径触发，成功路径行为逐字不变）
-                self.last_error = (
-                    "move_to(抓取点下降)未达容差（可能碰撞/限位/贴地）"
-                )
-                return False
+                # 下降受阻（碰壁/贴地）：若卡住的位置手指已覆盖物体
+                # 高度范围，就继续闭合（真夹不住会被下方 cube_z 校验拦住），
+                # 否则报不可达。
+                tcp, _ = c.tcp_pose()
+                finger_mid = float(tcp[2]) - 0.02
+                if abs(finger_mid - float(cube[2])) > 0.045:
+                    self.last_error = (
+                        "move_to(抓取点下降)未达容差（可能碰撞/限位/贴地）"
+                    )
+                    return False
         self.on_event("pick_descend")
         c.set_gripper(0.0)
         c.wait(PICK_SETTLE_WAIT)

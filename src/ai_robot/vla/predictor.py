@@ -102,10 +102,15 @@ def normalize_proprio(proprio: np.ndarray, stats: dict) -> np.ndarray:
 
 
 def _load_sd(path: Path) -> dict:
-    """加载组件 checkpoint（剥 DDP ``module.`` 前缀）。"""
+    """加载组件 checkpoint（剥 DDP ``module.`` 前缀）。
+
+    ``weights_only=False``：官方 action_head/proprio_projector .pt 内含
+    numpy 对象，numpy 1.x 的模块路径不在 torch 默认白名单（numpy 2.x 才在），
+    checkpoint 来自 ModelScope 官方搬运，可信任。
+    """
     import torch
 
-    sd = torch.load(str(path), map_location="cpu", weights_only=True)
+    sd = torch.load(str(path), map_location="cpu", weights_only=False)
     if isinstance(sd, dict) and "state_dict" in sd:
         sd = sd["state_dict"]
     return {

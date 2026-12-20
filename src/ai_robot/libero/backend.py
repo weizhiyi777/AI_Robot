@@ -326,6 +326,11 @@ def build_spec(backend: LiberoBackend) -> SceneSpec:
     table_top_z = _table_top_z(backend)
 
     objects: dict[str, ObjectSpec] = {}
+    # 地面等无桌面场景（支撑面远低于常规桌面）：
+    # - grasp_z 按物体实际高度（max(中心+5mm, 0.047)：0.047=实测 TCP 贴地下限，
+    #   扁物体也要让手指咬住至少 2cm）
+    # - 禁用边缘捏取（捏取假设容器有腔可入；实心罐/盒会用手指压住顶）
+    ground = table_top_z < 0.3
     for name in bddl.objects:
         body = _find_body(backend, name)
         width = _object_width(backend, body or name)
@@ -333,6 +338,11 @@ def build_spec(backend: LiberoBackend) -> SceneSpec:
         # 需沿手指分离轴偏移做“边缘捏取”（一指在腔内、一指在外壁）。
         # 实测偏移 = width/2 - 0.012 可靠。
         grasp_offset = max(0.0, width / 2.0 - 0.012) if width > 0.07 else 0.0
+        gz: float | None = None
+        if ground:
+            grasp_offset = 0.0
+            pos = backend.get_body_pos(body or name)
+            gz = round(max(float(pos[2]) + 0.005, 0.047), 4)
         objects[name] = ObjectSpec(
             name=name,
             body=body or name,
@@ -340,6 +350,7 @@ def build_spec(backend: LiberoBackend) -> SceneSpec:
             grasp_dz=DEFAULT_GRASP_DZ,
             grasp_offset=round(grasp_offset, 4),
             size=round(width, 4),
+            grasp_z=gz,
         )
 
     receptacles: dict[str, ReceptacleSpec] = {}

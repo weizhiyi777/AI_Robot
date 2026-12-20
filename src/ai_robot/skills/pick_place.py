@@ -145,6 +145,11 @@ class PickPlaceSkill:
                 )
                 return False
             self.on_event("pick_above_cube")
+            if getattr(obj_spec, "grasp_z", None) is not None:
+                # 地面场景（物体带绝对 grasp_z）：approach 是 blend 进圈即返
+                # （带残速），直接下降会 xy 漂移刮到物体顶；停稳再降。
+                # 桌面路径（grasp_z=None）不进此分支，行为逐字不变。
+                c.wait(0.2)
             if not c.move_to_pose(target, quat) and not c.move_to_pose(
                 target, quat, rot_tol=0.12, pos_tol=0.02
             ):

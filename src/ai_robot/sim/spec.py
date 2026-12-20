@@ -32,6 +32,9 @@ class ObjectSpec:
     grasp_dz: float = 0.02  # 抓取时 TCP 相对桌面的高度偏移
     grasp_offset: float = 0.0  # 捏取偏移：沿手指分离轴的水平偏移（宽物体用）
     size: float = 0.04  # 特征尺寸（用于"已夹持"等粗判）
+    # 绝对抓取高度（地面等无桌面场景按物体实际高度设定）；
+    # None = 走 table_top_z + grasp_dz（桌面路径不变）
+    grasp_z: float | None = None
 
 
 @dataclass(frozen=True)
@@ -128,7 +131,10 @@ class SceneSpec:
     # ---- 高度（技能层用） ----------------------------------------
     def grasp_z(self, value: str | None = None) -> float:
         """抓取时 TCP 的目标高度。"""
-        return self.table_top_z + self.object_spec(value).grasp_dz
+        o = self.object_spec(value)
+        if o.grasp_z is not None:
+            return float(o.grasp_z)
+        return self.table_top_z + o.grasp_dz
 
     def approach_z(self, value: str | None = None) -> float:
         """抓取前的悬停高度。"""

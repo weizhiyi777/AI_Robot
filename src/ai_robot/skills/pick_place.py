@@ -145,9 +145,13 @@ class PickPlaceSkill:
                 )
                 return False
             self.on_event("pick_above_cube")
-            if not c.move_to_pose(target, quat):
+            if not c.move_to_pose(target, quat) and not c.move_to_pose(
+                target, quat, rot_tol=0.12, pos_tol=0.02
+            ):
+                # 贴地目标：OSC 低 z 区旋转/位置精度受限，放宽容差再试一次
+                #（仅原失败路径触发，成功路径行为逐字不变）
                 self.last_error = (
-                    "move_to(抓取点下降)未达容差（可能碰撞/限位）"
+                    "move_to(抓取点下降)未达容差（可能碰撞/限位/贴地）"
                 )
                 return False
         self.on_event("pick_descend")
@@ -234,7 +238,10 @@ class PickPlaceSkill:
             )
             return False
         self.on_event("place_above_bin")
-        if not c.move_to_pose(release, quat):
+        if not c.move_to_pose(release, quat) and not c.move_to_pose(
+            release, quat, rot_tol=0.12, pos_tol=0.02
+        ):
+            # 低矮释放点（如地面场景）同贴地抓取：放宽容差重试一次
             self.last_error = "move_to(释放点下降)未达容差（可能碰撞/限位）"
             return False
         self.on_event("place_descend")

@@ -269,7 +269,7 @@ def _table_top_z(backend: LiberoBackend) -> float:
     # 无桌面场景（如 LIBERO_Floor_Manipulation：物体直接在地面）：
     # 回落 0.90 会让 grasp/approach 目标飞到半空且超出地面机器人的臂展
     # （实测 move_to(物体上方) 必败）。用任务物体静止高度的中位数
-    # 近似“支撑面 + 半高”， grasp_z ≈ 物体中心高度。
+    # 近似“支撑面 + 半高”（留 1.5cm 给指尖：贴地时 TCP 实际下限 ~5cm）。
     zs: list[float] = []
     for name in backend.bddl.objects:
         body = _find_body(backend, name)
@@ -278,7 +278,7 @@ def _table_top_z(backend: LiberoBackend) -> float:
             if abs(z) > 1e-6:
                 zs.append(z)
     if zs:
-        return max(0.0, float(np.median(zs)) - 0.03)
+        return max(0.0, float(np.median(zs)) - 0.015)
     return 0.90
 
 

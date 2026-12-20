@@ -7,21 +7,14 @@ import threading
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..sim.scene import (
-    TABLE_TOP_Z,
-    resolve_bin_name,
-    resolve_block_name,
-)
+from ..sim.scene import DEFAULT_SPEC
+from ..sim.spec import SceneSpec
 
 # 流式计划哨兵：模型输出结束（无更多 op）
 STREAM_END = object()
 
-# 工作空间安全范围（超出则限幅）
-WORKSPACE = {
-    "x": (0.28, 0.82),
-    "y": (-0.42, 0.42),
-    "z": (TABLE_TOP_Z + 0.008, 0.72),
-}
+# 工作空间安全范围（超出则限幅；定义已归一到 SceneSpec，这里保留模块级名字兼容）
+WORKSPACE = DEFAULT_SPEC.workspace
 
 SKILL_OPS = {"pick", "place", "pick_and_place", "home", "flip"}
 
@@ -87,8 +80,12 @@ def _r(v: float, n: int = 4) -> float:
     return round(float(v), n)
 
 
-def validate_op(item: Any, i: int) -> dict:
-    """校验并规范化单个 op（流式/整包校验共用）。"""
+def validate_op(item: Any, i: int, spec: SceneSpec | None = None) -> dict:
+    """校验并规范化单个 op（流式/整包校验共用）。
+
+    spec: 场景规格，决定名称解析与工作空间限幅；缺省为原 M2 场景。
+    """
+    spec = spec or DEFAULT_SPEC
     if not isinstance(item, dict):
         raise PlanError(f"chunk[{i}] 必须是对象")
     op = str(item.get("op") or item.get("skill") or "").strip()
@@ -101,14 +98,14 @@ def validate_op(item: Any, i: int) -> dict:
             if "object" in item or "block" in item:
                 raw = item.get("object", item.get("block"))
                 try:
-                    out["object"] = resolve_block_name(raw)
+                    out["object"] = spec.resolve_object(raw)
                 except ValueError as e:
                     raise PlanError(f"chunk[{i}] {e}") from e
         if op in ("place", "pick_and_place"):
             if "bin" in item or "target" in item:
                 raw = item.get("bin", item.get("target"))
                 try:
-                    out["bin"] = resolve_bin_name(raw)
+                    out["bin"] = spec.resolve_receptacle(raw)
                 except ValueError as e:
                     raise PlanError(f"chunk[{i}] {e}") from e
         return out
@@ -118,9 +115,9 @@ def validate_op(item: Any, i: int) -> dict:
         if not (isinstance(pos, (list, tuple)) and len(pos) == 3):
             raise PlanError(f"chunk[{i}] move_to 需要 pos=[x,y,z]")
         x, y, z = (float(v) for v in pos)
-        cx = _clamp(x, *WORKSPACE["x"])
-        cy = _clamp(y, *WORKSPACE["y"])
-        cz = _clamp(z, *WORKSPACE["z"])
+        cx = _clamp(x, *spec.workspace["x"])
+        cy = _clamp(y, *spec.workspace["y"])
+        cz = _clamp(z, *spec.workspace["z"])
         new_op: dict[str, Any] = {
             "op": "move_to",
             "pos": [_r(cx), _r(cy), _r(cz)],
@@ -165,6 +162,7 @@ def validate_plan(
     instruction: str = "",
     *,
     max_ops: int = 20,
+    spec: SceneSpec | None = None,
 ) -> Plan:
     """校验 LLM 输出的 JSON 并转换为安全的 Plan。"""
     if not isinstance(data, dict):
@@ -183,7 +181,7 @@ def validate_plan(
     if status not in ("in_progress", "done"):
         status = "in_progress"
 
-    ops = [validate_op(item, i) for i, item in enumerate(chunk)]
+    ops = [validate_op(item, i, spec) for i, item in enumerate(chunk)]
 
     return Plan(
         instruction=instruction,

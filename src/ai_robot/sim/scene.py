@@ -21,6 +21,7 @@ import mujoco
 import numpy as np
 
 from .env import DEFAULT_SCENE
+from .spec import ObjectSpec, ReceptacleSpec, SceneSpec
 
 # 桌面参数
 TABLE_POS = (0.57, 0.0, 0.20)
@@ -161,6 +162,67 @@ def block_xy(value=None) -> tuple[float, float]:
 
 def bin_center_xy(value=None) -> tuple[float, float]:
     return BIN_SPECS[resolve_bin_name(value)]["xy"]
+
+
+# ---------------------------------------------------------------------------
+# 场景规格：把上面的常量打包成后端无关的 SceneSpec，供 schema 校验与技能层使用。
+# 默认值即原场景，不传 spec 时行为与引入 SceneSpec 之前完全一致。
+# ---------------------------------------------------------------------------
+
+# 工作空间安全范围（超出则限幅；原定义在 planner/schema.py，现归一到场景）
+WORKSPACE = {
+    "x": (0.28, 0.82),
+    "y": (-0.42, 0.42),
+    "z": (TABLE_TOP_Z + 0.008, 0.72),
+}
+
+# 释放高度相对箱沿的偏移（原 PLACE_Z = TABLE_TOP_Z + 0.09，箱沿 = +0.05）
+PLACE_DZ = 0.04
+# 抓取前悬停高度（与 pick_place.APPROACH_DZ 保持一致）
+APPROACH_DZ_DEFAULT = 0.10
+
+
+def _build_default_spec() -> SceneSpec:
+    objects = {
+        name: ObjectSpec(
+            name=name,
+            body=spec["body"],
+            label=spec.get("label", ""),
+            grasp_dz=CUBE_HALF,  # 抓取时 TCP 在方块中心高度
+            size=CUBE_HALF * 2,
+        )
+        for name, spec in BLOCK_SPECS.items()
+    }
+    receptacles = {
+        name: ReceptacleSpec(
+            name=name,
+            label=spec.get("label", ""),
+            center=tuple(spec["xy"]),  # type: ignore[arg-type]
+            top_z=TABLE_TOP_Z + BIN_HEIGHT,  # 箱沿
+            inner=BIN_HALF - BIN_WALL,
+            z_lo=TABLE_TOP_Z,
+            z_hi=TABLE_TOP_Z + 0.12,
+            place_dz=PLACE_DZ,
+        )
+        for name, spec in BIN_SPECS.items()
+    }
+    return SceneSpec(
+        name="m2_tabletop",
+        table_top_z=TABLE_TOP_Z,
+        objects=objects,
+        receptacles=receptacles,
+        workspace=dict(WORKSPACE),
+        default_object=DEFAULT_BLOCK,
+        default_receptacle=DEFAULT_BIN,
+        lift_dz=0.20,
+        approach_dz=APPROACH_DZ_DEFAULT,
+        object_aliases=dict(BLOCK_ALIASES),
+        receptacle_aliases=dict(BIN_ALIASES),
+    )
+
+
+DEFAULT_SPEC: SceneSpec = _build_default_spec()
+
 
 
 def look_at_quat(

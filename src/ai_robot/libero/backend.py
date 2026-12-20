@@ -1,0 +1,387 @@
+"""LIBERO 后端：包装 ``OffScreenRenderEnv``，实现本项目 SimBackend 约定。
+
+对齐 ``sim/env.PandaSim`` 的常用接口，使 L1 技能层（``PickPlaceSkill``）
+可以无改动地跑在 LIBERO 上：
+
+    reset / step / render / get_body_pos / get_state / set_shadows / close
+    data.time / spec / check_success / instruction
+
+场景规格 ``SceneSpec`` 由 bddl（语义）+ 仿真真值（几何）共同生成。
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from PIL import Image
+
+from ..sim.spec import ObjectSpec, ReceptacleSpec, SceneSpec
+from . import compat
+from .bddl import BddlTask
+
+# 我们的相机名 -> LIBERO 相机名
+CAMERA_MAP = {"front": "agentview", "wrist": "robot0_eye_in_hand"}
+
+# 抓取时 TCP 相对桌面的高度（Panda 的 grip site 在指尖，0.03 可夹住碗壁）
+DEFAULT_GRASP_DZ = 0.03
+# 释放时 TCP 相对目标上表面的高度
+DEFAULT_PLACE_DZ = 0.04
+# 名字里带这些词的可抓物体同时作为“可放置目标”（盘子、篮子…）
+RECEPTACLE_KEYWORDS = (
+    "plate",
+    "basket",
+    "bin",
+    "tray",
+    "bowl",
+    "ramekin",
+    "pot",
+    "pan",
+    "box",
+    "stove",
+    "cabinet",
+    "drawer",
+)
+
+RECEPTACLE_ALIASES = {
+    "table": "table",
+    "maintable": "table",
+    "桌面": "table",
+    "桌子": "table",
+    "台面": "table",
+}
+
+
+class _BackendData:
+    """只读数据视图，对齐 ``PandaSim.data`` 的常用字段。"""
+
+    def __init__(self, backend: "LiberoBackend") -> None:
+        self._b = backend
+
+    @property
+    def time(self) -> float:
+        return self._b._t
+
+    @property
+    def qpos(self) -> np.ndarray:
+        return self._b.env.sim.data.qpos
+
+    @property
+    def qvel(self) -> np.ndarray:
+        return self._b.env.sim.data.qvel
+
+
+class LiberoBackend:
+    """LIBERO 场景后端。"""
+
+    def __init__(
+        self,
+        suite_name: str = "libero_spatial",
+        task_id: int = 0,
+        episode: int = 0,
+        *,
+        width: int = 128,
+        height: int = 128,
+        control_freq: float = 20.0,
+    ):
+        compat.bootstrap_gl()
+        compat.ensure_torch()
+
+        self.suite_name = suite_name
+        self.task_id = task_id
+        self.control_freq = float(control_freq)
+        self.width = width
+        self.height = height
+
+        self.suite = compat.load_suite(suite_name)
+        self.task = self.suite.get_task(task_id)
+        self.bddl_path = self.suite.get_task_bddl_file_path(task_id)
+        self.bddl = BddlTask.from_file(self.bddl_path)
+
+        self.env = compat.make_env(
+            self.bddl_path,
+            width=width,
+            height=height,
+            control_freq=control_freq,
+        )
+        self._body_ids: dict[str, int | None] = {}
+        self._t = 0.0
+        self._obs: dict = {}
+        self._render_shadows = True
+        self.spec: SceneSpec | None = None
+        self._episode = -1
+        self.reset(episode)
+
+    # ---- 语义信息 -------------------------------------------------
+    @property
+    def instruction(self) -> str:
+        """自然语言任务指令。"""
+        return self.bddl.language or getattr(self.task, "language", "")
+
+    @property
+    def name(self) -> str:
+        return getattr(self.task, "name", "")
+
+    # ---- 生命周期 -------------------------------------------------
+    def reset(self, episode: int | None = None):
+        """重置环境并加载指定初始状态；同时重建场景规格。"""
+        self.env.reset()
+        states = self.suite.get_task_init_states(self.task_id)
+        if episode is None:
+            episode = self._episode if self._episode >= 0 else 0
+        self._episode = int(episode) % len(states)
+        obs = self.env.set_init_state(states[self._episode])
+        self._obs = obs if isinstance(obs, dict) else {}
+        self._t = 0.0
+        self._body_ids.clear()
+        # 初始状态里的物体往往略高于桌面，先零动作让它们落稳，
+        # 否则按初始位姿生成的 receptacle 高度会偏高。
+        for _ in range(10):
+            self.step(np.zeros(7))
+        self._t = 0.0
+        self.spec = build_spec(self)
+        return self._obs
+
+    def step(self, action) -> dict:
+        """执行一个控制周期（1/control_freq 秒），返回最新观测。"""
+        obs, _reward, _done, _info = self.env.step(
+            np.asarray(action, dtype=float)
+        )
+        self._obs = obs if isinstance(obs, dict) else self._obs
+        self._t += 1.0 / self.control_freq
+        return self._obs
+
+    def close(self) -> None:
+        try:
+            self.env.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def __enter__(self) -> "LiberoBackend":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    # ---- 状态读取 -------------------------------------------------
+    @property
+    def obs(self) -> dict:
+        return self._obs
+
+    @property
+    def data(self) -> _BackendData:
+        return _BackendData(self)
+
+    def body_id(self, name: str) -> int | None:
+        if name in self._body_ids:
+            return self._body_ids[name]
+        model = self.env.sim.model
+        bid: int | None
+        try:
+            bid = model.body_name2id(name)
+        except Exception:  # noqa: BLE001
+            bid = None
+        if bid is None or bid < 0:
+            bid = None
+        self._body_ids[name] = bid
+        return bid
+
+    def get_body_pos(self, name: str) -> np.ndarray:
+        """读取 body 世界坐标；不存在时返回零向量（对齐 PandaSim）。"""
+        bid = self.body_id(name)
+        if bid is None:
+            return np.zeros(3)
+        return self.env.sim.data.body_xpos[bid].copy()
+
+    def get_state(self) -> dict:
+        sim_data = self.env.sim.data
+        return {
+            "time": float(self._t),
+            "qpos": sim_data.qpos.copy(),
+            "qvel": sim_data.qvel.copy(),
+            "ctrl": sim_data.ctrl.copy(),
+        }
+
+    def set_shadows(self, enabled: bool) -> None:
+        """robosuite 渲染无阴影开关，仅记录（保持接口一致）。"""
+        self._render_shadows = bool(enabled)
+
+    # ---- 渲染 -----------------------------------------------------
+    def render(
+        self, width: int = 640, height: int = 480, camera=None
+    ) -> np.ndarray:
+        """返回最近一帧相机画面（按需缩放）。
+
+        LIBERO 每步都会把相机帧放进 obs，因此直接复用，无需额外渲染。
+        """
+        key = CAMERA_MAP.get(str(camera), str(camera) if camera else "front")
+        img = self._obs.get(f"{key}_image")
+        if img is None:
+            raise KeyError(
+                f"没有相机 {camera!r}（可用: {sorted(CAMERA_MAP)}）"
+            )
+        img = np.asarray(img)
+        if (img.shape[1], img.shape[0]) != (width, height):
+            img = np.asarray(
+                Image.fromarray(img).resize((width, height), Image.BILINEAR)
+            )
+        return img
+
+    # ---- 评测 -----------------------------------------------------
+    def check_success(self) -> bool:
+        """LIBERO 官方成功判定。"""
+        return bool(self.env.check_success())
+
+
+# ---------------------------------------------------------------------------
+# 场景规格生成
+# ---------------------------------------------------------------------------
+
+
+def _table_top_z(backend: LiberoBackend) -> float:
+    """从 table 相关 body 的 geom 计算桌面高度（box 顶面）。"""
+    model, data = backend.env.sim.model, backend.env.sim.data
+    best: float | None = None
+    for i in range(model.nbody):
+        name = model.body_id2name(i)
+        if not name or "table" not in name:
+            continue
+        tops = []
+        for g in range(model.ngeom):
+            if model.geom_bodyid[g] != i:
+                continue
+            gz = float(data.geom_xpos[g][2])
+            if int(model.geom_type[g]) == 6:  # box
+                gz += float(model.geom_size[g][2])
+            tops.append(gz)
+        if tops:
+            cand = max(tops)
+            best = cand if best is None else max(best, cand)
+    return float(best) if best is not None else 0.90
+
+
+def _find_body(backend: LiberoBackend, obj: str) -> str | None:
+    """物体名 -> 仿真 body 名（LIBERO 约定优先 <name>_main，兜底模糊匹配）。"""
+    for cand in (f"{obj}_main", obj):
+        if backend.body_id(cand) is not None:
+            return cand
+    model = backend.env.sim.model
+    for i in range(model.nbody):
+        name = model.body_id2name(i)
+        if name and obj in name:
+            return name
+    return None
+
+
+def _object_width(backend: LiberoBackend, body: str) -> float:
+    """物体水平方向最大尺寸（判断是否需要边缘捏取）。"""
+    model, data = backend.env.sim.model, backend.env.sim.data
+    bid = backend.body_id(body)
+    if bid is None:
+        return 0.0
+    xs: list[float] = []
+    ys: list[float] = []
+    rbound = 0.0
+    for g in range(model.ngeom):
+        if model.geom_bodyid[g] != bid:
+            continue
+        t = int(model.geom_type[g])
+        p = np.asarray(data.geom_xpos[g], dtype=float)
+        s = np.asarray(model.geom_size[g], dtype=float)
+        if t == 6:  # box
+            xs += [p[0] - s[0], p[0] + s[0]]
+            ys += [p[1] - s[1], p[1] + s[1]]
+        else:
+            rbound = max(rbound, float(model.geom_rbound[g]))
+    if xs:
+        return float(max(max(xs) - min(xs), max(ys) - min(ys)))
+    return rbound * 1.4 if rbound else 0.0  # 无 box 时用包围半径估
+
+
+def build_spec(backend: LiberoBackend) -> SceneSpec:
+    """由 bddl 语义 + 仿真真值生成 SceneSpec。"""
+    bddl = backend.bddl
+    table_top_z = _table_top_z(backend)
+
+    objects: dict[str, ObjectSpec] = {}
+    for name in bddl.objects:
+        body = _find_body(backend, name)
+        width = _object_width(backend, body or name)
+        # 夹爪全开约 0.08m：明显更宽的物体（碗/盘）做不了中心抓取，
+        # 需沿手指分离轴偏移做“边缘捏取”（一指在腔内、一指在外壁）。
+        # 实测偏移 = width/2 - 0.012 可靠。
+        grasp_offset = max(0.0, width / 2.0 - 0.012) if width > 0.07 else 0.0
+        objects[name] = ObjectSpec(
+            name=name,
+            body=body or name,
+            label=name,
+            grasp_dz=DEFAULT_GRASP_DZ,
+            grasp_offset=round(grasp_offset, 4),
+            size=round(width, 4),
+        )
+
+    receptacles: dict[str, ReceptacleSpec] = {}
+
+    def _add(name: str, body: str, center, top_z: float, inner: float, *, label: str = "") -> None:
+        receptacles[name] = ReceptacleSpec(
+            name=name,
+            body=body,
+            label=label or name,
+            center=(float(center[0]), float(center[1])),
+            top_z=float(top_z),
+            inner=float(inner),
+            z_lo=table_top_z,
+            z_hi=float(top_z) + 0.12,
+            place_dz=DEFAULT_PLACE_DZ,
+        )
+
+    # 桌面本身也是合法放置目标
+    _add("table", "table", (0.0, 0.0), table_top_z, 0.30, label="桌面")
+
+    # 场景固定件（柜子、灶台…）
+    for name, typ in bddl.fixtures.items():
+        if typ == "table":
+            continue
+        body = _find_body(backend, name) or name
+        pos = backend.get_body_pos(body)
+        _add(name, body, pos[:2], float(pos[2]) + 0.05, 0.10, label=name)
+
+    # 目标对象（盘子等）以及名字像容器的可抓物体
+    candidates = set()
+    if bddl.goal_target:
+        candidates.add(bddl.goal_target)
+    for name in objects:
+        if any(k in name for k in RECEPTACLE_KEYWORDS):
+            candidates.add(name)
+    for name in sorted(candidates):
+        body = objects[name].body if name in objects else (_find_body(backend, name) or name)
+        pos = backend.get_body_pos(body)
+        if np.allclose(pos, 0.0):
+            continue
+        # 盘/碗类：上表面近似其 body 原点高度
+        _add(name, body, pos[:2], float(pos[2]) + 0.015, 0.07, label=name)
+
+    workspace = {
+        "x": (-0.50, 0.50),
+        "y": (-0.40, 0.40),
+        "z": (table_top_z + 0.008, 1.40),
+    }
+
+    default_object = bddl.goal_object or (
+        next(iter(objects)) if objects else ""
+    )
+    default_receptacle = bddl.goal_target or "table"
+
+    return SceneSpec(
+        name=f"{backend.suite_name}:{backend.task_id}",
+        table_top_z=table_top_z,
+        objects=objects,
+        receptacles=receptacles,
+        workspace=workspace,
+        default_object=default_object,
+        default_receptacle=default_receptacle
+        if default_receptacle in receptacles
+        else "table",
+        lift_dz=0.20,
+        approach_dz=0.10,
+        object_aliases={},
+        receptacle_aliases=dict(RECEPTACLE_ALIASES),
+    )

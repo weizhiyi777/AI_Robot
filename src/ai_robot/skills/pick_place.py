@@ -20,6 +20,7 @@ from ..sim.scene import (
     BLOCK_SPECS,
     DEFAULT_BIN,
     DEFAULT_BLOCK,
+    DEFAULT_SPEC,
     TABLE_TOP_Z,
     bin_center_xy,
     block_body_name,
@@ -27,6 +28,7 @@ from ..sim.scene import (
     resolve_bin_name,
     resolve_block_name,
 )
+from ..sim.spec import SceneSpec
 from .controller import SkillController
 from .ik import mat_to_quat, top_down_quat
 
@@ -45,24 +47,24 @@ def cube_in_bin(
     sim: PandaSim,
     block: str = DEFAULT_BLOCK,
     bin_name: str = DEFAULT_BIN,
+    *,
+    spec: SceneSpec | None = None,
 ) -> bool:
-    """判断指定方块是否落在指定目标箱内（默认红方块 / 蓝箱）。"""
-    block = resolve_block_name(block)
-    bin_name = resolve_bin_name(bin_name)
-    cube = sim.get_body_pos(block_body_name(block))
-    bx, by = bin_center_xy(bin_name)
-    inner = BIN_HALF - BIN_WALL
-    return bool(
-        abs(cube[0] - bx) < inner
-        and abs(cube[1] - by) < inner
-        and TABLE_TOP_Z < cube[2] < TABLE_TOP_Z + 0.12
-    )
+    """判断指定物体是否落在指定目标内/上（默认红方块 / 蓝箱）。"""
+    spec = spec or DEFAULT_SPEC
+    block = spec.resolve_object(block)
+    bin_name = spec.resolve_receptacle(bin_name)
+    cube = sim.get_body_pos(spec.object_body(block))
+    return spec.object_in_receptacle(cube, bin_name)
 
 
-def block_bin_name(sim: PandaSim, block: str) -> str | None:
-    """返回方块当前所在的目标箱名；不在任何箱内返回 None。"""
-    for bin_name in BIN_SPECS:
-        if cube_in_bin(sim, block=block, bin_name=bin_name):
+def block_bin_name(
+    sim: PandaSim, block: str = DEFAULT_BLOCK, *, spec: SceneSpec | None = None
+) -> str | None:
+    """返回物体当前所在的目标名；不在任何目标内返回 None。"""
+    spec = spec or DEFAULT_SPEC
+    for bin_name in spec.receptacles:
+        if cube_in_bin(sim, block=block, bin_name=bin_name, spec=spec):
             return bin_name
     return None
 
@@ -70,25 +72,50 @@ def block_bin_name(sim: PandaSim, block: str) -> str | None:
 class PickPlaceSkill:
     """抓放技能序列（每个阶段都是平滑运动，可被新目标打断重规划）。"""
 
-    def __init__(self, controller: SkillController, *, on_event=None):
+    def __init__(
+        self,
+        controller: SkillController,
+        *,
+        spec: SceneSpec | None = None,
+        on_event=None,
+    ):
         self.c = controller
+        # 优先用显式传入的 spec，其次用 controller 携带的（LIBERO 后端），
+        # 最后回落到原 M2 场景 —— 保证不传时行为与重构前一致。
+        self.spec = spec or getattr(controller, "spec", None) or DEFAULT_SPEC
         self.on_event = on_event or (lambda phase: None)
+        # 抓取时的撚取偏移（世界系 xy 向量）：宽物体挂在 TCP 一侧，
+        # 放置时需反向补偿，否则落点偏离目标中心（LIBERO 的 On 要求 <0.03m）。
+        self._held_offset = np.zeros(2)
 
     # ---- 抓取 -----------------------------------------------------
     def _pick_attempt(
         self, yaw: float, lift: bool, block: str = DEFAULT_BLOCK
     ) -> bool:
         c = self.c
-        block = resolve_block_name(block)
-        cube = c.sim.get_body_pos(block_body_name(block))
+        spec = self.spec
+        block = spec.resolve_object(block)
+        obj_spec = spec.object_spec(block)
+        cube = c.sim.get_body_pos(spec.object_body(block))
         quat = top_down_quat(yaw)
-        above_cube = cube + np.array([0.0, 0.0, APPROACH_DZ])
+        # 宽物体（如碗、盘）比夹爪开口宽，需沿手指分离轴偏移做“边缘捏取”：
+        # 一指伸进腔内、一指在外壁。yaw=0 时手指分离轴 = 世界 y。
+        off = float(getattr(obj_spec, "grasp_offset", 0.0) or 0.0)
+        if off:
+            dir_finger = np.array([-np.sin(yaw), np.cos(yaw)])
+            grasp_xy = cube[:2] + off * dir_finger
+        else:
+            grasp_xy = np.asarray(cube[:2], dtype=float)
+        self._last_grasp_offset = grasp_xy - np.asarray(cube[:2], dtype=float)
+        grasp_z = spec.grasp_z(block)
+        above_cube = np.array([grasp_xy[0], grasp_xy[1], spec.approach_z(block)])
+        target = np.array([grasp_xy[0], grasp_xy[1], grasp_z])
 
-        # 若刚在同一个方块处松开（例如连续搬运到 4 个方位），
-        # 夹爪已经包围方块：直接闭合重抓，跳过“抬到上方再下降”。
+        # 若刚在同一个物体处松开（例如连续搬运到 4 个方位），
+        # 夹爪已经包围物体：直接闭合重抓，跳过“抬到上方再下降”。
         tcp, _ = c.tcp_pose()
-        near_xy = float(np.linalg.norm(tcp[:2] - cube[:2])) < 0.03
-        near_z = cube[2] - 0.015 <= float(tcp[2]) <= cube[2] + 0.05
+        near_xy = float(np.linalg.norm(tcp[:2] - grasp_xy)) < 0.03
+        near_z = grasp_z - 0.015 <= float(tcp[2]) <= grasp_z + 0.05
         gripper_open = float(c.gripper.value) / 255.0
         already_at_cube = bool(
             near_xy and near_z and gripper_open > 0.35
@@ -105,7 +132,7 @@ class PickPlaceSkill:
             ):
                 return False
             self.on_event("pick_above_cube")
-            if not c.move_to_pose(cube, quat):
+            if not c.move_to_pose(target, quat):
                 return False
         self.on_event("pick_descend")
         c.set_gripper(0.0)
@@ -123,7 +150,7 @@ class PickPlaceSkill:
             ):
                 return False
             self.on_event("pick_lift")
-            cube_now = c.sim.get_body_pos(block_body_name(block))
+            cube_now = c.sim.get_body_pos(spec.object_body(block))
             if cube_now[2] < cube[2] + 0.03:
                 print(
                     f"[warn] 抓取 {block} 可能失败: cube_z={cube_now[2]:.3f} "
@@ -139,9 +166,12 @@ class PickPlaceSkill:
         lift: bool = True,
         block: str = DEFAULT_BLOCK,
     ) -> bool:
-        block = resolve_block_name(block)
+        block = self.spec.resolve_object(block)
         try:
             if self._pick_attempt(yaw, lift, block):
+                self._held_offset = np.asarray(
+                    getattr(self, "_last_grasp_offset", np.zeros(2)), dtype=float
+                ).copy()
                 return True
         except RuntimeError as e:
             print(f"[warn] pick {block} 尝试失败: {e}")
@@ -162,11 +192,15 @@ class PickPlaceSkill:
         self, *, yaw: float = 0.0, bin: str = DEFAULT_BIN
     ) -> bool:
         c = self.c
-        bin = resolve_bin_name(bin)
-        bx, by = bin_center_xy(bin)
+        spec = self.spec
+        bin = spec.resolve_receptacle(bin)
+        bx, by = spec.receptacle_center(bin)
+        # 反向补偿撚取偏移：物体中心 ≈ TCP - offset
+        bx = bx + float(self._held_offset[0])
+        by = by + float(self._held_offset[1])
         quat = top_down_quat(yaw)
-        above_bin = np.array([bx, by, LIFT_Z])
-        release = np.array([bx, by, PLACE_Z])
+        above_bin = np.array([bx, by, spec.lift_z()])
+        release = np.array([bx, by, spec.place_z(bin)])
 
         # 箱上方 -> 释放点 连续通过（进入容差圈即开始下降/释放）
         if not c.move_to_pose(
@@ -185,6 +219,7 @@ class PickPlaceSkill:
         c.set_gripper(1.0, wait=False)
         c.wait(PLACE_RELEASE_WAIT)
         self.on_event("place_open")
+        self._held_offset = np.zeros(2)  # 已释放，后续 place 视为无偏移
         if not c.move_to_pose(
             above_bin,
             quat,
@@ -205,19 +240,20 @@ class PickPlaceSkill:
         对无标记对称立方体，这相当于翻面/转向。
         """
         c = self.c
-        block = resolve_block_name(block)
-        cube = c.sim.get_body_pos(block_body_name(block))
+        spec = self.spec
+        block = spec.resolve_object(block)
+        cube = c.sim.get_body_pos(spec.object_body(block))
         tcp, R = c.tcp_pose()
         holding = bool(
             np.linalg.norm(cube - tcp) < 0.06
-            and float(cube[2]) > TABLE_TOP_Z + 0.06
+            and float(cube[2]) > spec.table_top_z + 0.06
         )
         if not holding:
             if not self.pick(yaw=yaw, block=block):
                 return False
             tcp, R = c.tcp_pose()
 
-        z = max(float(tcp[2]), LIFT_Z)
+        z = max(float(tcp[2]), spec.lift_z())
         pos = np.array([float(tcp[0]), float(tcp[1]), z])
         q_keep = mat_to_quat(R)
         Rz180 = np.diag([-1.0, -1.0, 1.0])
@@ -228,7 +264,7 @@ class PickPlaceSkill:
         self.on_event("flip_lift")
         if not c.move_to_pose(pos, q_flip):
             return False
-        cube_now = c.sim.get_body_pos(block_body_name(block))
+        cube_now = c.sim.get_body_pos(spec.object_body(block))
         if float(cube_now[2]) < z - 0.08:
             print(
                 f"[warn] 翻面后 {block} 未保持夹持: cube_z={cube_now[2]:.3f} "
@@ -246,8 +282,8 @@ class PickPlaceSkill:
         block: str = DEFAULT_BLOCK,
         bin: str = DEFAULT_BIN,
     ) -> bool:
-        block = resolve_block_name(block)
-        bin = resolve_bin_name(bin)
+        block = self.spec.resolve_object(block)
+        bin = self.spec.resolve_receptacle(bin)
         if not self.pick(yaw=yaw, block=block):
             return False
         return self.place(yaw=yaw, bin=bin)

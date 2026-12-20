@@ -232,7 +232,10 @@ class PickPlaceSkill:
         by = by + float(self._held_offset[1])
         quat = top_down_quat(yaw)
         above_bin = np.array([bx, by, spec.lift_z()])
-        release = np.array([bx, by, spec.place_z(bin)])
+        # 地面场景：夹持的长物体垂在手指下方，按普通 place_z 释放会
+        # 物体底先撞地/撞篮沿（实测卡在 z=0.14）；抬高 10cm 再松手。
+        rel_z = spec.place_z(bin) + (0.10 if getattr(spec, "ground", False) else 0.0)
+        release = np.array([bx, by, rel_z])
 
         # 箱上方 -> 释放点 连续通过（进入容差圈即开始下降/释放）
         if not c.move_to_pose(
@@ -254,6 +257,10 @@ class PickPlaceSkill:
             self.last_error = "move_to(释放点下降)未达容差（可能碰撞/限位）"
             return False
         self.on_event("place_descend")
+        if getattr(spec, "ground", False):
+            # 下降是进圈即返（带残速）：停稳再松手，保证落点精度
+            #（LIBERO 的 In region 水平容差仅 ~1cm）
+            c.wait(0.2)
         # 先让夹爪开始张开，短暂等待方块脱离后立刻抬升，
         # 手指继续张开与抬升同时进行（不再等完整张开 + 0.45s）。
         c.set_gripper(1.0, wait=False)

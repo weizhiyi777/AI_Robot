@@ -428,6 +428,7 @@ def build_spec(backend: LiberoBackend) -> SceneSpec:
         else "table",
         lift_dz=0.20,
         approach_dz=0.10,
+        ground=ground,
         object_aliases={},
         receptacle_aliases=dict(RECEPTACLE_ALIASES),
     )

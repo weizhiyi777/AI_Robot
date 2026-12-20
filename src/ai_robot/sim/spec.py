@@ -66,6 +66,7 @@ class SceneSpec:
     default_receptacle: str = ""
     lift_dz: float = 0.20  # 搬运高度相对桌面
     approach_dz: float = 0.10  # 抓取前在物体上方的高度
+    ground: bool = False  # 地面等无桌面场景（抓取/释放高度需额外补偿）
     object_aliases: dict[str, str] = field(default_factory=dict)
     receptacle_aliases: dict[str, str] = field(default_factory=dict)
 

@@ -171,8 +171,8 @@ def _build_obs_spec(
             "joint_pos": joint_pos,
         },
         "objects": {"items": items, "receptacles": receptacles},
-        # 后端官方判定：True=任务已成功（None=无判定钩子）
-        "success": None if success is None else bool(success),
+        # 后端官方判定：True=任务已成功；不适用（None）时不写该字段
+        **({"success": bool(success)} if success is not None else {}),
         "table_z": round(float(spec.table_top_z), 4),
         "workspace": {
             k: [round(float(v[0]), 4), round(float(v[1]), 4)]

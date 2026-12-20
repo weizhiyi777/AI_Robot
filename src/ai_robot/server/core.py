@@ -173,6 +173,8 @@ class AgentSession:
                 "spec": backend.spec,
                 "success_fn": backend.check_success,
                 "system_prompt": build_system_prompt(backend.spec),
+                # 页面可发任意指令：官方判定与指令不对齐，不参与
+                "official_success": False,
             }
             self._log(
                 f"[server] LIBERO 场景: {cfg.suite} task={cfg.task} "

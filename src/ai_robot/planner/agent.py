@@ -145,6 +145,9 @@ class PlannerAgent:
         spec=None,
         success_fn=None,
         system_prompt=None,
+        # 可视化页面模式：官方 success 与任意用户指令不对齐，不参与
+        # （观测不带该字段、不做成功短路）；评测/官方任务保持 True
+        official_success: bool = True,
     ):
         self.log = log
         self.event_cb = event_cb
@@ -181,6 +184,7 @@ class PlannerAgent:
             )
             self.success_fn = success_fn
             self._spec_obs = True
+        self.official_success = official_success
         self.skill = PickPlaceSkill(
             self.ctrl, spec=self.spec, on_event=self._on_skill_event
         )
@@ -589,7 +593,7 @@ class PlannerAgent:
     # ---- L2 决策线程 ----------------------------------------------
     def _success_now(self) -> bool | None:
         """后端官方成功判定；未注入 success_fn 时返回 None。"""
-        if self.success_fn is None:
+        if self.success_fn is None or not self.official_success:
             return None
         if self._fresh_task:
             # 新指令首轮动作尚未执行：上一条指令留下的官方成功状态

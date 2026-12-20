@@ -2,7 +2,7 @@
 # 一键部署云端仿真 / Web 控制台服务（Debian / Ubuntu）
 #
 # 用法（在仓库根目录执行）：
-#   DEEPSEEK_API_KEY=sk-... ./scripts/deploy_server.sh
+#   ./scripts/deploy_server.sh   # key 已写在 /etc/environment 或 ~/.bashrc 时直接跑
 #   ./scripts/deploy_server.sh --port 8080 --asr-model medium
 #   ./scripts/deploy_server.sh --skip-setup   # 环境已装好，只重启服务
 #   ./scripts/deploy_server.sh --no-start     # 只装环境，不启动服务
@@ -12,7 +12,9 @@
 #     GPU 离屏渲染依赖和 faster-whisper 模型。
 #   - 服务启动后监听 0.0.0.0:<port>，日志写到 ~/ai_robot_server.log，
 #     PID 写到 ~/ai_robot_server.pid。
-#   - 如果不设置 DEEPSEEK_API_KEY，会读取 ~/.pi/agent/models.json。
+#   - DeepSeek key 读取顺序：环境变量 -> ~/.bashrc 的 export DEEPSEEK_*
+#     ->（旧）~/.pi/agent/models.json。key 写在 /etc/environment（推荐，
+#     非交互 ssh 也生效）或 ~/.bashrc 时无需额外传参。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,7 +28,7 @@ NO_START=0
 SKIP_SETUP=0
 
 usage() {
-  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do
@@ -69,9 +71,29 @@ else
 fi
 
 echo "==> [2/3] 检查服务配置..."
+# 非交互 ssh 不会 source ~/.bashrc（开头的 [ -z "$PS1" ] && return 会直接返回），
+# 这里手动从 ~/.bashrc 取 DEEPSEEK_*，保证 `ssh host './scripts/deploy_server.sh'` 也能拿到 key。
+load_deepseek_env_from_bashrc() {
+  local rc="$HOME/.bashrc" name val
+  [ -r "$rc" ] || return 0
+  for name in DEEPSEEK_API_KEY DEEPSEEK_BASE_URL DEEPSEEK_MODEL; do
+    if [ -n "${!name:-}" ]; then continue; fi
+    val="$(grep -E "^[[:space:]]*(export[[:space:]]+)?${name}=" "$rc" | tail -n1 \
+      | sed -E 's/^[^=]+=//; s/^[[:space:]]+//; s/^("[^"]*"|'"'"'[^'"'"']*'"'"').*/\1/; s/^("|'"'"')//; s/("|'"'"')$//; s/[[:space:]]+#.*$//' || true)"
+    if [ -n "$val" ]; then
+      printf -v "$name" '%s' "$val"
+      export "$name"
+      echo "    [key] 从 ~/.bashrc 读取 $name"
+    fi
+  done
+}
+load_deepseek_env_from_bashrc
+
 if [ "$MOCK" = 0 ] && [ -z "${DEEPSEEK_API_KEY:-}" ] && [ ! -f "$HOME/.pi/agent/models.json" ]; then
-  echo "提示：未检测到 DEEPSEEK_API_KEY，也没有 $HOME/.pi/agent/models.json。" >&2
-  echo "      服务仍会启动，但真实 LLM 决策会失败；可 export DEEPSEEK_API_KEY=sk-... 后重新执行。" >&2
+  echo "提示：未检测到 DEEPSEEK_API_KEY（~/.bashrc 里也没有 export DEEPSEEK_API_KEY）。" >&2
+  echo "      服务仍会启动，但真实 LLM 决策会失败；可在 ~/.bashrc 加一行" >&2
+  echo "        export DEEPSEEK_API_KEY=sk-..." >&2
+  echo "      然后重新执行本脚本。" >&2
 fi
 
 if [ "$NO_START" = 1 ]; then

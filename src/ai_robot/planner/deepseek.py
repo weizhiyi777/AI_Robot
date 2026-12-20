@@ -185,11 +185,61 @@ class LLMResult:
     usage: dict | None = None
 
 
+_BASHRC_EXPORT_RE = re.compile(
+    r"^\s*(?:export\s+)?(DEEPSEEK_[A-Z_0-9]+)\s*=\s*(.*)$"
+)
+
+
+def _unquote(value: str) -> str:
+    """去掉 shell 赋值右侧的引号与行尾注释。"""
+    v = value.strip()
+    if "#" in v and not (len(v) >= 2 and v[0] in "\"'" and v[-1] == v[0]):
+        v = v.split("#", 1)[0].strip()
+    if len(v) >= 2 and v[0] in "\"'" and v[-1] == v[0]:
+        return v[1:-1]
+    return v
+
+
+def load_bashrc_env() -> dict[str, str]:
+    """解析 ``~/.bashrc`` 里的 ``export DEEPSEEK_*``（取最后一次赋值）。
+
+    非交互 ssh 执行命令时 bashrc 开头的 ``[ -z "$PS1" ] && return`` 会让
+    导出不生效，所以这里手动读取文件，保证 ``ssh host './scripts/...'``
+    也能拿到 key。
+    """
+    p = Path(os.path.expanduser("~/.bashrc"))
+    if not p.exists():
+        return {}
+    out: dict[str, str] = {}
+    try:
+        for line in p.read_text(errors="replace").splitlines():
+            m = _BASHRC_EXPORT_RE.match(line)
+            if not m:
+                continue
+            val = _unquote(m.group(2))
+            if val:
+                out[m.group(1)] = val
+    except OSError:
+        return {}
+    return out
+
+
 def load_deepseek_config() -> tuple[str | None, str, str]:
-    """按 环境变量 -> ~/.pi/agent/models.json 读取 (api_key, base_url, model)。"""
+    """读取 (api_key, base_url, model)，顺序：
+
+    1. 环境变量 ``DEEPSEEK_API_KEY / DEEPSEEK_BASE_URL / DEEPSEEK_MODEL``；
+    2. ``~/.bashrc`` 里的 ``export DEEPSEEK_*``（推荐的配置方式）；
+    3. ``~/.pi/agent/models.json`` 的 ``providers.deepseek``（旧配置，兜底）。
+    """
     api_key = os.environ.get("DEEPSEEK_API_KEY")
     base_url = os.environ.get("DEEPSEEK_BASE_URL", "")
     model = os.environ.get("DEEPSEEK_MODEL", "")
+
+    if not (api_key and base_url and model):
+        rc = load_bashrc_env()
+        api_key = api_key or rc.get("DEEPSEEK_API_KEY")
+        base_url = base_url or rc.get("DEEPSEEK_BASE_URL", "")
+        model = model or rc.get("DEEPSEEK_MODEL", "")
 
     if not (api_key and base_url and model):
         p = Path(os.path.expanduser("~/.pi/agent/models.json"))
@@ -250,7 +300,8 @@ class DeepSeekClient:
         self._active_resp = None
         if not self.api_key:
             raise DeepSeekError(
-                "未找到 DeepSeek apiKey（设置 DEEPSEEK_API_KEY 或配置 ~/.pi/agent/models.json）"
+                "未找到 DeepSeek apiKey（在 ~/.bashrc 里 export DEEPSEEK_API_KEY=sk-... "
+                "或直接设置环境变量 DEEPSEEK_API_KEY）"
             )
 
     def chat_json(

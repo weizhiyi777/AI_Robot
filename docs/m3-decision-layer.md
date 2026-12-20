@@ -11,7 +11,9 @@
 | `planner/executor.py` | `PlanExecutor`：顺序执行 chunk；被抢占时抛 `Interrupted`，由平滑器保持连续 |
 | `planner/agent.py` | `PlannerAgent`：L3 指令队列、L2 决策线程（多轮闭环）、L0/L1 仿真执行线程、任务上下文/历史/起点记录 + CLI |
 
-模型配置读取顺序：环境变量 `DEEPSEEK_API_KEY / DEEPSEEK_BASE_URL / DEEPSEEK_MODEL` → `~/.pi/agent/models.json` 的 `providers.deepseek`（默认 `https://api.deepseek.com/v1`，`deepseek-flash`）。
+模型配置读取顺序：环境变量 `DEEPSEEK_API_KEY / DEEPSEEK_BASE_URL / DEEPSEEK_MODEL` → `~/.bashrc` 里的 `export DEEPSEEK_*`（`load_bashrc_env()` 会手动解析文件，因为非交互 ssh 不会 source `.bashrc`）→（旧配置兜底）`~/.pi/agent/models.json` 的 `providers.deepseek`。默认 `https://api.deepseek.com/v1`，模型名取 `DEEPSEEK_MODEL`（缺省 `deepseek-flash`）。
+
+> 非交互调用（`ssh host 'cmd'`、CI、被脚本拉起的服务）拿不到 `.bashrc` 的值，因为它开头有 `[ -z "$PS1" ] && return` 交互守卫。要让所有场景都拿到环境变量，推荐把 key 写进 `/etc/environment`（`KEY=value`，不加 `export` 前缀），由 pam_env 在每个 ssh 会话启动时注入。
 
 推理强度：默认发送 `reasoning_effort="none"`（关闭 thinking，`reasoning_tokens=0`），可用 `--reasoning default|low|medium|high` 或环境变量 `DEEPSEEK_REASONING_EFFORT` 覆盖；实测 `minimal` 不会真正关闭思考。
 

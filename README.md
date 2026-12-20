@@ -86,7 +86,7 @@ python -m ai_robot.skills.pick_place --cmd "把方块放进箱子" \
 # 可选：--video-view both|front|wrist  --video-fps 30
 
 # 7) M3 DeepSeek 决策层：自然语言 -> 多轮动作分块（需要 DeepSeek key）
-#    默认读取环境变量 DEEPSEEK_API_KEY 或 ~/.pi/agent/models.json
+#    默认读取顺序：环境变量 DEEPSEEK_* -> ~/.bashrc 的 export DEEPSEEK_* ->（旧）~/.pi/agent/models.json
 #    默认关闭 reasoning（--reasoning none，更快省 token）；--reasoning default 可重新开启思考
 python -m ai_robot.planner.agent --cmd "把方块放进箱子"
 # 可选：--vision (附带 front 帧序列)  --mock (规则回退)  --fast (不等实时)
@@ -139,7 +139,8 @@ python -m ai_robot.server --cmd "把方块放进箱子"
    ```bash
    git clone https://github.com/weizhiyi777/AI_Robot.git ~/Code/AI_Robot
    cd ~/Code/AI_Robot
-   DEEPSEEK_API_KEY=sk-... ./scripts/deploy_server.sh
+   ./scripts/deploy_server.sh          # key 已在 ~/.bashrc 时直接跑
+   # 或临时覆盖：DEEPSEEK_API_KEY=sk-... ./scripts/deploy_server.sh
    ```
    `deploy_server.sh` 会调用 `setup_env.sh` 安装系统依赖（`git / python3-pip / libegl1 / libegl-mesa0 / libosmesa6 / libgl1-mesa-dri`）、`pip install -e ".[server,voice]"`、拉取 Panda 模型、检测 NVIDIA 设备并配置 GPU 渲染、下载本地语音模型（默认 medium），然后后台启动服务、做 `/api/health` 健康检查，并写出 `~/ai_robot_server.pid` / `~/ai_robot_server.log`；最后会打印本地 SSH 隧道和客户端启动命令。
 
@@ -150,7 +151,7 @@ python -m ai_robot.server --cmd "把方块放进箱子"
    ./scripts/deploy_server.sh --no-start     # 只装环境，不启动
    ./scripts/deploy_server.sh --help
    ```
-   如果不设置 `DEEPSEEK_API_KEY`，脚本会读取 `~/.pi/agent/models.json`；两者都没有时会提示配置。
+   key 已写在 `~/.bashrc` 或 `/etc/environment` 时直接 `./scripts/deploy_server.sh` 即可；也可临时传 `DEEPSEEK_API_KEY=sk-... ./scripts/deploy_server.sh`。都没有时会提示配置。
 
    只装环境、不启动服务时也可以单独执行：
    ```bash
@@ -164,12 +165,19 @@ python -m ai_robot.server --cmd "把方块放进箱子"
    ./scripts/setup_gpu_render.sh # 可选：启用 GPU 离屏渲染（不改容器/系统配置）
    ./scripts/setup_asr.sh medium # 语音输入模型（从 hf-mirror 下载，约 1.5GB）
    ```
-4. **模型 Key**：在 `~/.pi/agent/models.json` 配置 `providers.deepseek.apiKey`，或更简单地设置环境变量：
-   ```bash
-   export DEEPSEEK_API_KEY=sk-...
-   # 可选：DEEPSEEK_BASE_URL（默认 https://api.deepseek.com/v1） / DEEPSEEK_MODEL（默认 deepseek-flash）
-   ```
-   没有 key 时可用 `--mock` 离线跑规则决策。
+4. **模型 Key**：代码读取顺序：环境变量 `DEEPSEEK_*` → `~/.bashrc` 的 `export DEEPSEEK_*` →（旧配置兜底）`~/.pi/agent/models.json` 的 `providers.deepseek`。
+
+   - **推荐：写进 `/etc/environment`**。由 pam_env 在每个 ssh 会话启动时加载，**交互与非交互调用（`ssh host 'cmd'`、CI、部署脚本）都能拿到环境变量**，无需重启 sshd：
+     ```bash
+     echo 'DEEPSEEK_API_KEY=sk-...' >> /etc/environment   # 不要加 export 前缀，只写 KEY=value
+     # 可选：DEEPSEEK_BASE_URL（默认 https://api.deepseek.com/v1） / DEEPSEEK_MODEL（默认 deepseek-flash）
+     ```
+   - **备选：写进 `~/.bashrc`**（仅交互式 shell 生效）：
+     ```bash
+     echo 'export DEEPSEEK_API_KEY=sk-...' >> ~/.bashrc
+     ```
+     注意 `.bashrc` 开头有 `[ -z "$PS1" ] && return` 交互守卫，非交互 ssh 命令读不到；为兼容这种情况，`deploy_server.sh` 与 `load_bashrc_env()` 会显式解析 `~/.bashrc` 文件作为兜底。
+   - 没有 key 时可用 `--mock` 离线跑规则决策。
 5. **网络与端口**：CLI 只需要出站 HTTPS 访问 `api.deepseek.com`（`fetch_assets.sh` 需要访问 GitHub，国内网络如慢可手动拷贝 `assets/menagerie/mujoco_menagerie/franka_emika_panda` 或换代理地址）；M4 Web 控制台 `python -m ai_robot.server` 默认监听 `0.0.0.0:8080`（可用 `--port` / `AI_ROBOT_PORT` 覆盖），云服务器需在安全组放行 8080。
 6. **渲染性能**：默认 `MUJOCO_GL=egl` 离屏渲染；如果新机器没有 EGL 可设 `MUJOCO_GL=osmesa`。运行时会自动检测 `assets/nvidia-gl/`，有则走 NVIDIA EGL（1280×960 每路 JPEG 渲染约 10ms，默认推流 15 FPS，保留阴影），否则回退 Mesa llvmpipe（每路约 80–110ms，默认推流 4 FPS、关闭阴影）。`setup_env.sh` / `setup_gpu_render.sh` 会自动匹配内核驱动版本下载同版本用户态库，无需修改容器配置。
 7. **语音输入与麦克风**：语音模型默认 `medium`，可用 `--asr-model small|medium|large-v3` 或 `ASR_MODEL=small ./scripts/setup_asr.sh` 覆盖。浏览器只在 **HTTPS 或 `http://localhost`** 安全上下文开放麦克风：远程 HTTP 访问时可用 SSH 端口转发 `ssh -L 8080:127.0.0.1:8080 用户@服务器` 后打开 `http://localhost:8080/`，或给服务配置 `--ssl-certfile/--ssl-keyfile`。详见 [docs/m4-web-console.md](docs/m4-web-console.md)。

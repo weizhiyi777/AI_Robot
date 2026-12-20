@@ -58,7 +58,8 @@ PY
 cat <<'EOF'
 
 环境就绪。下一步：
-  export DEEPSEEK_API_KEY=sk-...   # 不设则读 ~/.pi/agent/models.json；离线可用 --mock
+  export DEEPSEEK_API_KEY=sk-...   # 读取顺序：环境变量 -> ~/.bashrc -> ~/.pi/agent/models.json；离线可用 --mock
+  # 非交互 ssh/CI 请写 /etc/environment（KEY=value，不加 export）
   python -m ai_robot.sim.preview
   python -m ai_robot.planner.agent --fast --cmd "把方块放进箱子"
   python -m ai_robot.server --cmd "把方块放进箱子"   # M4 Web 控制台 :8080（GPU 自动 15FPS + 语音输入）

@@ -264,7 +264,22 @@ def _table_top_z(backend: LiberoBackend) -> float:
         if tops:
             cand = max(tops)
             best = cand if best is None else max(best, cand)
-    return float(best) if best is not None else 0.90
+    if best is not None:
+        return float(best)
+    # 无桌面场景（如 LIBERO_Floor_Manipulation：物体直接在地面）：
+    # 回落 0.90 会让 grasp/approach 目标飞到半空且超出地面机器人的臂展
+    # （实测 move_to(物体上方) 必败）。用任务物体静止高度的中位数
+    # 近似“支撑面 + 半高”， grasp_z ≈ 物体中心高度。
+    zs: list[float] = []
+    for name in backend.bddl.objects:
+        body = _find_body(backend, name)
+        if body:
+            z = float(backend.get_body_pos(body)[2])
+            if abs(z) > 1e-6:
+                zs.append(z)
+    if zs:
+        return max(0.0, float(np.median(zs)) - 0.03)
+    return 0.90
 
 
 def _find_body(backend: LiberoBackend, obj: str) -> str | None:
@@ -355,8 +370,19 @@ def build_spec(backend: LiberoBackend) -> SceneSpec:
 
     # 目标对象（盘子等）以及名字像容器的可抓物体
     candidates = set()
-    if bddl.goal_target:
-        candidates.add(bddl.goal_target)
+    # goal 目标是 region 名（如 basket_1_contain_region / *_cook_region /
+    # *_top_side）时，逐级剥尾段映射到实体（物体/fixture），
+    # 否则 receptacle 解析不到它，放置目标会退化成桌面。
+    goal_t = bddl.goal_target
+    if goal_t and goal_t not in objects and goal_t not in bddl.fixtures:
+        parts = goal_t.split("_")
+        for i in range(len(parts) - 1, 0, -1):
+            cand = "_".join(parts[:i])
+            if cand in objects or cand in bddl.fixtures:
+                goal_t = cand
+                break
+    if goal_t:
+        candidates.add(goal_t)
     for name in objects:
         if any(k in name for k in RECEPTACLE_KEYWORDS):
             candidates.add(name)
@@ -377,7 +403,7 @@ def build_spec(backend: LiberoBackend) -> SceneSpec:
     default_object = bddl.goal_object or (
         next(iter(objects)) if objects else ""
     )
-    default_receptacle = bddl.goal_target or "table"
+    default_receptacle = goal_t or "table"
 
     return SceneSpec(
         name=f"{backend.suite_name}:{backend.task_id}",

@@ -103,9 +103,14 @@ class BddlTask:
         )
 
         goal_block = _block(text, "goal") or ""
+        # On / In 都是“放置类”目标（In 只出现在 libero_object 等 suite，
+        # 漏掉会导致 goal_target=None、放置目标退化成桌面）
         goals = [
             (a, b)
-            for a, b in re.findall(r"\(On\s+([A-Za-z0-9_]+)\s+([A-Za-z0-9_]+)\)", goal_block)
+            for a, b in re.findall(
+                r"\((?:On|In)\s+([A-Za-z0-9_]+)\s+([A-Za-z0-9_]+)",
+                goal_block,
+            )
         ]
 
         init_block = _block(text, "init") or ""

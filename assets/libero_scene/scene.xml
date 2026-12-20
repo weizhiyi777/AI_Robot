@@ -502,7 +502,7 @@
       <geom name="plate_1_g10" size="0.00254 0.01913 0.02851" pos="-0.03442 0.03386 0.00696" quat="0.605157 -0.153919 0.681357 0.381898" type="box" friction="0.95 0.3 0.1" solref="0.001" solimp="0.998 0.998" density="100" rgba="0.8 0.8 0.8 0.3"/>
       <site name="plate_1_default_site" pos="0 0 0" size="0.002" rgba="1 0 0 0"/>
     </body>
-    <body name="wooden_cabinet_1_main" pos="0.0320036 -0.273168 0.905" quat="0.235118 0 0 0.971967">
+    <body name="wooden_cabinet_1_main" pos="0.0255817 -0.277515 0.905" quat="0.231933 0 0 0.972732">
       <site name="wooden_cabinet_1_default_site" pos="0 0 0" size="0.002" rgba="1 0 0 0"/>
       <body name="wooden_cabinet_1_base">
         <geom name="wooden_cabinet_1_g0" type="mesh" contype="0" conaffinity="0" group="1" friction="0.95 0.3 0.1" solref="0.001" solimp="0.998 0.998" density="100" material="wooden_cabinet_1_wooden_cabinet_base" mesh="wooden_cabinet_1_wooden_cabinet_base_vis"/>
@@ -566,7 +566,7 @@
         </body>
       </body>
     </body>
-    <body name="flat_stove_1_main" pos="-0.401329 -0.144862 0.905">
+    <body name="flat_stove_1_main" pos="-0.407406 -0.133988 0.905">
       <site name="flat_stove_1_default_site" pos="0 0 0" size="0.002" rgba="1 0 0 0"/>
       <body name="flat_stove_1_base">
         <body name="flat_stove_1_burner" pos="0.15 0 0">

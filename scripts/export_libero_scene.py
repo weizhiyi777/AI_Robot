@@ -183,6 +183,8 @@ def main(argv: list[str] | None = None) -> int:
                 missing.append(key)
                 continue
             dst = out / rel
+            if tag == "mesh" and "link1" in key:
+                print(f"[debug] tag={tag} key={key!r} prefix={prefix!r} rel={rel!r} dst={dst}")
             if src.resolve() == dst.resolve():
                 continue  # 已在导出目录内
             dst.parent.mkdir(parents=True, exist_ok=True)

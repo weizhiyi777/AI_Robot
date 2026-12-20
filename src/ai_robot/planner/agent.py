@@ -270,6 +270,7 @@ class PlannerAgent:
         self._instruction_id = 0
         self._initial_id = 0
         self._latest_user_id = 0
+        self._fresh_task = False  # 新指令首轮动作未执行完：遮蔽旧官方成功
         self._has_received_instruction = False
         self._errored = False
         self._planner_busy = False
@@ -590,6 +591,10 @@ class PlannerAgent:
         """后端官方成功判定；未注入 success_fn 时返回 None。"""
         if self.success_fn is None:
             return None
+        if self._fresh_task:
+            # 新指令首轮动作尚未执行：上一条指令留下的官方成功状态
+            # 会误导模型直接回“已成功无需执行”，先按未完成处理
+            return False
         try:
             return bool(self.success_fn())
         except Exception:  # noqa: BLE001
@@ -1252,6 +1257,13 @@ class PlannerAgent:
                     plan.round_index or self._current_round,
                 )
 
+        if (
+            self._fresh_task
+            and plan.ops
+            and status in ("done", "in_progress")
+        ):
+            # 新指令首轮动作已执行：恢复官方判定参与观测与续规划截断
+            self._fresh_task = False
         if self._spec_obs:
             blocks = {
                 name: [
@@ -1976,6 +1988,7 @@ class PlannerAgent:
         self._latest_user_id = iid
         self._has_received_instruction = True
         self._current_instruction = text
+        self._fresh_task = True  # 新指令开始：上一条的官方 success 不参与
         now = time.perf_counter()
         self._submit_wall[iid] = now
         # 只保留最近 20 条指令的墙钟记录

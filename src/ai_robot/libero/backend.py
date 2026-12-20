@@ -385,6 +385,12 @@ def build_spec(backend: LiberoBackend) -> SceneSpec:
     # *_top_side）时，逐级剥尾段映射到实体（物体/fixture），
     # 否则 receptacle 解析不到它，放置目标会退化成桌面。
     goal_t = bddl.goal_target
+    # 官方 In 判定按 region 范围（可能只有 2cm 宽，且与实体中心不对齐）：
+    # 记录 region 中点，receptacle 的放置中心改用它
+    region_c: tuple[float, float] | None = None
+    if bddl.goal_target and bddl.goal_target in bddl.regions:
+        x1, y1, x2, y2 = bddl.regions[bddl.goal_target]
+        region_c = ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
     if goal_t and goal_t not in objects and goal_t not in bddl.fixtures:
         parts = goal_t.split("_")
         for i in range(len(parts) - 1, 0, -1):
@@ -403,7 +409,8 @@ def build_spec(backend: LiberoBackend) -> SceneSpec:
         if np.allclose(pos, 0.0):
             continue
         # 盘/碗类：上表面近似其 body 原点高度
-        _add(name, body, pos[:2], float(pos[2]) + 0.015, 0.07, label=name)
+        center = region_c if (region_c and name == goal_t) else (pos[0], pos[1])
+        _add(name, body, center, float(pos[2]) + 0.015, 0.07, label=name)
 
     workspace = {
         "x": (-0.50, 0.50),

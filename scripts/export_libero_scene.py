@@ -45,6 +45,23 @@ def _asset_roots() -> list[Path]:
 
 
 _FILE_RE = re.compile(rb'(?:file|File)="([^"]+)"')
+_COMPILER_RE = re.compile(rb"<compiler[^>]*>")
+_ATTR_RE = re.compile(rb'([a-zA-Z_]+)="([^"]*)"')
+_MESH_FILE_RE = re.compile(rb'<(?:mesh|heightfield)[^>]*file="([^"]+)"')
+_TEX_FILE_RE = re.compile(rb'<texture[^>]*file="([^"]+)"')
+
+
+def _compiler_dirs(xml_bytes: bytes) -> tuple[str, str]:
+    """提取 <compiler meshdir/texturedir>（无则为空）。"""
+    meshdir = texturedir = ""
+    m = _COMPILER_RE.search(xml_bytes)
+    if m:
+        for key, val in _ATTR_RE.findall(m.group(0)):
+            if key == b"meshdir":
+                meshdir = val.decode()
+            elif key == b"texturedir":
+                texturedir = val.decode()
+    return meshdir, texturedir
 
 
 def _find_asset(key: str, roots: list[Path]) -> Path | None:
@@ -102,35 +119,65 @@ def main(argv: list[str] | None = None) -> int:
     mujoco.mj_saveLastXML(str(xml_path), native)
     print(f"[export] 已保存 {xml_path} (nq={native.nq} nv={native.nv})")
 
-    # 解析 XML 中的 file 引用并拷贝资产
+    # 解析 XML 中的 file 引用并拷贝资产（保持 compiler meshdir/texturedir
+    # 相对解析：实体拷到 <out>/<dir>/<file>，XML 引用原样保留）
     xml_bytes = xml_path.read_bytes()
-    keys = sorted({m.group(1).decode("utf-8", "replace") for m in _FILE_RE.finditer(xml_bytes)})
-    print(f"[export] XML 引用资产 {len(keys)} 个")
+    meshdir, texturedir = _compiler_dirs(xml_bytes)
+    print(f"[export] compiler meshdir={meshdir!r} texturedir={texturedir!r}")
     roots = _asset_roots()
+
+    def _prefix_for(key: bytes, tag: str) -> str:
+        if tag == "mesh":
+            return meshdir
+        if tag == "tex":
+            return texturedir
+        return ""
+
+    # 按标签类型分组收集引用
+    groups: list[tuple[str, set[bytes]]] = [
+        ("mesh", set(m.group(1) for m in _MESH_FILE_RE.finditer(xml_bytes))),
+        ("tex", set(m.group(1) for m in _TEX_FILE_RE.finditer(xml_bytes))),
+        (
+            "other",
+            set(_FILE_RE.findall(xml_bytes))
+            - set(m.group(1) for m in _MESH_FILE_RE.finditer(xml_bytes))
+            - set(m.group(1) for m in _TEX_FILE_RE.finditer(xml_bytes)),
+        ),
+    ]
+    keys = sorted({k for _, ks in groups for k in ks})
+    print(f"[export] XML 引用资产 {len(keys)} 个")
     missing: list[str] = []
-    replaced = 0
-    for key in keys:
-        if key.startswith(("http://", "https://", "file://")):
-            continue
-        src: Path | None = None
-        pth = Path(key)
-        if pth.is_absolute() and pth.is_file():
-            src = pth
-        else:
-            src = _find_asset(key, roots)
-        if src is None:
-            missing.append(key)
-            continue
-        rel = key.lstrip("/") if not Path(key).is_absolute() else src.name
-        dst = out / rel
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
-        if rel != key:
-            # 把 XML 里的引用改写为导出目录内的相对路径
-            xml_bytes = xml_bytes.replace(
-                f'file="{key}"'.encode(), f'file="{rel}"'.encode()
-            )
-            replaced += 1
+    copied = 0
+    for tag, ks in groups:
+        prefix = _prefix_for(b"", tag)
+        for kb in ks:
+            key = kb.decode("utf-8", "replace")
+            if key.startswith(("http://", "https://", "file://")):
+                continue
+            pth = Path(key)
+            # 实体查找：先按 <prefix>/<key>（编译时的真实相对路径），再按 key
+            rel = f"{prefix}/{key}".lstrip("/") if prefix else key
+            src: Path | None = None
+            if pth.is_absolute() and pth.is_file():
+                src = pth
+            else:
+                for candidate in (rel, key):
+                    src = _find_asset(candidate, roots)
+                    if src is not None:
+                        rel = candidate
+                        break
+            if src is None:
+                missing.append(key)
+                continue
+            dst = out / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+            copied += 1
+            # 绝对路径引用改写为导出目录内相对路径
+            if pth.is_absolute():
+                xml_bytes = xml_bytes.replace(
+                    f'file="{key}"'.encode(), f'file="{rel}"'.encode()
+                )
     if missing:
         print("[export] 缺失资产（本地将无法渲染这些部件）:")
         for k in missing:
@@ -143,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
     with tarfile.open(tar_path, "w:gz") as tf:
         tf.add(out, arcname=out.name)
     size_mb = tar_path.stat().st_size / 1e6
-    print(f"[export] 完成: {out} -> {tar_path} ({size_mb:.1f} MB, 改写引用 {replaced})")
+    print(f"[export] 完成: {out} -> {tar_path} ({size_mb:.1f} MB, 拷贝 {copied})")
     return 1 if missing else 0
 
 

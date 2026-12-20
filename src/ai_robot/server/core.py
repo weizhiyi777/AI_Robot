@@ -98,6 +98,10 @@ class ServerConfig:
     vision_hz: float = 3.0
     vision_frames: int = 2
     max_rounds: int = 10
+    # LIBERO 场景注入（None = 原 M2 场景）
+    suite: str | None = None
+    task: int = 0
+    init_state: int = 0
     max_retries: int = 2
     reasoning_effort: str | None = None
     # None = 自动：GPU 渲染默认 15 FPS，CPU 渲染默认 4 FPS
@@ -154,6 +158,26 @@ class AgentSession:
         if self.agent is not None:
             return
         cfg = self.config
+        # LIBERO 场景：注入 backend/controller/spec（P2 注入点）
+        suite_kwargs: dict = {}
+        if cfg.suite:
+            from ..libero.backend import LiberoBackend
+            from ..libero.controller import LiberoController
+            from ..planner.deepseek import build_system_prompt
+
+            backend = LiberoBackend(cfg.suite, cfg.task, cfg.init_state)
+            controller = LiberoController(backend)
+            suite_kwargs = {
+                "backend": backend,
+                "controller": controller,
+                "spec": backend.spec,
+                "success_fn": backend.check_success,
+                "system_prompt": build_system_prompt(backend.spec),
+            }
+            self._log(
+                f"[server] LIBERO 场景: {cfg.suite} task={cfg.task} "
+                f"episode={cfg.init_state} | {backend.instruction}"
+            )
         self.agent = PlannerAgent(
             use_llm=not cfg.mock,
             vision=cfg.vision,
@@ -170,6 +194,7 @@ class AgentSession:
             stream_size=(cfg.stream_width, cfg.stream_height),
             state_cb=self._on_render_state,
             state_hz=cfg.state_hz,
+            **suite_kwargs,
         )
         self.agent.ctrl.set_realtime(cfg.realtime)
         # 软件渲染下关闭阴影给推流留预算；GPU 渲染保留阴影提升画面质量

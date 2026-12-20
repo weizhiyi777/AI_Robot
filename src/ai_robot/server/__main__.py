@@ -27,7 +27,8 @@ def main() -> None:
     )
     parser.add_argument("--vision-hz", type=float, default=3.0)
     parser.add_argument("--vision-frames", type=int, default=2)
-    parser.add_argument("--max-rounds", type=int, default=10)
+    parser.add_argument("--max-rounds", type=int, default=None,
+                        help="单任务最多自动续规划轮数（默认 M2=10 / LIBERO=20）")
     parser.add_argument(
         "--max-retries",
         type=int,
@@ -35,6 +36,15 @@ def main() -> None:
         help="执行/规划失败后自动重试次数（默认 2）",
     )
     parser.add_argument("--reasoning", default=None)
+    parser.add_argument(
+        "--suite",
+        default=None,
+        help="LIBERO 场景（如 libero_spatial）；不给则为原 M2 场景",
+    )
+    parser.add_argument("--task", type=int, default=0, help="LIBERO 任务号")
+    parser.add_argument(
+        "--init-state", type=int, default=0, help="LIBERO 初始状态号（0-49）"
+    )
     parser.add_argument(
         "--stream-fps",
         type=float,
@@ -75,6 +85,8 @@ def main() -> None:
         default=int(os.environ.get("AI_ROBOT_PORT", "8080")),
     )
     args = parser.parse_args()
+    if args.max_rounds is None:
+        args.max_rounds = 20 if args.suite else 10
 
     cfg = ServerConfig(
         initial_cmd=args.cmd,
@@ -83,6 +95,9 @@ def main() -> None:
         vision_hz=args.vision_hz,
         vision_frames=args.vision_frames,
         max_rounds=args.max_rounds,
+        suite=args.suite,
+        task=args.task,
+        init_state=args.init_state,
         max_retries=args.max_retries,
         reasoning_effort=args.reasoning,
         stream_fps=args.stream_fps,

@@ -1,0 +1,151 @@
+"""导出 LIBERO 场景为本地渲染客户端可用的完整 MJCF + 资产。
+
+背景：本地渲染客户端（``ai_robot.client``）在本机用 MuJoCo 重建场景渲染，
+需要与云端同源的模型（``render_hello`` 会校验 nq/nv 一致）。LIBERO 的场景
+由 robosuite 运行时从 URDF/MJCF + 资产字典组装，本脚本把它固化为::
+
+    <out>/scene.xml          # mj_saveLastXML 导出的完整 MJCF
+    <out>/<asset files...>   # XML 中引用的 mesh/texture 等（保持相对路径）
+
+用法（云端，需 .venv-libero）::
+
+    .venv-libero/bin/python scripts/export_libero_scene.py \
+        --suite libero_spatial --task 0 --out /tmp/libero_scene
+
+之后把 <out> 打包传到本地，client 用 ``--model <out>/scene.xml`` 加载。
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import shutil
+import sys
+import tarfile
+from pathlib import Path
+
+# 资产可能来自这些根目录（LIBERO 自身 + robosuite 包内 + LIBERO 依赖的 robosuite 资产）
+def _asset_roots() -> list[Path]:
+    roots: list[Path] = []
+    try:
+        import libero
+
+        roots.append(Path(libero.__file__).resolve().parent / "assets")
+        # libero/libero/assets 与 libero/assets 两种布局都试
+        roots.append(Path(libero.__file__).resolve().parent.parent / "libero" / "assets")
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        import robosuite
+
+        roots.append(Path(robosuite.__file__).resolve().parent / "models" / "assets")
+    except Exception:  # noqa: BLE001
+        pass
+    return roots
+
+
+_FILE_RE = re.compile(rb'(?:file|File)="([^"]+)"')
+
+
+def _find_asset(key: str, roots: list[Path]) -> Path | None:
+    """按相对 key 或文件名在资产根目录里找实体文件。"""
+    key = key.lstrip("/")
+    for root in roots:
+        cand = root / key
+        if cand.is_file():
+            return cand
+    # key 可能带来源前缀：只按尾部路径/文件名匹配
+    tail = key.split("/")[-1]
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for cand in root.rglob(tail):
+            if cand.is_file():
+                return cand
+    return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description="导出 LIBERO 场景为本地可加载的 MJCF")
+    p.add_argument("--suite", default="libero_spatial")
+    p.add_argument("--task", type=int, default=0)
+    p.add_argument("--out", default="/tmp/libero_scene")
+    p.add_argument("--width", type=int, default=128)
+    p.add_argument("--height", type=int, default=128)
+    args = p.parse_args(argv)
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+    from ai_robot.libero import compat  # noqa: E402
+
+    compat.bootstrap_gl()
+    compat.ensure_torch()
+
+    import mujoco  # noqa: E402
+
+    suite = compat.load_suite(args.suite)
+    bddl_path = suite.get_task_bddl_file_path(args.task)
+    print(f"[export] suite={args.suite} task={args.task}")
+    print(f"[export] bddl={bddl_path}")
+
+    env = compat.make_env(
+        bddl_path, width=args.width, height=args.height
+    )
+    env.reset()
+
+    sim_model = env.sim.model
+    native = getattr(sim_model, "_model", sim_model)  # robosuite 包装 → 原生
+    out = Path(args.out)
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    xml_path = out / "scene.xml"
+    mujoco.mj_saveLastXML(str(xml_path), native)
+    print(f"[export] 已保存 {xml_path} (nq={native.nq} nv={native.nv})")
+
+    # 解析 XML 中的 file 引用并拷贝资产
+    xml_bytes = xml_path.read_bytes()
+    keys = sorted({m.group(1).decode("utf-8", "replace") for m in _FILE_RE.finditer(xml_bytes)})
+    print(f"[export] XML 引用资产 {len(keys)} 个")
+    roots = _asset_roots()
+    missing: list[str] = []
+    replaced = 0
+    for key in keys:
+        if key.startswith(("http://", "https://", "file://")):
+            continue
+        src: Path | None = None
+        pth = Path(key)
+        if pth.is_absolute() and pth.is_file():
+            src = pth
+        else:
+            src = _find_asset(key, roots)
+        if src is None:
+            missing.append(key)
+            continue
+        rel = key.lstrip("/") if not Path(key).is_absolute() else src.name
+        dst = out / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+        if rel != key:
+            # 把 XML 里的引用改写为导出目录内的相对路径
+            xml_bytes = xml_bytes.replace(
+                f'file="{key}"'.encode(), f'file="{rel}"'.encode()
+            )
+            replaced += 1
+    if missing:
+        print("[export] 缺失资产（本地将无法渲染这些部件）:")
+        for k in missing:
+            print(f"  - {k}")
+    xml_path.write_bytes(xml_bytes)
+    env.close()
+
+    # 打包
+    tar_path = out.with_suffix(".tar.gz")
+    with tarfile.open(tar_path, "w:gz") as tf:
+        tf.add(out, arcname=out.name)
+    size_mb = tar_path.stat().st_size / 1e6
+    print(f"[export] 完成: {out} -> {tar_path} ({size_mb:.1f} MB, 改写引用 {replaced})")
+    return 1 if missing else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

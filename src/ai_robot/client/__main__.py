@@ -77,6 +77,19 @@ def _build_parser() -> argparse.ArgumentParser:
         help="状态流断开后的重连间隔（秒，默认 2）",
     )
     parser.add_argument(
+        "--model",
+        default=None,
+        help="本地渲染用的 MJCF 路径（如导出的 LIBERO 场景 scene.xml）；默认用内置 M2 场景",
+    )
+    parser.add_argument(
+        "--cameras",
+        default=None,
+        help=(
+            "相机名映射，逗号分隔：front=agentview,wrist=robot0_eye_in_hand"
+            "（模型内相机名与协议路名不同时用；默认同名）"
+        ),
+    )
+    parser.add_argument(
         "--open", action="store_true", dest="open_browser",
         help="启动后自动用默认浏览器打开本地页面",
     )
@@ -149,24 +162,36 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[client] {message}", flush=True)
 
     try:
-        from ..sim.scene import build_task_model
-    except Exception as exc:  # pragma: no cover - 依赖缺失时给出可读提示
-        log(f"导入本地 MuJoCo 环境失败: {type(exc).__name__}: {exc}")
-        log("请确认已安装 mujoco/numpy/pillow，例如: uv pip install mujoco numpy pillow websockets")
-        return 2
+        if args.model:
+            import mujoco
 
-    try:
-        model = build_task_model()
+            model = mujoco.MjModel.from_xml_path(args.model)
+            log(f"本地模型: 从 {args.model} 加载")
+        else:
+            from ..sim.scene import build_task_model
+
+            model = build_task_model()
     except Exception as exc:
         log(f"构建本地场景模型失败: {type(exc).__name__}: {exc}")
-        log("如果缺少 Franka Panda 模型，请先运行 ./scripts/fetch_assets.sh")
+        if args.model:
+            log("请确认 --model 路径的 MJCF 及其 mesh/纹理资产完整")
+        else:
+            log("如果缺少 Franka Panda 模型，请先运行 ./scripts/fetch_assets.sh")
         return 2
+
+    camera_map: dict[str, str] = {}
+    if args.cameras:
+        for pair in args.cameras.split(","):
+            if "=" in pair:
+                src, dst = pair.split("=", 1)
+                camera_map[src.strip()] = dst.strip()
 
     log(
         f"本地模型: nq={int(model.nq)} nv={int(model.nv)} "
         f"cameras={'/'.join(CAMERAS)}"
+        + (f" map={camera_map}" if camera_map else "")
     )
-    renderer = LocalRenderer(model=model, shadows=True)
+    renderer = LocalRenderer(model=model, shadows=True, camera_map=camera_map)
 
     render_stats = {
         "fps": 0.0,

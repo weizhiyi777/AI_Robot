@@ -23,11 +23,19 @@ def encode_jpeg(rgb: np.ndarray, quality: int = 75) -> bytes:
 class LocalRenderer:
     """用与云端同源的模型，按收到/插值后的状态在本机渲染。"""
 
-    def __init__(self, model=None, *, shadows: bool = True):
+    def __init__(
+        self,
+        model=None,
+        *,
+        shadows: bool = True,
+        camera_map: dict[str, str] | None = None,
+    ):
         self.model = model if model is not None else build_task_model()
         self.sim = PandaSim(model=self.model)
         self.sim.set_shadows(shadows)
         self._shadows = bool(shadows)
+        # 路名 -> 模型内相机名（如 front -> agentview）；None = 同名
+        self.camera_map = dict(camera_map or {})
 
     def set_shadows(self, enabled: bool) -> None:
         enabled = bool(enabled)
@@ -46,7 +54,8 @@ class LocalRenderer:
     def render(self, camera: str, width: int, height: int) -> np.ndarray:
         if camera not in CAMERAS:
             raise ValueError(f"unknown camera: {camera!r}")
-        return self.sim.render(width=width, height=height, camera=camera)
+        name = self.camera_map.get(camera, camera)
+        return self.sim.render(width=width, height=height, camera=name)
 
     def close(self) -> None:
         self.sim.close()

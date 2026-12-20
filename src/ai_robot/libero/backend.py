@@ -163,6 +163,15 @@ class LiberoBackend:
 
     # ---- 状态读取 -------------------------------------------------
     @property
+    def model(self):
+        """原生 MjModel（对齐 PandaSim；render_hello 的 nq/nv 校验用）。"""
+        sim_model = self.env.sim.model
+        return getattr(sim_model, "_model", sim_model)
+
+    #: 场景文件路径（LIBERO 无单文件场景，对齐 PandaSim.scene_path）
+    scene_path = None
+
+    @property
     def obs(self) -> dict:
         return self._obs
 

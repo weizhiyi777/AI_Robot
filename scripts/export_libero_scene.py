@@ -174,11 +174,11 @@ def main(argv: list[str] | None = None) -> int:
                         except ValueError:
                             continue
             else:
-                for candidate in (rel, key):
-                    src = _find_asset(candidate, roots)
-                    if src is not None:
-                        rel = candidate
-                        break
+                # rel 始终是编译时的解析路径（meshdir/key），只用于定位拷贝
+                # 位置；查找允许先按 rel、再按裸 key（不同资产根布局不一）
+                src = _find_asset(rel, roots)
+                if src is None:
+                    src = _find_asset(key, roots)
             if src is None:
                 missing.append(key)
                 continue

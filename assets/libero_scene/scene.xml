@@ -96,70 +96,70 @@
     <material name="flat_stove_1_stove_knob_base" texture="flat_stove_1_tex-stove_knob" reflectance="0.5"/>
     <material name="flat_stove_1_stove_knob_button" texture="flat_stove_1_tex-stove_knob" reflectance="0.5"/>
     <material name="flat_stove_1_stove_knob_metal" texture="flat_stove_1_tex-stove_metal" shininess="1" reflectance="0.5"/>
-    <mesh name="robot0_link0" file="link0.stl"/>
-    <mesh name="robot0_link1" file="link1.stl"/>
-    <mesh name="robot0_link2" file="link2.stl"/>
-    <mesh name="robot0_link3" file="link3.stl"/>
-    <mesh name="robot0_link4" file="link4.stl"/>
-    <mesh name="robot0_link5" file="link5.stl"/>
-    <mesh name="robot0_link6" file="link6.stl"/>
-    <mesh name="robot0_link7" file="link7.stl"/>
-    <mesh name="robot0_link0_vis_0" file="link0_vis_0.obj"/>
-    <mesh name="robot0_link0_vis_1" file="link0_vis_1.obj"/>
-    <mesh name="robot0_link0_vis_2" file="link0_vis_2.obj"/>
-    <mesh name="robot0_link0_vis_3" file="link0_vis_3.obj"/>
-    <mesh name="robot0_link0_vis_4" file="link0_vis_4.obj"/>
-    <mesh name="robot0_link0_vis_5" file="link0_vis_5.obj"/>
-    <mesh name="robot0_link0_vis_6" file="link0_vis_6.obj"/>
-    <mesh name="robot0_link0_vis_7" file="link0_vis_7.obj"/>
-    <mesh name="robot0_link0_vis_8" file="link0_vis_8.obj"/>
-    <mesh name="robot0_link0_vis_9" file="link0_vis_9.obj"/>
-    <mesh name="robot0_link0_vis_10" file="link0_vis_10.obj"/>
-    <mesh name="robot0_link0_vis_11" file="link0_vis_11.obj"/>
-    <mesh name="robot0_link1_vis" file="link1_vis.obj"/>
-    <mesh name="robot0_link2_vis" file="link2_vis.obj"/>
-    <mesh name="robot0_link3_vis_0" file="link3_vis_0.obj"/>
-    <mesh name="robot0_link3_vis_1" file="link3_vis_1.obj"/>
-    <mesh name="robot0_link3_vis_2" file="link3_vis_2.obj"/>
-    <mesh name="robot0_link3_vis_3" file="link3_vis_3.obj"/>
-    <mesh name="robot0_link4_vis_0" file="link4_vis_0.obj"/>
-    <mesh name="robot0_link4_vis_1" file="link4_vis_1.obj"/>
-    <mesh name="robot0_link4_vis_2" file="link4_vis_2.obj"/>
-    <mesh name="robot0_link4_vis_3" file="link4_vis_3.obj"/>
-    <mesh name="robot0_link5_vis_0" file="link5_vis_0.obj"/>
-    <mesh name="robot0_link5_vis_1" file="link5_vis_1.obj"/>
-    <mesh name="robot0_link5_vis_2" file="link5_vis_2.obj"/>
-    <mesh name="robot0_link6_vis_0" file="link6_vis_0.obj"/>
-    <mesh name="robot0_link6_vis_1" file="link6_vis_1.obj"/>
-    <mesh name="robot0_link6_vis_2" file="link6_vis_2.obj"/>
-    <mesh name="robot0_link6_vis_3" file="link6_vis_3.obj"/>
-    <mesh name="robot0_link6_vis_4" file="link6_vis_4.obj"/>
-    <mesh name="robot0_link6_vis_5" file="link6_vis_5.obj"/>
-    <mesh name="robot0_link6_vis_6" file="link6_vis_6.obj"/>
-    <mesh name="robot0_link6_vis_7" file="link6_vis_7.obj"/>
-    <mesh name="robot0_link6_vis_8" file="link6_vis_8.obj"/>
-    <mesh name="robot0_link6_vis_9" file="link6_vis_9.obj"/>
-    <mesh name="robot0_link6_vis_10" file="link6_vis_10.obj"/>
-    <mesh name="robot0_link6_vis_11" file="link6_vis_11.obj"/>
-    <mesh name="robot0_link6_vis_12" file="link6_vis_12.obj"/>
-    <mesh name="robot0_link6_vis_13" file="link6_vis_13.obj"/>
-    <mesh name="robot0_link6_vis_14" file="link6_vis_14.obj"/>
-    <mesh name="robot0_link6_vis_15" file="link6_vis_15.obj"/>
-    <mesh name="robot0_link6_vis_16" file="link6_vis_16.obj"/>
-    <mesh name="robot0_link7_vis_0" file="link7_vis_0.obj"/>
-    <mesh name="robot0_link7_vis_1" file="link7_vis_1.obj"/>
-    <mesh name="robot0_link7_vis_2" file="link7_vis_2.obj"/>
-    <mesh name="robot0_link7_vis_3" file="link7_vis_3.obj"/>
-    <mesh name="robot0_link7_vis_4" file="link7_vis_4.obj"/>
-    <mesh name="robot0_link7_vis_5" file="link7_vis_5.obj"/>
-    <mesh name="robot0_link7_vis_6" file="link7_vis_6.obj"/>
-    <mesh name="robot0_link7_vis_7" file="link7_vis_7.obj"/>
-    <mesh name="mount0_pedestal" file="pedestal.stl"/>
-    <mesh name="gripper0_hand" file="hand.stl"/>
-    <mesh name="gripper0_hand_vis" file="hand_vis.stl"/>
-    <mesh name="gripper0_finger" file="finger.stl"/>
-    <mesh name="gripper0_finger_vis" file="finger_vis.stl"/>
-    <mesh name="gripper0_finger_vis2" file="finger_longer.stl"/>
+    <mesh name="robot0_link0" file="robots/panda/meshes/link0.stl"/>
+    <mesh name="robot0_link1" file="robots/panda/meshes/link1.stl"/>
+    <mesh name="robot0_link2" file="robots/panda/meshes/link2.stl"/>
+    <mesh name="robot0_link3" file="robots/panda/meshes/link3.stl"/>
+    <mesh name="robot0_link4" file="robots/panda/meshes/link4.stl"/>
+    <mesh name="robot0_link5" file="robots/panda/meshes/link5.stl"/>
+    <mesh name="robot0_link6" file="robots/panda/meshes/link6.stl"/>
+    <mesh name="robot0_link7" file="robots/panda/meshes/link7.stl"/>
+    <mesh name="robot0_link0_vis_0" file="robots/panda/obj_meshes/link0_vis/link0_vis_0.obj"/>
+    <mesh name="robot0_link0_vis_1" file="robots/panda/obj_meshes/link0_vis/link0_vis_1.obj"/>
+    <mesh name="robot0_link0_vis_2" file="robots/panda/obj_meshes/link0_vis/link0_vis_2.obj"/>
+    <mesh name="robot0_link0_vis_3" file="robots/panda/obj_meshes/link0_vis/link0_vis_3.obj"/>
+    <mesh name="robot0_link0_vis_4" file="robots/panda/obj_meshes/link0_vis/link0_vis_4.obj"/>
+    <mesh name="robot0_link0_vis_5" file="robots/panda/obj_meshes/link0_vis/link0_vis_5.obj"/>
+    <mesh name="robot0_link0_vis_6" file="robots/panda/obj_meshes/link0_vis/link0_vis_6.obj"/>
+    <mesh name="robot0_link0_vis_7" file="robots/panda/obj_meshes/link0_vis/link0_vis_7.obj"/>
+    <mesh name="robot0_link0_vis_8" file="robots/panda/obj_meshes/link0_vis/link0_vis_8.obj"/>
+    <mesh name="robot0_link0_vis_9" file="robots/panda/obj_meshes/link0_vis/link0_vis_9.obj"/>
+    <mesh name="robot0_link0_vis_10" file="robots/panda/obj_meshes/link0_vis/link0_vis_10.obj"/>
+    <mesh name="robot0_link0_vis_11" file="robots/panda/obj_meshes/link0_vis/link0_vis_11.obj"/>
+    <mesh name="robot0_link1_vis" file="robots/panda/obj_meshes/link1_vis/link1_vis.obj"/>
+    <mesh name="robot0_link2_vis" file="robots/panda/obj_meshes/link2_vis/link2_vis.obj"/>
+    <mesh name="robot0_link3_vis_0" file="robots/panda/obj_meshes/link3_vis/link3_vis_0.obj"/>
+    <mesh name="robot0_link3_vis_1" file="robots/panda/obj_meshes/link3_vis/link3_vis_1.obj"/>
+    <mesh name="robot0_link3_vis_2" file="robots/panda/obj_meshes/link3_vis/link3_vis_2.obj"/>
+    <mesh name="robot0_link3_vis_3" file="robots/panda/obj_meshes/link3_vis/link3_vis_3.obj"/>
+    <mesh name="robot0_link4_vis_0" file="robots/panda/obj_meshes/link4_vis/link4_vis_0.obj"/>
+    <mesh name="robot0_link4_vis_1" file="robots/panda/obj_meshes/link4_vis/link4_vis_1.obj"/>
+    <mesh name="robot0_link4_vis_2" file="robots/panda/obj_meshes/link4_vis/link4_vis_2.obj"/>
+    <mesh name="robot0_link4_vis_3" file="robots/panda/obj_meshes/link4_vis/link4_vis_3.obj"/>
+    <mesh name="robot0_link5_vis_0" file="robots/panda/obj_meshes/link5_vis/link5_vis_0.obj"/>
+    <mesh name="robot0_link5_vis_1" file="robots/panda/obj_meshes/link5_vis/link5_vis_1.obj"/>
+    <mesh name="robot0_link5_vis_2" file="robots/panda/obj_meshes/link5_vis/link5_vis_2.obj"/>
+    <mesh name="robot0_link6_vis_0" file="robots/panda/obj_meshes/link6_vis/link6_vis_0.obj"/>
+    <mesh name="robot0_link6_vis_1" file="robots/panda/obj_meshes/link6_vis/link6_vis_1.obj"/>
+    <mesh name="robot0_link6_vis_2" file="robots/panda/obj_meshes/link6_vis/link6_vis_2.obj"/>
+    <mesh name="robot0_link6_vis_3" file="robots/panda/obj_meshes/link6_vis/link6_vis_3.obj"/>
+    <mesh name="robot0_link6_vis_4" file="robots/panda/obj_meshes/link6_vis/link6_vis_4.obj"/>
+    <mesh name="robot0_link6_vis_5" file="robots/panda/obj_meshes/link6_vis/link6_vis_5.obj"/>
+    <mesh name="robot0_link6_vis_6" file="robots/panda/obj_meshes/link6_vis/link6_vis_6.obj"/>
+    <mesh name="robot0_link6_vis_7" file="robots/panda/obj_meshes/link6_vis/link6_vis_7.obj"/>
+    <mesh name="robot0_link6_vis_8" file="robots/panda/obj_meshes/link6_vis/link6_vis_8.obj"/>
+    <mesh name="robot0_link6_vis_9" file="robots/panda/obj_meshes/link6_vis/link6_vis_9.obj"/>
+    <mesh name="robot0_link6_vis_10" file="robots/panda/obj_meshes/link6_vis/link6_vis_10.obj"/>
+    <mesh name="robot0_link6_vis_11" file="robots/panda/obj_meshes/link6_vis/link6_vis_11.obj"/>
+    <mesh name="robot0_link6_vis_12" file="robots/panda/obj_meshes/link6_vis/link6_vis_12.obj"/>
+    <mesh name="robot0_link6_vis_13" file="robots/panda/obj_meshes/link6_vis/link6_vis_13.obj"/>
+    <mesh name="robot0_link6_vis_14" file="robots/panda/obj_meshes/link6_vis/link6_vis_14.obj"/>
+    <mesh name="robot0_link6_vis_15" file="robots/panda/obj_meshes/link6_vis/link6_vis_15.obj"/>
+    <mesh name="robot0_link6_vis_16" file="robots/panda/obj_meshes/link6_vis/link6_vis_16.obj"/>
+    <mesh name="robot0_link7_vis_0" file="robots/panda/obj_meshes/link7_vis/link7_vis_0.obj"/>
+    <mesh name="robot0_link7_vis_1" file="robots/panda/obj_meshes/link7_vis/link7_vis_1.obj"/>
+    <mesh name="robot0_link7_vis_2" file="robots/panda/obj_meshes/link7_vis/link7_vis_2.obj"/>
+    <mesh name="robot0_link7_vis_3" file="robots/panda/obj_meshes/link7_vis/link7_vis_3.obj"/>
+    <mesh name="robot0_link7_vis_4" file="robots/panda/obj_meshes/link7_vis/link7_vis_4.obj"/>
+    <mesh name="robot0_link7_vis_5" file="robots/panda/obj_meshes/link7_vis/link7_vis_5.obj"/>
+    <mesh name="robot0_link7_vis_6" file="robots/panda/obj_meshes/link7_vis/link7_vis_6.obj"/>
+    <mesh name="robot0_link7_vis_7" file="robots/panda/obj_meshes/link7_vis/link7_vis_7.obj"/>
+    <mesh name="mount0_pedestal" file="mounts/meshes/rethink_mount/pedestal.stl"/>
+    <mesh name="gripper0_hand" file="grippers/meshes/panda_gripper/hand.stl"/>
+    <mesh name="gripper0_hand_vis" file="grippers/meshes/panda_gripper/hand_vis.stl"/>
+    <mesh name="gripper0_finger" file="grippers/meshes/panda_gripper/finger.stl"/>
+    <mesh name="gripper0_finger_vis" file="grippers/meshes/panda_gripper/finger_vis.stl"/>
+    <mesh name="gripper0_finger_vis2" file="grippers/meshes/panda_gripper/finger_longer.stl"/>
     <mesh name="akita_black_bowl_1_akita_black_bowl_vis" file="akita_black_bowl_vis.msh" scale="0.7 0.7 0.7"/>
     <mesh name="akita_black_bowl_2_akita_black_bowl_vis" file="akita_black_bowl_vis.msh" scale="0.7 0.7 0.7"/>
     <mesh name="cookies_1_cookies_vis" file="cookies_vis.msh" scale="0.005 0.005 0.005"/>
@@ -502,7 +502,7 @@
       <geom name="plate_1_g10" size="0.00254 0.01913 0.02851" pos="-0.03442 0.03386 0.00696" quat="0.605157 -0.153919 0.681357 0.381898" type="box" friction="0.95 0.3 0.1" solref="0.001" solimp="0.998 0.998" density="100" rgba="0.8 0.8 0.8 0.3"/>
       <site name="plate_1_default_site" pos="0 0 0" size="0.002" rgba="1 0 0 0"/>
     </body>
-    <body name="wooden_cabinet_1_main" pos="0.0222758 -0.274014 0.905" quat="0.222715 0 0 0.974884">
+    <body name="wooden_cabinet_1_main" pos="0.0320036 -0.273168 0.905" quat="0.235118 0 0 0.971967">
       <site name="wooden_cabinet_1_default_site" pos="0 0 0" size="0.002" rgba="1 0 0 0"/>
       <body name="wooden_cabinet_1_base">
         <geom name="wooden_cabinet_1_g0" type="mesh" contype="0" conaffinity="0" group="1" friction="0.95 0.3 0.1" solref="0.001" solimp="0.998 0.998" density="100" material="wooden_cabinet_1_wooden_cabinet_base" mesh="wooden_cabinet_1_wooden_cabinet_base_vis"/>
@@ -566,7 +566,7 @@
         </body>
       </body>
     </body>
-    <body name="flat_stove_1_main" pos="-0.404853 -0.141668 0.905">
+    <body name="flat_stove_1_main" pos="-0.401329 -0.144862 0.905">
       <site name="flat_stove_1_default_site" pos="0 0 0" size="0.002" rgba="1 0 0 0"/>
       <body name="flat_stove_1_base">
         <body name="flat_stove_1_burner" pos="0.15 0 0">

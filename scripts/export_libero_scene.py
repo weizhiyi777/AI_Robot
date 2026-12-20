@@ -155,27 +155,32 @@ def main(argv: list[str] | None = None) -> int:
             if key.startswith(("http://", "https://", "file://")):
                 continue
             pth = Path(key)
-            # 实体查找：相对 key 先按 <prefix>/<key>（编译时真实相对路径），
-            # 再按 key；绝对 key 直接用（robosuite 会把部分纹理写成绝对路径）。
+            # xml_ref: 最终写回 XML 的引用（相对）；rel: 拷贝位置
+            # （编译时解析路径 = meshdir/texturedir + 引用）
+            xml_ref = key
             rel = f"{prefix}/{key}".lstrip("/") if prefix else key
             src: Path | None = None
             if pth.is_absolute():
+                # 绝对 key（robosuite 站内路径）：找到实体后改写为相对引用
                 if pth.is_file():
                     src = pth
                 else:
                     src = _find_asset(key, roots)
-                if src is not None:
-                    # 绝对 key：导出目录内改用相对某个资产根的路径
-                    rel = src.name
-                    for root in roots:
-                        try:
-                            rel = str(src.relative_to(root))
-                            break
-                        except ValueError:
-                            continue
+                if src is None:
+                    missing.append(key)
+                    continue
+                r = src.name
+                for root in roots:
+                    try:
+                        r = str(src.relative_to(root))
+                        break
+                    except ValueError:
+                        continue
+                xml_ref = r
+                rel = f"{prefix}/{r}".lstrip("/") if prefix else r
             else:
-                # rel 始终是编译时的解析路径（meshdir/key），只用于定位拷贝
-                # 位置；查找允许先按 rel、再按裸 key（不同资产根布局不一）
+                # 相对 key：rel 始终是编译时的解析路径（meshdir/key），
+                # 只用于定位拷贝位置；查找允许先按 rel、再按裸 key
                 src = _find_asset(rel, roots)
                 if src is None:
                     src = _find_asset(key, roots)
@@ -183,17 +188,16 @@ def main(argv: list[str] | None = None) -> int:
                 missing.append(key)
                 continue
             dst = out / rel
-            if tag == "mesh" and "link1" in key:
-                print(f"[debug] tag={tag} key={key!r} prefix={prefix!r} rel={rel!r} dst={dst}")
             if src.resolve() == dst.resolve():
                 continue  # 已在导出目录内
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
             copied += 1
-            # 绝对路径引用改写为导出目录内相对路径
-            if pth.is_absolute():
+            # 绝对路径引用改写为导出目录内相对路径（不带 prefix，
+            # 编译时由 compiler meshdir/texturedir 再拼）
+            if xml_ref != key:
                 xml_bytes = xml_bytes.replace(
-                    f'file="{key}"'.encode(), f'file="{rel}"'.encode()
+                    f'file="{key}"'.encode(), f'file="{xml_ref}"'.encode()
                 )
     if missing:
         print("[export] 缺失资产（本地将无法渲染这些部件）:")

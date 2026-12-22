@@ -59,3 +59,50 @@ git clone https://github.com/weizhiyi777/AI_Robot.git && cd AI_Robot
 - VesperLee spatial 搬运与 moojink .pt 不同源 → 行为异常，必须用 moojink 全套
 - hf-mirror API 间歇 502 → 用 curl 直下 resolve 端点（见 dl_spatial.sh）
 - py3.10：accelerate==1.15.0、peft==0.21.3（高版本要 py≥3.11）
+
+## 2026-12-22/23 P5-2 环境补充备份（阿里云盘 `/Private_Cloud/AI_Robot/`）
+
+本次除模型 tar / CUDA wheels 外，新增两份环境备份：
+
+| 文件 | 大小 | 内容 |
+|---|---:|---|
+| `AI_Robot_venv_libero_20261222.tar.gz` | 4.0 GB | 完整 `.venv-libero/`（含 `openvla_stubs.py` 与 `.pth`）+ `third_party/LIBERO/`（commit `8f1084e`） |
+| `AI_Robot_env_extras_20261222.tar.gz` | 0.8 MB | `openvla-oft` 源码 checkout（commit `e4287e9`）、`openvla_stubs.py`、`.pth`、当前 `pip freeze`、`~/.libero/config.yaml`、pipy/conda 配置、脱敏 `~/.bashrc`、恢复说明 |
+| `AI_Robot_bbafb15.bundle` | 27 MB | 云端提交 `bbafb15` 的 git bundle 备份 |
+
+### 推荐恢复方式（免重建 venv）
+
+```bash
+# 1) 代码
+git clone https://github.com/weizhiyi777/AI_Robot.git && cd AI_Robot
+
+# 2) 模型（如需重新下载）
+gpushare-cli ali down /Private_Cloud/AI_Robot/oft-spatial.tar /hy-tmp/models/
+gpushare-cli ali down /Private_Cloud/AI_Robot/oft-object.tar  /hy-tmp/models/
+gpushare-cli ali down /Private_Cloud/AI_Robot/openvla_extras.tar /hy-tmp/models/
+tar xf /hy-tmp/models/oft-spatial.tar -C /hy-tmp/models/
+tar xf /hy-tmp/models/oft-object.tar  -C /hy-tmp/models/
+tar xf /hy-tmp/models/openvla_extras.tar -C /hy-tmp/models/
+
+# 3) 完整 venv + LIBERO 资产（必须解压到 /root/Code/AI_Robot）
+gpushare-cli ali down /Private_Cloud/AI_Robot/AI_Robot_venv_libero_20261222.tar.gz /hy-tmp/
+tar xzf /hy-tmp/AI_Robot_venv_libero_20261222.tar.gz
+
+# 4) openvla-oft 源码（固定路径 /hy-tmp/openvla-oft，供 openvla_oft.pth 使用）
+gpushare-cli ali down /Private_Cloud/AI_Robot/AI_Robot_env_extras_20261222.tar.gz /hy-tmp/
+mkdir -p /hy-tmp/env_extras && tar xzf /hy-tmp/AI_Robot_env_extras_20261222.tar.gz -C /hy-tmp/env_extras
+cp -a /hy-tmp/env_extras/AI_Robot_env_extras_20261222/openvla-oft /hy-tmp/openvla-oft
+
+# 5) 配置与密钥（密钥不在备份包中，需手工填写）
+cp /hy-tmp/env_extras/AI_Robot_env_extras_20261222/configs/libero-config.yaml ~/.libero/config.yaml
+echo 'export DEEPSEEK_API_KEY="<YOUR_DEEPSEEK_API_KEY>"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+### 版本与口径记录
+
+- Python 3.10.12；`mujoco==3.2.3`、`robosuite==1.4.1`、`numpy==1.26.4`
+- 当前实际 `.venv-libero` 依赖冻结：`docs/env_freeze/req-libero-vla.txt`（与旧 `req-libero.txt`/`req-openvla.txt` 有差异，以新文件为准；`openvla_stubs.py` 已同步入库）
+- openvla-oft：`e4287e9`；LIBERO：`8f1084e`；模型：`moojink` OpenVLA-OFT spatial 全套
+- DeepSeek Key 只在云端 `~/.bashrc`，**不要提交到仓库**；P5-2 进展与评测见 `docs/hybrid-p5-2.md`
+

@@ -1,0 +1,34 @@
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[eval] suite=libero_spatial tasks=[0] episodes/task=1 mode=vla+openvla-oft-8bit
+[trial] task=0 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[robosuite WARNING] No private macro file found! (macros.py:53)
+[robosuite WARNING] It is recommended to use a private macro file (macros.py:54)
+[robosuite WARNING] To setup, run: python /root/Code/AI_Robot/.venv-libero/lib/python3.10/site-packages/robosuite/scripts/setup_macros.py (macros.py:55)
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+[task] pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate
+[goal] Pick the akita black bowl between the plate and the ramekin and place it on the plate
+Using LIBERO constants:
+  NUM_ACTIONS_CHUNK = 8
+  ACTION_DIM = 7
+  PROPRIO_DIM = 8
+  ACTION_PROPRIO_NORMALIZATION_TYPE = bounds_q99
+If needed, manually set the correct constants in `prismatic/vla/constants.py`!
+12/22 [21:30:23] WARNING  | >> Expected `transformers==4.40.1` and `tokenizers==0.19.1` but got `transformers==4.46.3` and `tokenizers==0.20.3`; there might be inference-time regressions due to dependency changes. If in doubt, pleaseuse the above versions.             modeling_prismatic.py:332
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]Loading checkpoint shards:  25%|██▌       | 1/4 [00:07<00:23,  7.73s/it]Loading checkpoint shards:  50%|█████     | 2/4 [00:13<00:13,  6.84s/it]Loading checkpoint shards:  75%|███████▌  | 3/4 [00:19<00:06,  6.30s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:20<00:00,  4.08s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:20<00:00,  5.07s/it]
+12/22 [21:30:53] WARNING  | >> MatMul8bitLt: inputs will be cast from torch.bfloat16 to float16 during quantization                                                                                                                                                                   _functions.py:18
+[vla] query#1 2.69s chunk=(8, 7)
+[vla] query#10 0.97s chunk=(8, 7)
+[vla] query#20 0.97s chunk=(8, 7)
+[vla] done success=False steps=220/220 requeries=28 wall=111.8s
+  -> success=False rounds=0 wall=156.7s tokens=0
+
+=== LIBERO 评测报告 ===
+trials=1 | tokens=0 | 总墙钟=156.7s
+ task  epi     ok  rounds     wall    tok  instruction
+    0    0  False       0    156.7      0  Pick the akita black bowl between the plate and the rameki vla_steps=220
+总计: 0/1 = 0.0%
+分任务: task0:0/1
+[eval] 报告已写入 artifacts/vla_spatial_t0_recheck.json

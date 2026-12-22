@@ -1,0 +1,269 @@
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[eval] suite=libero_spatial tasks=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9] episodes/task=1 mode=hybrid+vla(8bit)+deepseek-vision-no-tools
+[trial] task=0 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[robosuite WARNING] No private macro file found! (macros.py:53)
+[robosuite WARNING] It is recommended to use a private macro file (macros.py:54)
+[robosuite WARNING] To setup, run: python /root/Code/AI_Robot/.venv-libero/lib/python3.10/site-packages/robosuite/scripts/setup_macros.py (macros.py:55)
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+[task] pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate
+[goal] Pick the akita black bowl between the plate and the ramekin and place it on the plate
+Using LIBERO constants:
+  NUM_ACTIONS_CHUNK = 8
+  ACTION_DIM = 7
+  PROPRIO_DIM = 8
+  ACTION_PROPRIO_NORMALIZATION_TYPE = bounds_q99
+If needed, manually set the correct constants in `prismatic/vla/constants.py`!
+12/22 [21:49:22] WARNING  | >> Expected `transformers==4.40.1` and `tokenizers==0.19.1` but got `transformers==4.46.3` and `tokenizers==0.20.3`; there might be inference-time regressions due to dependency changes. If in doubt, pleaseuse the above versions.             modeling_prismatic.py:332
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]Loading checkpoint shards:  25%|██▌       | 1/4 [00:08<00:24,  8.05s/it]Loading checkpoint shards:  50%|█████     | 2/4 [00:13<00:13,  6.67s/it]Loading checkpoint shards:  75%|███████▌  | 3/4 [00:18<00:06,  6.01s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:19<00:00,  3.81s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:19<00:00,  4.86s/it]
+[hybrid] DeepSeek 拆解: stages=['定位目标碗', '接近并抓取目标碗', '抬升目标碗', '搬运至盘子上方', '下降释放并确认'] understanding=在桌面场景中定位位于盘子与小烤盅之间的黑色秋田碗，抓取后搬运并放置到盘子上。
+12/22 [21:49:53] WARNING  | >> MatMul8bitLt: inputs will be cast from torch.bfloat16 to float16 during quantization                                                                                                                                                                   _functions.py:18
+[vla] query#1 2.57s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=front 图中黑色碗仍在盘子与小烤盅之间的桌面，夹爪位于下方且空着；wrist 图中碗体清晰可见，适合用视觉抓取对齐工具定位碗沿并闭环抓取。
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗清晰可见，位于夹爪左下方，夹爪张开且未夹住碗；front 图中碗仍在桌面原位，尚未搬运。
+[debug] grasp_track ref eef=[-0.052, 0.155, 0.953] bowl_px=(49.6,30.9) r=84.5
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色花纹碗清晰可见，夹爪位于碗上方但尚未夹住，碗仍在桌面；前两次 grasp_align 未成功，建议再次调用视觉抓取对齐工具。
+[debug] grasp_track moved=0.066m px_err=38.8 r_err=17.8 consistent=False count=0
+[debug] grasp_track moved=0.055m px_err=0.9 r_err=0.5 consistent=True count=0
+[debug] grasp_track moved=0.058m px_err=24.3 r_err=22.5 consistent=False count=1
+[vla] query#10 0.88s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕相机中黑色花纹碗清晰可见，夹爪位于碗沿上方但尚未夹住，碗仍在桌面；此前多次 grasp_align 未成功，建议再次调用视觉抓取对齐工具。
+[debug] grasp_track ref eef=[0.013, 0.164, 0.947] bowl_px=(42.5,46.5) r=99.5
+[debug] grasp_track wait moved=0.020m px_err=16.0 confirmed=False
+[hybrid] done success=True steps=84/220 requeries=11 checks=4 servo_runs=0 servo_steps=0 tools=0 tool_feedback=0 calls=5 tokens=6929 wall=52.8s
+  -> success=True rounds=4 wall=94.3s tokens=6929
+[trial] task=1 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate
+[goal] Pick the akita black bowl next to the ramekin and place it on the plate
+[hybrid] DeepSeek 拆解: stages=['定位目标碗与参照物', '接近并抓取黑色碗', '抬升并搬运至盘子上方', '对中并下降释放', '确认放置完成'] understanding=在桌面场景中定位并抓取紧邻小烤盅（ramekin）的黑色秋田碗（akita black bowl），将其搬运并放置到盘子上。
+[vla] query#1 0.85s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=front 图中黑色碗仍在桌面右侧、紧邻小烤盅，夹爪位于下方且空着；腕相机中碗体清晰可见，适合用视觉抓取对齐工具定位碗沿并闭环抓取。
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗沿清晰可见，夹爪张开且位于碗上方，尚未夹住；front 图中碗仍在桌面原位，建议用视觉抓取对齐工具定位碗沿并闭环抓取。
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗沿清晰可见，夹爪张开且未夹住碗，碗仍在桌面；前两次 grasp_align 未成功，建议再次调用视觉抓取对齐工具。
+[debug] grasp_track ref eef=[-0.149, 0.268, 0.963] bowl_px=(55.5,105.5) r=63.9
+[vla] query#10 0.83s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗清晰可见，位于夹爪右上方，夹爪仍空着未夹住碗；此前多次 grasp_align 未成功，但当前碗体在腕相机中清晰，可再次调用视觉抓取对齐。
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕相机中黑色碗沿清晰可见，夹爪位于碗上方但尚未夹住，碗仍在桌面；此前多次 grasp_align 未成功，但当前腕相机视野清晰，可再次调用视觉抓取对齐。
+[hybrid] DeepSeek check#6: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕相机中黑色碗沿清晰可见，夹爪位于碗上方但尚未夹住，碗仍在桌面；此前多次 grasp_align 未成功，建议再次调用视觉抓取对齐工具。
+[hybrid] DeepSeek check#7: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗清晰可见，夹爪张开位于碗上方但未夹住，碗仍在桌面；此前多次 grasp_align 未成功，但当前碗体在腕相机中清晰，可再次调用视觉抓取对齐。
+[vla] query#20 0.82s chunk=(8, 7)
+[hybrid] DeepSeek check#8: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕相机中可见碗体清晰位于夹爪下方，但夹爪仍张开且碗未离开桌面；front 视角中机械臂位于碗附近，尚未夹住目标碗。
+[hybrid] DeepSeek check#9: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中可见银色碗体位于夹爪下方，夹爪张开未夹住；front 图中碗仍在桌面，机械臂位于碗上方，需视觉对齐抓取。
+[hybrid] DeepSeek check#10: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中可见银色碗体位于夹爪下方，夹爪张开未夹住；front 图中碗仍在桌面，机械臂位于碗上方，需视觉对齐抓取。
+[hybrid] done success=False steps=220/220 requeries=28 checks=10 servo_runs=0 servo_steps=0 tools=0 tool_feedback=0 calls=11 tokens=16614 wall=118.7s
+  -> success=False rounds=10 wall=128.1s tokens=16614
+[trial] task=2 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate
+[goal] Pick the akita black bowl from table center and place it on the plate
+[hybrid] DeepSeek 拆解: stages=['定位目标碗与盘子', '接近并抓取黑色秋田碗', '抬升碗', '搬运至盘子上方', '下降并释放碗', '确认放置完成'] understanding=从桌面中央抓取黑色秋田碗，并将其搬运放置到盘子（plate）上。
+[vla] query#1 0.96s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗清晰可见，位于视野中央偏下；夹爪张开且未夹住碗，碗仍在桌面，适合调用视觉抓取对齐工具。
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗清晰可见且位于夹爪下方偏右，夹爪张开未夹住碗，碗仍在桌面；front 图中碗也仍在桌面中央，建议用视觉抓取对齐工具定位碗沿并闭环抓取。
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色花纹碗清晰可见且位于夹爪下方，但夹爪尚未夹住碗，碗仍在桌面；前两次 grasp_align 未成功，建议再次调用视觉抓取对齐工具。
+[debug] grasp_track ref eef=[-0.084, 0.06, 0.927] bowl_px=(233.6,41.5) r=127.1
+[debug] grasp_track moved=0.044m px_err=10.1 r_err=30.0 consistent=False count=0
+[debug] grasp_track moved=0.083m px_err=1.1 r_err=1.1 consistent=True count=0
+[vla] query#10 0.84s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色花纹碗清晰可见，夹爪位于碗上方但尚未夹住，碗仍在桌面；此前多次 grasp_align 未成功，建议继续用视觉抓取对齐工具定位碗沿并闭环抓取。
+[debug] grasp_track moved=0.082m px_err=1.3 r_err=1.1 consistent=True count=1
+[hybrid] 视觉伺服暂缓：腕相机碗/盘不在安全像素区 (held_motion_track)
+[debug] grasp_track moved=0.065m px_err=2.5 r_err=2.0 consistent=True count=2
+[hybrid] 视觉伺服暂缓：腕相机碗/盘不在安全像素区 (held_motion_track)
+[debug] grasp_track moved=0.056m px_err=1.6 r_err=0.0 consistent=True count=3
+[hybrid] DeepSeek check#5: stage=align grasped=True near_plate=True aligned=False recommend=align_now reason=腕相机中黑色花纹碗被夹爪夹住并悬在红白条纹盘子上方，但碗偏在盘子右上侧，尚未与盘心对齐。
+[hybrid] 视觉伺服暂缓：腕相机碗/盘不在安全像素区 (deepseek_align_now)
+[hybrid] done success=True steps=100/220 requeries=13 checks=5 servo_runs=0 servo_steps=0 tools=0 tool_feedback=0 calls=6 tokens=8678 wall=58.9s
+  -> success=True rounds=5 wall=69.3s tokens=8678
+[trial] task=3 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate
+[goal] Pick the akita black bowl on the cookies box and place it on the plate
+[hybrid] DeepSeek 拆解: stages=['定位目标碗与盘子', '接近并抓取黑色碗', '抬升并搬运碗', '对中盘子并下降释放', '确认放置完成'] understanding=从饼干盒上抓取 akita 黑色碗，并将其搬运放置到盘子中。
+[vla] query#1 0.87s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=front 图中黑色碗仍在饼干盒上，夹爪位于下方未接触碗；wrist 图中碗沿清晰可见，机械臂尚未接近抓取位置，继续执行接近抓取。
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗清晰可见且位于夹爪下方，但夹爪张开、碗仍在桌面/饼干盒上，尚未夹住；front 图显示夹爪位于碗上方附近，建议用视觉抓取对齐工具定位碗沿并闭环抓取。
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色花纹碗清晰可见，位于饼干盒上，夹爪尚未夹住碗；front 图中碗仍在饼干盒上，盘子位于右上方。
+[hybrid] done success=True steps=72/220 requeries=9 checks=3 servo_runs=0 servo_steps=0 tools=0 tool_feedback=0 calls=4 tokens=5362 wall=41.4s
+  -> success=True rounds=3 wall=51.4s tokens=5362
+[trial] task=4 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate
+[goal] Pick the akita black bowl in the top layer of the wooden cabinet and place it on the plate
+[hybrid] DeepSeek 拆解: stages=['定位目标碗', '抓取黑色碗', '抬升并移出柜子', '搬运到盘子上方', '下降释放并确认'] understanding=从木质柜子的顶层取出 akita 黑色碗，并将其放到盘子（plate）上。
+[vla] query#1 0.87s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗清晰可见，夹爪张开且位于碗上方附近，尚未夹住碗；建议用视觉抓取对齐工具定位碗沿并闭环抓取。
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗清晰可见（带黄色轮廓），夹爪张开且位于碗上方，尚未夹住；front 视角显示碗仍在柜子顶层内。
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色花纹碗清晰可见，夹爪张开且尚未夹住碗，碗仍在柜子顶层内；前两次 grasp_align 未成功，建议再次调用视觉抓取对齐工具。
+[debug] grasp_track ref eef=[0.032, -0.066, 1.128] bowl_px=(231.7,104.9) r=71.7
+[debug] grasp_track moved=0.045m px_err=113.0 r_err=8.1 consistent=False count=0
+[vla] query#10 0.81s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机右侧可见柜内黑色碗沿，夹爪仍空着且未夹住碗；此前多次 grasp_align 未成功，但当前碗体在腕相机中清晰可见，可再次调用视觉抓取对齐。
+[debug] grasp_track moved=0.062m px_err=45.5 r_err=11.9 consistent=False count=0
+[debug] grasp_track moved=0.069m px_err=162.1 r_err=52.6 consistent=False count=0
+[debug] grasp_track moved=0.079m px_err=180.3 r_err=63.5 consistent=False count=0
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机视野中只有盘子和饼干盒，未见黑色碗；front 图中碗仍在柜子顶层，夹爪空着且远离碗，需用腕相机定位碗沿后对齐抓取。
+[hybrid] DeepSeek check#6: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机只看到盘子，未见黑色碗；front 中碗仍在柜子顶层，夹爪空着且未靠近碗，需用腕相机定位碗沿后闭环对齐抓取。
+[hybrid] DeepSeek check#7: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机只看到盘子，未见黑色碗；front 中碗仍在柜子顶层，夹爪空着且未靠近碗，需用腕相机定位碗沿对齐抓取。
+[vla] query#20 0.92s chunk=(8, 7)
+[hybrid] DeepSeek check#8: stage=grasp grasped=False near_plate=False aligned=False recommend=retry_grasp reason=腕相机只看到盘子，夹爪空着且未对准柜内黑色碗；front 中碗仍在柜子顶层，需先抬升张爪重新抓取。
+[hybrid] DeepSeek check#9: stage=grasp grasped=False near_plate=False aligned=False recommend=retry_grasp reason=腕相机只看到盘子，夹爪空着；front 中黑色碗仍在柜子顶层，机械臂未夹住碗。
+[hybrid] DeepSeek check#10: stage=grasp grasped=False near_plate=False aligned=False recommend=retry_grasp reason=腕相机只看到盘子，夹爪空着；front 中黑色碗仍在柜子顶层，机械臂在柜外，尚未抓住碗。
+[hybrid] done success=False steps=220/220 requeries=28 checks=10 servo_runs=0 servo_steps=0 tools=0 tool_feedback=0 calls=11 tokens=16328 wall=114.6s
+  -> success=False rounds=10 wall=124.9s tokens=16328
+[trial] task=5 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate
+[goal] Pick the akita black bowl on the ramekin and place it on the plate
+[hybrid] DeepSeek 拆解: stages=['定位目标碗与盘子', '接近并抓取目标碗', '抬升目标碗', '搬运至盘子上方', '对中并下降释放', '确认放置完成'] understanding=从图像中识别叠放在小烤盅上的黑色秋田碗，抓取该碗并搬运到盘子处，对中后放下并确认放置完成。
+[vla] query#1 0.87s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=俯视图中黑色碗仍叠放在小烤盅上，夹爪位于其下方区域尚未接触；腕相机中碗体清晰可见，机械臂正朝目标区域移动，可继续接近抓取。
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗清晰可见，位于夹爪左侧，夹爪张开且未夹住碗；front 图中碗仍在桌面/烤盅上，建议用视觉抓取对齐工具定位碗沿并闭环抓取。
+[debug] grasp_track ref eef=[-0.207, 0.158, 0.958] bowl_px=(36.2,30.0) r=107.1
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色花纹碗清晰可见，夹爪位于碗沿上方但尚未夹住；front 图中碗仍在桌面/烤盅附近，未接近盘子。
+[debug] grasp_track moved=0.049m px_err=1.1 r_err=0.4 consistent=True count=0
+[debug] grasp_track moved=0.075m px_err=1.9 r_err=0.2 consistent=True count=1
+[debug] grasp_track moved=0.073m px_err=1.8 r_err=0.7 consistent=True count=2
+[vla] query#10 0.82s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中目标黑碗清晰可见，夹爪位于碗上方但尚未夹住，碗仍在桌面/烤盅上；前两次 grasp_align 后仍未抓稳，建议再次调用视觉抓取对齐工具。
+[debug] grasp_track moved=0.072m px_err=13.6 r_err=18.8 consistent=False count=3
+[debug] grasp_track moved=0.055m px_err=2.0 r_err=1.1 consistent=True count=0
+[debug] grasp_track moved=0.063m px_err=9.4 r_err=23.1 consistent=False count=1
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕相机中黑色花纹碗清晰可见，夹爪位于碗沿上方但尚未夹住，碗仍在桌面/烤盅上；此前多次 grasp_align 未成功，但当前腕相机视野清晰，可再次调用视觉抓取对齐。
+[debug] grasp_track wait moved=0.018m px_err=12.0 confirmed=False
+[debug] grasp_track moved=0.042m px_err=6.9 r_err=4.8 consistent=True count=0
+[hybrid] done success=True steps=109/220 requeries=14 checks=5 servo_runs=0 servo_steps=0 tools=0 tool_feedback=0 calls=6 tokens=8980 wall=67.7s
+  -> success=True rounds=5 wall=78.6s tokens=8980
+[trial] task=6 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate
+[goal] Pick the akita black bowl next to the cookies box and place it on the plate
+[hybrid] DeepSeek 拆解: stages=['定位目标碗', '接近并抓取碗', '抬升碗', '搬运到盘子上方', '下降释放并确认'] understanding=抓取饼干盒旁边的黑色秋田碗，并将其放到盘子上。
+[vla] query#1 0.90s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗清晰可见，位于夹爪下方偏右，夹爪张开且尚未夹住碗；俯视图显示碗仍在桌面初始位置，建议用视觉抓取对齐工具定位碗沿并闭环抓取。
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗清晰可见，位于饼干盒旁，夹爪张开且未夹住碗，碗仍在桌面。
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色花纹碗清晰可见且位于夹爪下方，但夹爪仍张开、碗未随夹爪抬起，前两次抓取未成功，建议用视觉抓取对齐工具重新对齐抓取。
+[debug] grasp_track ref eef=[0.097, -0.002, 0.978] bowl_px=(82.3,127.6) r=63.2
+[debug] grasp_track moved=0.036m px_err=30.6 r_err=5.2 consistent=False count=0
+[vla] query#10 0.83s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色花纹碗清晰可见于右侧，夹爪空着且未夹住碗；此前多次抓取未成功，建议用视觉抓取对齐工具定位碗沿并闭环抓取。
+[debug] grasp_track moved=0.034m px_err=112.7 r_err=11.5 consistent=False count=0
+[debug] grasp_track wait moved=0.024m px_err=104.8 confirmed=False
+[debug] grasp_track moved=0.060m px_err=60.5 r_err=19.1 consistent=False count=0
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中只见盘子与饼干盒，未见黑色碗体；front 图中夹爪空着，碗仍在桌面左侧，需用腕相机定位碗沿后闭环对齐抓取。
+[hybrid] DeepSeek check#6: stage=grasp grasped=False near_plate=False aligned=False recommend=retry_grasp reason=腕相机只看到盘子，夹爪空着且未夹住碗；目标碗仍在桌面，需先抬升张爪后重新抓取。
+[hybrid] DeepSeek check#7: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=腕相机正对盘子，夹爪空着；front 图中黑色碗仍在饼干盒旁桌面，未被夹住。
+[vla] query#20 0.90s chunk=(8, 7)
+[hybrid] DeepSeek check#8: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=腕相机只看到红白条纹盘子，夹爪空着且位于盘子上方；黑色碗仍在桌面左侧，未被夹住。
+[hybrid] DeepSeek check#9: stage=grasp grasped=False near_plate=False aligned=False recommend=retry_grasp reason=腕相机视野中只有盘子，未见黑色碗；front 图中夹爪空着，碗仍在桌面左侧，尚未抓住。
+[hybrid] DeepSeek check#10: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中清晰可见红白条纹盘子，夹爪空着且位于盘子上方；目标黑碗在俯视图中位于饼干盒左侧，尚未被夹住，需先定位并对齐抓取。
+[hybrid] done success=False steps=220/220 requeries=28 checks=10 servo_runs=0 servo_steps=0 tools=0 tool_feedback=0 calls=11 tokens=16050 wall=117.2s
+  -> success=False rounds=10 wall=127.2s tokens=16050
+[trial] task=7 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate
+[goal] Pick the akita black bowl on the stove and place it on the plate
+[hybrid] DeepSeek 拆解: stages=['定位并接近炉灶上的黑碗', '抓取黑碗', '抬升黑碗', '搬运至盘子上方', '下降并释放黑碗', '确认放置完成'] understanding=从炉灶上抓取 akita 黑色碗，并将其搬运放置到盘子中。
+[vla] query#1 0.90s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕部图像中黑碗清晰位于炉灶上，夹爪张开且尚未夹住碗，碗仍在初始位置；前视图中夹爪位于碗上方但未闭合。
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕部图像中黑碗清晰可见但位于夹爪右侧，夹爪张开且未夹住碗；前视图中碗仍在炉灶上，尚未抓取。
+[debug] grasp_track ref eef=[-0.275, -0.089, 0.946] bowl_px=(222.4,35.6) r=130.3
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕部图像中黑碗清晰可见且位于夹爪下方，但夹爪尚未夹住碗沿；前视图像显示碗仍在炉灶上，需用视觉抓取对齐工具定位碗沿并闭环抓取。
+[debug] grasp_track moved=0.096m px_err=6.7 r_err=1.0 consistent=True count=0
+[debug] grasp_track moved=0.093m px_err=2.9 r_err=3.5 consistent=True count=1
+[vla] query#10 0.82s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕部图像中黑碗清晰可见且位于夹爪下方，但夹爪尚未夹住碗，前视图中碗仍在炉灶上；此前多次 grasp_align 未成功，建议再次调用视觉抓取对齐工具。
+[debug] grasp_track moved=0.176m px_err=5.0 r_err=0.9 consistent=True count=2
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕部图像中黑碗清晰可见，位于夹爪下方偏右，夹爪尚未夹住碗；前视图中碗仍在炉灶上，需用视觉抓取对齐工具定位碗沿并闭环抓取。
+[hybrid] DeepSeek check#6: stage=align grasped=True near_plate=True aligned=False recommend=align_now reason=腕部图像显示夹爪已夹住带花纹的碗沿，碗悬在红白条纹盘子上方但明显偏在盘子右上侧，尚未对中，应交给视觉伺服精修对位后再释放。
+[hybrid] 视觉伺服暂缓：腕相机碗/盘不在安全像素区 (deepseek_align_now)
+[hybrid] DeepSeek check#7: stage=align grasped=True near_plate=True aligned=False recommend=align_now reason=腕部图像显示夹爪夹住花纹碗沿，碗已悬在红白条纹盘子上方但偏在盘沿一侧，尚未对中，需视觉伺服精修后释放。
+[debug] grasp_track ref eef=[0.05, 0.248, 0.959] bowl_px=(213.1,48.2) r=93.8
+[hybrid] 视觉伺服暂缓：腕相机碗/盘不在安全像素区 (deepseek_align_now)
+[vla] query#20 0.81s chunk=(8, 7)
+[debug] grasp_track ref eef=[0.053, 0.251, 0.952] bowl_px=(212.6,49.4) r=92.5
+[hybrid] DeepSeek check#8: stage=align grasped=True near_plate=True aligned=False recommend=align_now reason=腕部图像显示夹爪夹住花纹碗，碗位于红白条纹盘子上方但偏在盘沿一侧，尚未与盘子对中，需视觉伺服精修后再释放。
+[hybrid] 视觉伺服暂缓：腕相机碗/盘不在安全像素区 (deepseek_align_now)
+[hybrid] DeepSeek check#9: stage=align grasped=True near_plate=True aligned=False recommend=align_now reason=腕部图像显示夹爪夹住花纹碗，碗位于红白条纹盘子上方但明显偏右，尚未与盘子对中，需视觉伺服精修对位后再释放。
+[hybrid] 视觉伺服暂缓：腕相机碗/盘不在安全像素区 (deepseek_align_now)
+[hybrid] DeepSeek check#10: stage=align grasped=True near_plate=True aligned=False recommend=align_now reason=腕部图像显示夹爪仍夹住花纹碗，碗位于红白条纹盘子上方但明显偏右，尚未与盘子对中；前视图像也显示碗悬在盘子附近。
+[hybrid] 视觉伺服暂缓：腕相机碗/盘不在安全像素区 (deepseek_align_now)
+[hybrid] done success=False steps=220/220 requeries=28 checks=10 servo_runs=0 servo_steps=0 tools=0 tool_feedback=0 calls=11 tokens=16713 wall=124.0s
+  -> success=False rounds=10 wall=134.0s tokens=16713
+[trial] task=8 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate
+[goal] Pick the akita black bowl next to the plate and place it on the plate
+[hybrid] DeepSeek 拆解: stages=['定位目标碗与盘子', '接近并抓取黑色碗', '抬升并搬运到盘子上方', '视觉伺服对中盘子', '下降释放并确认完成'] understanding=从盘子旁边的位置抓取 akita 黑色碗，并将其搬运到盘子上方后放下。
+[vla] query#1 0.95s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=俯视图中黑色碗仍在盘子右侧桌面，腕相机中可见碗体但夹爪张开且未夹住，机械臂尚未对准碗。
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗清晰可见且位于夹爪下方偏左，夹爪张开未夹住碗，碗仍在桌面；front 视角显示机械臂尚未对准碗，建议用视觉抓取对齐工具定位碗沿并闭环抓取。
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗清晰可见，位于画面左上角，夹爪张开且未夹住碗；前两次 grasp_align 尚未执行，建议调用视觉抓取对齐工具定位碗沿并闭环抓取。
+[debug] grasp_track ref eef=[0.004, 0.25, 0.958] bowl_px=(51.4,53.5) r=77.9
+[vla] query#10 0.84s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色花纹碗清晰可见，位于盘子旁，夹爪尚未夹住碗；前三次 grasp_align 均未成功，建议再次调用视觉抓取对齐工具。
+[debug] grasp_track moved=0.046m px_err=4.7 r_err=4.1 consistent=True count=0
+[debug] grasp_track moved=0.035m px_err=2.3 r_err=1.5 consistent=True count=1
+[hybrid] 触发视觉伺服(held_motion_track): plate=(132.1,105.3) bowl=(50.2,51.3) err=98.1px eef_z=0.995 held=True
+[debug] trigger eef=[0.028, 0.198, 0.995] b1=[0.037, 0.237, 0.948] plate=[0.056, 0.187, 0.902] xy=0.053
+[servo] 腕相机世界定位: plate_xy=(0.053,0.189) bowl_xy=(0.040,0.267) offset=(0.012,0.068) eef_target=(0.040,0.121)
+[debug] wrist_est world b1=[0.037, 0.237, 0.948] plate=[0.056, 0.187, 0.902] est_err_xy=[0.003, 0.03] plate_err_xy=[-0.003, 0.002] pix_det plate=(132.1,105.3) bowl=(50.2,51.3) gt_bowl=(86.6,63.0) gt_plate=(132.7,108.4) offset_cam=[-0.036, -0.007, -0.049] quat=[0.982, -0.187, 0.017, -0.028]
+[servo] wrist_align#1 eef=(0.028,0.198) target=(0.040,0.121) d=0.078m
+[servo] wrist_align#3 eef=(0.037,0.185) target=(0.040,0.121) d=0.064m
+[servo] wrist_align#5 eef=(0.043,0.169) target=(0.040,0.121) d=0.048m
+[servo] wrist_align#7 eef=(0.042,0.152) target=(0.040,0.121) d=0.030m
+[servo] wrist_align#9 eef=(0.041,0.134) target=(0.040,0.121) d=0.013m
+[servo] 高处对中完成 d=0.003m
+[servo] wrist_lower#1 eef_z=0.997 d=0.003m
+[servo] wrist_lower#4 eef_z=0.980 d=0.002m
+[servo] wrist_lower#7 eef_z=0.957 d=0.001m
+[servo] 到达放置高度 eef_z=0.950 d=0.001m
+[servo] 低高度对中完成 d=0.001m
+[servo] 释放前 d=0.001m，松爪
+[debug] open#1 eef=[0.04, 0.12, 0.946] b1=[0.053, 0.165, 0.91] plate=[0.056, 0.188, 0.906] xy=0.023 succ=False
+[servo] 释放后 check_success=True (+19)
+[tool] servo_place#1 ok=True steps=19 elapsed=6.71s msg=视觉伺服成功 steps=19
+[hybrid] done success=True steps=99/220 requeries=11 checks=4 servo_runs=1 servo_steps=19 tools=1 tool_feedback=1 calls=5 tokens=6919 wall=57.4s
+  -> success=True rounds=4 wall=67.4s tokens=6919
+[trial] task=9 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate
+[goal] Pick the akita black bowl on the wooden cabinet and place it on the plate
+[hybrid] DeepSeek 拆解: stages=['定位目标碗', '对准并抓取碗', '抬升碗', '搬运到盘子附近', '对中并下降释放', '确认完成'] understanding=从木柜上定位并抓取 akita 黑色碗，将其搬运到盘子附近并对中后放下。
+[vla] query#1 0.83s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕部相机中黑色碗清晰可见，位于夹爪下方偏右，夹爪张开且未夹住碗；前视图中碗仍在木柜上，尚未搬运。
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕部相机中黑色碗清晰可见，位于画面右侧柜面上，夹爪张开且未夹住碗；前视图中碗仍在柜面，尚未抓取。
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕部相机中黑色花纹碗清晰可见且占据画面大部分，夹爪位于碗沿上方但尚未夹住；前视图中碗仍在木柜上，未接近盘子。
+[debug] grasp_track ref eef=[0.006, -0.211, 1.201] bowl_px=(230.9,33.0) r=103.7
+[debug] grasp_track moved=0.085m px_err=5.2 r_err=4.9 consistent=True count=0
+[vla] query#10 0.81s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕部相机中黑色花纹碗清晰可见，位于画面右侧且夹爪尚未夹住；前视图中碗仍在木柜上，机械臂位于碗附近但未完成抓取。
+[debug] grasp_track moved=0.079m px_err=5.8 r_err=5.3 consistent=True count=1
+[debug] grasp_track moved=0.084m px_err=3.3 r_err=2.9 consistent=True count=2
+[debug] grasp_track moved=0.092m px_err=0.6 r_err=0.8 consistent=True count=3
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕部相机中黑色花纹碗清晰可见，位于画面右侧，夹爪尚未夹住碗；前视图中碗仍在木柜上，盘子位于右上方。
+[debug] grasp_track moved=0.095m px_err=0.4 r_err=0.3 consistent=True count=4
+[debug] grasp_track moved=0.090m px_err=0.8 r_err=0.3 consistent=True count=5
+[debug] grasp_track moved=0.076m px_err=3.7 r_err=3.3 consistent=True count=6
+[hybrid] done success=True steps=120/220 requeries=15 checks=5 servo_runs=0 servo_steps=0 tools=0 tool_feedback=0 calls=6 tokens=8717 wall=69.4s
+  -> success=True rounds=5 wall=79.7s tokens=8717
+
+=== LIBERO 评测报告 ===
+trials=10 | tokens=111290 | 总墙钟=954.9s
+ task  epi     ok  rounds     wall    tok  instruction
+    0    0   True       4     94.3   6929  Pick the akita black bowl between the plate and the rameki vla_steps=84 checks=4 calls=5 servo_steps=0 servo_runs=0 tool_calls=0
+    1    0  False      10    128.1  16614  Pick the akita black bowl next to the ramekin and place it vla_steps=220 checks=10 calls=11 servo_steps=0 servo_runs=0 tool_calls=0
+    2    0   True       5     69.3   8678  Pick the akita black bowl from table center and place it o vla_steps=100 checks=5 calls=6 servo_steps=0 servo_runs=0 tool_calls=0
+    3    0   True       3     51.4   5362  Pick the akita black bowl on the cookies box and place it  vla_steps=72 checks=3 calls=4 servo_steps=0 servo_runs=0 tool_calls=0
+    4    0  False      10    124.9  16328  Pick the akita black bowl in the top layer of the wooden c vla_steps=220 checks=10 calls=11 servo_steps=0 servo_runs=0 tool_calls=0
+    5    0   True       5     78.6   8980  Pick the akita black bowl on the ramekin and place it on t vla_steps=109 checks=5 calls=6 servo_steps=0 servo_runs=0 tool_calls=0
+    6    0  False      10    127.2  16050  Pick the akita black bowl next to the cookies box and plac vla_steps=220 checks=10 calls=11 servo_steps=0 servo_runs=0 tool_calls=0
+    7    0  False      10    134.0  16713  Pick the akita black bowl on the stove and place it on the vla_steps=220 checks=10 calls=11 servo_steps=0 servo_runs=0 tool_calls=0
+    8    0   True       4     67.4   6919  Pick the akita black bowl next to the plate and place it o vla_steps=99 checks=4 calls=5 servo_steps=19 servo_runs=1 tool_calls=1
+    9    0   True       5     79.7   8717  Pick the akita black bowl on the wooden cabinet and place  vla_steps=120 checks=5 calls=6 servo_steps=0 servo_runs=0 tool_calls=0
+总计: 6/10 = 60.0%
+分任务: task0:1/1, task1:0/1, task2:1/1, task3:1/1, task4:0/1, task5:1/1, task6:0/1, task7:0/1, task8:1/1, task9:1/1
+[eval] 报告已写入 artifacts/ablation_spatial_deepseek_only.json

@@ -209,6 +209,30 @@ class LiberoBackend:
             "ctrl": sim_data.ctrl.copy(),
         }
 
+    def camera_pose(self, camera: str = "wrist"):
+        """返回机器人自身相机的世界位姿与垂直视场角（由正运动学得到）。
+
+        这只是相机（机器人传感器/手眼标定）位姿，不含任何物体真值坐标。
+        """
+        name = CAMERA_MAP.get(str(camera), str(camera))
+        mw = self.env.sim.model
+        model = mw._model
+        cid = None
+        for i in range(model.ncam):
+            try:
+                if mw.camera_id2name(i) == name:
+                    cid = i
+                    break
+            except Exception:
+                continue
+        if cid is None:
+            return None
+        data = self.env.sim.data._data
+        pos = np.asarray(data.cam_xpos[cid], dtype=float).copy()
+        mat = np.asarray(data.cam_xmat[cid], dtype=float).reshape(3, 3).copy()
+        fovy = float(model.cam_fovy[cid])
+        return pos, mat, fovy
+
     def set_shadows(self, enabled: bool) -> None:
         """robosuite 渲染无阴影开关，仅记录（保持接口一致）。"""
         self._render_shadows = bool(enabled)

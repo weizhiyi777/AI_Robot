@@ -1,0 +1,57 @@
+{
+  "suite": "libero_spatial",
+  "mode": "hybrid+vla(8bit)+deepseek-vision-no-tools",
+  "config": {
+    "tasks": [
+      8
+    ],
+    "episodes": 1,
+    "max_rounds": 20,
+    "reasoning": null,
+    "obs_mode": "gt",
+    "exec_mode": "hybrid",
+    "vla_quant": "8bit",
+    "hybrid_check_every": 3,
+    "hybrid_servo": false,
+    "hybrid_tools": false
+  },
+  "summary": {
+    "n": 1,
+    "success": 0,
+    "success_rate": 0.0,
+    "by_task": {
+      "8": {
+        "n": 1,
+        "success": 0,
+        "rate": 0.0
+      }
+    },
+    "errors": 0,
+    "tokens_total": 16583,
+    "wall_total_s": 167.1
+  },
+  "results": [
+    {
+      "suite": "libero_spatial",
+      "task": 8,
+      "episode": 0,
+      "instruction": "Pick the akita black bowl next to the plate and place it on the plate",
+      "success": false,
+      "rounds": 10,
+      "plans": 1,
+      "tokens": 16583,
+      "sim_time": 11.5,
+      "wall_s": 167.1,
+      "obs_seq": 0,
+      "blocks": {},
+      "error": null,
+      "exec_mode": "hybrid",
+      "vla_steps": 220,
+      "vla_requeries": 28,
+      "hybrid_calls": 11,
+      "servo_steps": 0,
+      "servo_runs": 0,
+      "tool_calls": 0
+    }
+  ]
+}

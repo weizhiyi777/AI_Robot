@@ -75,3 +75,28 @@ python -m ai_robot.eval.libero_eval ... --sync-checks
 ```
 
 评测 JSON 的 `config` 中会记录 `on_demand_render` 与 `async_checks` 实际取值。
+
+## 5. 干净全量评测（优化后代码，2026-12-23）
+
+8 个评测串行运行（每个进程重新加载模型），命令与耗时记录在
+`docs/env_freeze/clean_optimized_results/opt_eval_timing_summary.log`；
+总墙钟 **4406s（73m26s）**。
+
+| 套件 | 方法 | 成功率（旧 → 新） | 耗时（旧 trial 和 → 新进程） | 加速 |
+|---|---|---:|---:|---:|
+| libero_spatial | 纯 VLA | 6/10 → 4/10 | 803.5s → 412s | 1.95× |
+| libero_spatial | Hybrid | 8/10 → 7/10 | 867.0s → 384s | 2.26× |
+| libero_object | 纯 VLA | 7/10 → 9/10 | 800.3s → 383s | 2.09× |
+| libero_object | Hybrid | 9/10 → 9/10 | 826.4s → 428s | 1.93× |
+| libero_goal | 纯 VLA | 5/10 → 5/10 | 969.5s → 418s | 2.32× |
+| libero_goal | Hybrid | 1/10 → 3/10 | 1520.7s → 521s | 2.92× |
+| libero_10 | 纯 VLA | 2/10 → 0/10 | 1819.9s → 912s | 2.00× |
+| libero_10 | Hybrid | 0/10 → 0/10 | 2109.9s → 948s | 2.23× |
+
+- 总耗时：旧 `wall_total_s` 之和 9717.2s → 新进程实际墙钟 4406s（**2.21×**）；
+  新 JSON `wall_total_s` 之和 4349.4s。
+- 新结果单人单 episode，success 受图像帧时序微小差异影响，边界任务有翻转
+  （如 spatial 纯 VLA 6→4、object 纯 VLA 7→9）；如需严格复现旧时序可用
+  `--sync-checks --no-on-demand-render`。
+- 本轮 hybrid token 总量 582,273（spatial 89,494 / object 133,140 /
+  goal 151,043 / 10 208,596），全部 rc=0。

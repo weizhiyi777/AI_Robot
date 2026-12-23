@@ -1,0 +1,165 @@
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[eval] suite=libero_10 tasks=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9] episodes/task=1 mode=vla+openvla-oft-8bit
+[trial] task=0 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[robosuite WARNING] No private macro file found! (macros.py:53)
+[robosuite WARNING] It is recommended to use a private macro file (macros.py:54)
+[robosuite WARNING] To setup, run: python /root/Code/AI_Robot/.venv-libero/lib/python3.10/site-packages/robosuite/scripts/setup_macros.py (macros.py:55)
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+[task] LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket
+[goal] put both the alphabet soup and the tomato sauce in the basket
+Using LIBERO constants:
+  NUM_ACTIONS_CHUNK = 8
+  ACTION_DIM = 7
+  PROPRIO_DIM = 8
+  ACTION_PROPRIO_NORMALIZATION_TYPE = bounds_q99
+If needed, manually set the correct constants in `prismatic/vla/constants.py`!
+12/23 [14:13:52] WARNING  | >> Expected `transformers==4.40.1` and `tokenizers==0.19.1` but got `transformers==4.46.3` and `tokenizers==0.20.3`; there might be inference-time regressions due to    modeling_prismatic.py:332
+                          dependency changes. If in doubt, pleaseuse the above versions.                                                                                                                                      
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]Loading checkpoint shards:  25%|██▌       | 1/4 [00:09<00:28,  9.59s/it]Loading checkpoint shards:  50%|█████     | 2/4 [00:15<00:14,  7.43s/it]Loading checkpoint shards:  75%|███████▌  | 3/4 [00:22<00:07,  7.07s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:22<00:00,  4.47s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:22<00:00,  5.66s/it]
+12/23 [14:14:20] WARNING  | >> MatMul8bitLt: inputs will be cast from torch.bfloat16 to float16 during quantization                                                                                           _functions.py:18
+[vla] query#1 2.58s chunk=(8, 7)
+[vla] query#10 1.07s chunk=(8, 7)
+[vla] query#20 1.00s chunk=(8, 7)
+[vla] query#30 1.11s chunk=(8, 7)
+[vla] query#40 1.03s chunk=(8, 7)
+[vla] query#50 0.98s chunk=(8, 7)
+[vla] query#60 0.99s chunk=(8, 7)
+[vla] done success=False steps=520/520 requeries=65 wall=88.7s
+  -> success=False rounds=0 wall=127.9s tokens=0
+[trial] task=1 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket
+[goal] put both the cream cheese box and the butter in the basket
+[vla] query#1 1.13s chunk=(8, 7)
+[vla] query#10 1.00s chunk=(8, 7)
+[vla] query#20 1.04s chunk=(8, 7)
+[vla] query#30 1.02s chunk=(8, 7)
+[vla] query#40 0.97s chunk=(8, 7)
+[vla] query#50 1.13s chunk=(8, 7)
+[vla] query#60 0.98s chunk=(8, 7)
+[vla] done success=False steps=520/520 requeries=65 wall=85.3s
+  -> success=False rounds=0 wall=90.3s tokens=0
+[trial] task=2 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it
+[goal] turn on the stove and put the moka pot on it
+[vla] query#1 1.19s chunk=(8, 7)
+[vla] query#10 1.13s chunk=(8, 7)
+[vla] query#20 1.11s chunk=(8, 7)
+[vla] query#30 1.10s chunk=(8, 7)
+[vla] query#40 1.08s chunk=(8, 7)
+[vla] query#50 1.11s chunk=(8, 7)
+[vla] query#60 1.15s chunk=(8, 7)
+[vla] done success=False steps=520/520 requeries=65 wall=86.9s
+  -> success=False rounds=0 wall=89.8s tokens=0
+[trial] task=3 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it
+[goal] put the black bowl in the bottom drawer of the cabinet and close it
+[vla] query#1 1.06s chunk=(8, 7)
+[vla] query#10 1.02s chunk=(8, 7)
+[vla] query#20 1.03s chunk=(8, 7)
+[vla] query#30 1.01s chunk=(8, 7)
+[vla] query#40 0.98s chunk=(8, 7)
+[vla] query#50 1.03s chunk=(8, 7)
+[vla] query#60 0.98s chunk=(8, 7)
+[vla] done success=False steps=520/520 requeries=65 wall=82.3s
+  -> success=False rounds=0 wall=86.3s tokens=0
+[trial] task=4 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate
+[goal] put the white mug on the left plate and put the yellow and white mug on the right plate
+[vla] query#1 0.99s chunk=(8, 7)
+[vla] query#10 0.92s chunk=(8, 7)
+[vla] query#20 0.89s chunk=(8, 7)
+[vla] query#30 1.02s chunk=(8, 7)
+[vla] query#40 0.94s chunk=(8, 7)
+[vla] query#50 0.95s chunk=(8, 7)
+[vla] query#60 0.90s chunk=(8, 7)
+[vla] done success=False steps=520/520 requeries=65 wall=79.4s
+  -> success=False rounds=0 wall=87.3s tokens=0
+[trial] task=5 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy
+[goal] pick up the book and place it in the back compartment of the caddy
+[vla] query#1 1.05s chunk=(8, 7)
+[vla] query#10 0.93s chunk=(8, 7)
+[vla] query#20 1.00s chunk=(8, 7)
+[vla] query#30 0.93s chunk=(8, 7)
+[vla] query#40 0.96s chunk=(8, 7)
+[vla] query#50 0.93s chunk=(8, 7)
+[vla] query#60 1.00s chunk=(8, 7)
+[vla] done success=False steps=520/520 requeries=65 wall=76.2s
+  -> success=False rounds=0 wall=80.9s tokens=0
+[trial] task=6 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate
+[goal] put the white mug on the plate and put the chocolate pudding to the right of the plate
+[vla] query#1 1.01s chunk=(8, 7)
+[vla] query#10 0.94s chunk=(8, 7)
+[vla] query#20 0.95s chunk=(8, 7)
+[vla] query#30 0.92s chunk=(8, 7)
+[vla] query#40 0.91s chunk=(8, 7)
+[vla] query#50 0.92s chunk=(8, 7)
+[vla] query#60 1.05s chunk=(8, 7)
+[vla] done success=False steps=520/520 requeries=65 wall=78.8s
+  -> success=False rounds=0 wall=84.0s tokens=0
+[trial] task=7 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket
+[goal] put both the alphabet soup and the cream cheese box in the basket
+[vla] query#1 1.04s chunk=(8, 7)
+[vla] query#10 0.97s chunk=(8, 7)
+[vla] query#20 0.99s chunk=(8, 7)
+[vla] query#30 1.00s chunk=(8, 7)
+[vla] query#40 0.95s chunk=(8, 7)
+[vla] query#50 0.97s chunk=(8, 7)
+[vla] query#60 0.94s chunk=(8, 7)
+[vla] done success=False steps=520/520 requeries=65 wall=80.2s
+  -> success=False rounds=0 wall=84.7s tokens=0
+[trial] task=8 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] KITCHEN_SCENE8_put_both_moka_pots_on_the_stove
+[goal] put both moka pots on the stove
+[vla] query#1 1.18s chunk=(8, 7)
+[vla] query#10 1.10s chunk=(8, 7)
+[vla] query#20 1.14s chunk=(8, 7)
+[vla] query#30 1.11s chunk=(8, 7)
+[vla] query#40 1.10s chunk=(8, 7)
+[vla] query#50 1.26s chunk=(8, 7)
+[vla] query#60 1.14s chunk=(8, 7)
+[vla] done success=False steps=520/520 requeries=65 wall=88.7s
+  -> success=False rounds=0 wall=91.6s tokens=0
+[trial] task=9 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it
+[goal] put the yellow and white mug in the microwave and close it
+[vla] query#1 1.07s chunk=(8, 7)
+[vla] query#10 0.97s chunk=(8, 7)
+[vla] query#20 0.94s chunk=(8, 7)
+[vla] query#30 0.96s chunk=(8, 7)
+[vla] query#40 0.96s chunk=(8, 7)
+[vla] query#50 0.98s chunk=(8, 7)
+[vla] query#60 0.94s chunk=(8, 7)
+[vla] done success=False steps=520/520 requeries=65 wall=78.6s
+  -> success=False rounds=0 wall=82.1s tokens=0
+
+=== LIBERO 评测报告 ===
+trials=10 | tokens=0 | 总墙钟=904.9s
+ task  epi     ok  rounds     wall    tok  instruction
+    0    0  False       0    127.9      0  put both the alphabet soup and the tomato sauce in the bas vla_steps=520
+    1    0  False       0     90.3      0  put both the cream cheese box and the butter in the basket vla_steps=520
+    2    0  False       0     89.8      0  turn on the stove and put the moka pot on it vla_steps=520
+    3    0  False       0     86.3      0  put the black bowl in the bottom drawer of the cabinet and vla_steps=520
+    4    0  False       0     87.3      0  put the white mug on the left plate and put the yellow and vla_steps=520
+    5    0  False       0     80.9      0  pick up the book and place it in the back compartment of t vla_steps=520
+    6    0  False       0     84.0      0  put the white mug on the plate and put the chocolate puddi vla_steps=520
+    7    0  False       0     84.7      0  put both the alphabet soup and the cream cheese box in the vla_steps=520
+    8    0  False       0     91.6      0  put both moka pots on the stove vla_steps=520
+    9    0  False       0     82.1      0  put the yellow and white mug in the microwave and close it vla_steps=520
+总计: 0/10 = 0.0%
+分任务: task0:0/1, task1:0/1, task2:0/1, task3:0/1, task4:0/1, task5:0/1, task6:0/1, task7:0/1, task8:0/1, task9:0/1
+[eval] 报告已写入 artifacts/opt_vla_10_all.json

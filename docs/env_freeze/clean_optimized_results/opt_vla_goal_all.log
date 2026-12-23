@@ -1,0 +1,123 @@
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[eval] suite=libero_goal tasks=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9] episodes/task=1 mode=vla+openvla-oft-8bit
+[trial] task=0 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[robosuite WARNING] No private macro file found! (macros.py:53)
+[robosuite WARNING] It is recommended to use a private macro file (macros.py:54)
+[robosuite WARNING] To setup, run: python /root/Code/AI_Robot/.venv-libero/lib/python3.10/site-packages/robosuite/scripts/setup_macros.py (macros.py:55)
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+[task] open_the_middle_drawer_of_the_cabinet
+[goal] Open the middle layer of the drawer
+Using LIBERO constants:
+  NUM_ACTIONS_CHUNK = 8
+  ACTION_DIM = 7
+  PROPRIO_DIM = 8
+  ACTION_PROPRIO_NORMALIZATION_TYPE = bounds_q99
+If needed, manually set the correct constants in `prismatic/vla/constants.py`!
+12/23 [13:58:12] WARNING  | >> Expected `transformers==4.40.1` and `tokenizers==0.19.1` but got `transformers==4.46.3` and `tokenizers==0.20.3`; there might be inference-time regressions due to    modeling_prismatic.py:332
+                          dependency changes. If in doubt, pleaseuse the above versions.                                                                                                                                      
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]Loading checkpoint shards:  25%|██▌       | 1/4 [00:09<00:28,  9.52s/it]Loading checkpoint shards:  50%|█████     | 2/4 [00:15<00:15,  7.56s/it]Loading checkpoint shards:  75%|███████▌  | 3/4 [00:21<00:06,  6.89s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:22<00:00,  4.37s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:22<00:00,  5.57s/it]
+12/23 [13:58:40] WARNING  | >> MatMul8bitLt: inputs will be cast from torch.bfloat16 to float16 during quantization                                                                                           _functions.py:18
+[vla] query#1 2.46s chunk=(8, 7)
+[vla] query#10 1.01s chunk=(8, 7)
+[vla] query#20 1.04s chunk=(8, 7)
+[vla] query#30 1.04s chunk=(8, 7)
+[vla] done success=False steps=300/300 requeries=38 wall=52.2s
+  -> success=False rounds=0 wall=90.0s tokens=0
+[trial] task=1 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] put_the_bowl_on_the_stove
+[goal] Put the bowl on the stove
+[vla] query#1 1.23s chunk=(8, 7)
+[vla] query#10 1.04s chunk=(8, 7)
+[vla] done success=True steps=88/300 requeries=11 wall=15.0s
+  -> success=True rounds=0 wall=19.0s tokens=0
+[trial] task=2 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] put_the_wine_bottle_on_top_of_the_cabinet
+[goal] Put the wine bottle on the top of the drawer
+[vla] query#1 1.23s chunk=(8, 7)
+[vla] query#10 1.04s chunk=(8, 7)
+[vla] done success=True steps=82/300 requeries=11 wall=15.1s
+  -> success=True rounds=0 wall=18.7s tokens=0
+[trial] task=3 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] open_the_top_drawer_and_put_the_bowl_inside
+[goal] Open the top layer of the drawer and put the bowl inside
+[vla] query#1 1.20s chunk=(8, 7)
+[vla] query#10 1.17s chunk=(8, 7)
+[vla] query#20 1.03s chunk=(8, 7)
+[vla] query#30 1.10s chunk=(8, 7)
+[vla] done success=False steps=300/300 requeries=38 wall=51.9s
+  -> success=False rounds=0 wall=56.0s tokens=0
+[trial] task=4 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] put_the_bowl_on_top_of_the_cabinet
+[goal] Put the bowl on the top of the drawer
+[vla] query#1 1.15s chunk=(8, 7)
+[vla] query#10 1.07s chunk=(8, 7)
+[vla] query#20 1.06s chunk=(8, 7)
+[vla] query#30 1.05s chunk=(8, 7)
+[vla] done success=False steps=300/300 requeries=38 wall=51.0s
+  -> success=False rounds=0 wall=54.7s tokens=0
+[trial] task=5 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] push_the_plate_to_the_front_of_the_stove
+[goal] Push the plate to the front of the stove
+[vla] query#1 1.12s chunk=(8, 7)
+[vla] query#10 1.01s chunk=(8, 7)
+[vla] query#20 1.09s chunk=(8, 7)
+[vla] query#30 1.11s chunk=(8, 7)
+[vla] done success=False steps=300/300 requeries=38 wall=50.8s
+  -> success=False rounds=0 wall=54.6s tokens=0
+[trial] task=6 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] put_the_cream_cheese_in_the_bowl
+[goal] Put the cream cheese on the bowl
+[vla] query#1 1.24s chunk=(8, 7)
+[vla] query#10 1.21s chunk=(8, 7)
+[vla] query#20 1.05s chunk=(8, 7)
+[vla] query#30 1.04s chunk=(8, 7)
+[vla] done success=False steps=300/300 requeries=38 wall=52.3s
+  -> success=False rounds=0 wall=56.4s tokens=0
+[trial] task=7 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] turn_on_the_stove
+[goal] Turn on the stove
+[vla] query#1 1.18s chunk=(8, 7)
+[vla] done success=True steps=67/300 requeries=9 wall=12.8s
+  -> success=True rounds=0 wall=16.7s tokens=0
+[trial] task=8 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] put_the_bowl_on_the_plate
+[goal] Put the bowl on the plate
+[vla] query#1 1.43s chunk=(8, 7)
+[vla] done success=True steps=70/300 requeries=9 wall=13.6s
+  -> success=True rounds=0 wall=17.3s tokens=0
+[trial] task=9 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] put_the_wine_bottle_on_the_rack
+[goal] Put the wine bottle on the rack
+[vla] query#1 1.51s chunk=(8, 7)
+[vla] query#10 1.22s chunk=(8, 7)
+[vla] done success=True steps=123/300 requeries=16 wall=24.0s
+  -> success=True rounds=0 wall=28.0s tokens=0
+
+=== LIBERO 评测报告 ===
+trials=10 | tokens=0 | 总墙钟=411.4s
+ task  epi     ok  rounds     wall    tok  instruction
+    0    0  False       0     90.0      0  Open the middle layer of the drawer vla_steps=300
+    1    0   True       0     19.0      0  Put the bowl on the stove vla_steps=88
+    2    0   True       0     18.7      0  Put the wine bottle on the top of the drawer vla_steps=82
+    3    0  False       0     56.0      0  Open the top layer of the drawer and put the bowl inside vla_steps=300
+    4    0  False       0     54.7      0  Put the bowl on the top of the drawer vla_steps=300
+    5    0  False       0     54.6      0  Push the plate to the front of the stove vla_steps=300
+    6    0  False       0     56.4      0  Put the cream cheese on the bowl vla_steps=300
+    7    0   True       0     16.7      0  Turn on the stove vla_steps=67
+    8    0   True       0     17.3      0  Put the bowl on the plate vla_steps=70
+    9    0   True       0     28.0      0  Put the wine bottle on the rack vla_steps=123
+总计: 5/10 = 50.0%
+分任务: task0:0/1, task1:1/1, task2:1/1, task3:0/1, task4:0/1, task5:0/1, task6:0/1, task7:1/1, task8:1/1, task9:1/1
+[eval] 报告已写入 artifacts/opt_vla_goal_all.json

@@ -1,0 +1,360 @@
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[eval] suite=libero_10 tasks=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9] episodes/task=1 mode=hybrid+vla(8bit)+deepseek-vision
+[trial] task=0 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[robosuite WARNING] No private macro file found! (macros.py:53)
+[robosuite WARNING] It is recommended to use a private macro file (macros.py:54)
+[robosuite WARNING] To setup, run: python /root/Code/AI_Robot/.venv-libero/lib/python3.10/site-packages/robosuite/scripts/setup_macros.py (macros.py:55)
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+[task] LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket
+[goal] put both the alphabet soup and the tomato sauce in the basket
+Using LIBERO constants:
+  NUM_ACTIONS_CHUNK = 8
+  ACTION_DIM = 7
+  PROPRIO_DIM = 8
+  ACTION_PROPRIO_NORMALIZATION_TYPE = bounds_q99
+If needed, manually set the correct constants in `prismatic/vla/constants.py`!
+12/23 [14:29:05] WARNING  | >> Expected `transformers==4.40.1` and `tokenizers==0.19.1` but got `transformers==4.46.3` and `tokenizers==0.20.3`; there might be inference-time regressions due to    modeling_prismatic.py:332
+                          dependency changes. If in doubt, pleaseuse the above versions.                                                                                                                                      
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]Loading checkpoint shards:  25%|██▌       | 1/4 [00:09<00:27,  9.08s/it]Loading checkpoint shards:  50%|█████     | 2/4 [00:15<00:14,  7.46s/it]Loading checkpoint shards:  75%|███████▌  | 3/4 [00:21<00:06,  7.00s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:22<00:00,  4.43s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:22<00:00,  5.59s/it]
+[hybrid] DeepSeek 拆解: stages=['定位并抓取字母汤罐头', '抬升并搬运字母汤罐头至篮子上方', '对中并释放字母汤罐头', '定位并抓取番茄酱罐头', '抬升并搬运番茄酱罐头至篮子上方', '对中并释放番茄酱罐头'] understanding=将桌上的字母汤罐头和番茄酱罐头依次抓取并放入右侧篮子中。
+12/23 [14:29:38] WARNING  | >> MatMul8bitLt: inputs will be cast from torch.bfloat16 to float16 during quantization                                                                                           _functions.py:18
+[vla] query#1 2.39s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=腕相机中两个罐头清晰可见，夹爪张开位于罐头上方，尚未闭合夹住任何罐头，处于抓取阶段，可继续执行。
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中可见字母汤罐头位于夹爪下方附近，夹爪尚未闭合夹住罐头，仍处于抓取阶段，可继续执行抓取。
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=夹爪张开位于牛奶盒上方，尚未夹住字母汤罐头；腕相机中可见牛奶盒和蓝色小盒，目标罐头未清晰出现在腕部视野，继续调整抓取。
+[vla] query#10 1.00s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕相机中可见字母汤罐头（蓝白标签）清晰位于桌面，夹爪张开且未夹住任何物体，多次尝试仍未抓住，建议用视觉抓取对齐工具定位碗沿/罐体后闭环抓取。
+[tool] 拒绝 grasp_align: 腕相机中未检测到清晰碗体（目标碗可能在视野外），先让 VLA 靠近/调整
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中仅见牛奶盒和黄油盒，目标罐头不在视野内；grasp_align 因未检测到目标被前置拒绝，需让 VLA 继续靠近调整。
+[hybrid] DeepSeek check#6: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=腕相机视野中是牛奶盒和蓝色小盒，目标罐头不在视野内；夹爪空着，需让 VLA 继续靠近并调整到目标罐头附近。
+[vla] query#20 0.99s chunk=(8, 7)
+[hybrid] DeepSeek check#7: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机视野中只有牛奶盒和蓝色小盒，目标罐头不在视野内；夹爪空着，grasp_align 因未检测到目标被拒，需让 VLA 继续靠近调整到罐头附近。
+[hybrid] DeepSeek check#8: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中只看到牛奶盒和蓝色小盒，目标罐头不在视野内；夹爪空着，grasp_align 因未检测到目标被拒，需让 VLA 继续靠近调整。
+[hybrid] DeepSeek check#9: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中只看到牛奶盒和蓝色小盒，目标罐头不在视野内；夹爪空着，grasp_align 因未检测到目标被拒，应让 VLA 继续靠近调整。
+[vla] query#30 0.98s chunk=(8, 7)
+[hybrid] DeepSeek check#10: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中只看到牛奶盒和蓝色小盒，目标罐头不在视野内；夹爪空着，grasp_align 因未检测到清晰碗体被拒，需让 VLA 继续靠近调整。
+[debug] grasp_track ref eef=[0.06, -0.187, 0.502] bowl_px=(119.8,49.0) r=108.2
+[debug] grasp_track ref eef=[0.048, -0.182, 0.487] bowl_px=(148.5,63.5) r=105.6
+[hybrid] DeepSeek check#11: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=腕相机中可见奶油奶酪盒和牛奶盒，目标罐头不在视野内；夹爪空着，grasp_align 因未检测到清晰碗体被拒，需让 VLA 继续靠近调整。
+[hybrid] DeepSeek check#12: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中只看到奶油奶酪盒和牛奶盒，目标罐头不在视野内；夹爪空着，grasp_align 因未检测到目标被拒，需让 VLA 继续靠近调整。
+[vla] query#40 0.99s chunk=(8, 7)
+[vla] query#50 0.98s chunk=(8, 7)
+[vla] query#60 0.98s chunk=(8, 7)
+[hybrid] done success=False steps=520/520 requeries=65 checks=12 servo_runs=0 servo_steps=0 tools=1 tool_feedback=1 calls=13 tokens=20124 wall=91.2s
+  -> success=False rounds=12 wall=131.4s tokens=20124
+[trial] task=1 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket
+[goal] put both the cream cheese box and the butter in the basket
+[hybrid] DeepSeek 拆解: stages=['定位并抓取奶油奶酪盒', '搬运奶油奶酪盒至篮子上方', '释放奶油奶酪盒入篮', '定位并抓取黄油', '搬运黄油至篮子上方并释放', '确认两件物品均在篮中'] understanding=将奶油奶酪盒和黄油依次抓取并放入右侧篮子中。
+[vla] query#1 0.82s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=夹爪空着位于桌面上方，奶油奶酪盒（蓝白盒）仍在桌面左上方，尚未抓取；腕相机可见桌面物品，可继续接近目标。
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=夹爪位于桌面上方且张开，奶油奶酪盒（蓝白盒）仍在桌面未被夹住，腕相机中目标清晰可见，可继续抓取。
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕相机中奶油奶酪盒（蓝白盒）清晰可见，夹爪张开且位于其上方附近，但尚未夹住；前两次尝试均未成功，建议用视觉抓取对齐工具定位盒体并闭环抓取。
+[tool] 拒绝 grasp_align: 腕相机中未检测到清晰碗体（目标碗可能在视野外），先让 VLA 靠近/调整
+[vla] query#10 1.06s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中可见红色牛奶盒和蓝白色奶油奶酪盒，夹爪张开位于其上方，尚未夹住；grasp_align 因未检测到清晰碗体被拒，应让 VLA 继续靠近并抓取奶油奶酪盒。
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中奶油奶酪盒（Milk 盒）清晰位于夹爪下方，夹爪张开尚未夹住；grasp_align 因未检测到碗体被拒，不适用，应让 VLA 继续下降闭合抓取。
+[hybrid] DeepSeek check#6: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中可见牛奶盒和蓝色小盒，夹爪张开且未夹住目标；grasp_align 因未检测到清晰碗体被前置条件拒绝，不计失败，应让 VLA 继续靠近并调整抓取。
+[vla] query#20 1.00s chunk=(8, 7)
+[hybrid] DeepSeek check#7: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中可见牛奶盒与蓝色盒，夹爪位于牛奶盒上方但尚未夹住目标物；grasp_align 因未检测到清晰碗体被拒，不计次数，应让 VLA 继续靠近并抓取目标。
+[hybrid] DeepSeek check#8: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中可见牛奶盒与旁边的蓝色奶油奶酪盒，夹爪位于牛奶盒上方，尚未夹住奶油奶酪盒；grasp_align 因腕相机未检测到清晰碗体被拒，不计次数，应让 VLA 继续调整靠近奶油奶酪盒。
+[debug] grasp_track ref eef=[0.109, -0.095, 0.5] bowl_px=(214.5,26.5) r=52.6
+[hybrid] DeepSeek check#9: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中可见牛奶盒，夹爪位于其上方但尚未夹住；grasp_align 因未检测到碗体被前置条件拒绝，不计失败，应让 VLA 继续靠近并抓取目标物。
+[vla] query#30 1.00s chunk=(8, 7)
+[hybrid] DeepSeek check#10: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中可见牛奶盒与旁边的蓝色盒，夹爪位于牛奶盒上方但尚未夹住目标；grasp_align 因未检测到碗体被拒，属前置条件不满足，应让 VLA 继续靠近并调整抓取。
+[hybrid] DeepSeek check#11: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中可见牛奶盒，夹爪张开且未夹住任何物体；目标奶油奶酪盒尚未被抓住，grasp_align 因未检测到碗体被拒，应让 VLA 继续靠近并调整抓取。
+[hybrid] DeepSeek check#12: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中可见牛奶盒，夹爪位于其上方但尚未夹住；奶油奶酪盒仍在桌面左侧，篮子位于右侧，需继续靠近并抓取目标物。
+[vla] query#40 0.99s chunk=(8, 7)
+[vla] query#50 0.96s chunk=(8, 7)
+[vla] query#60 1.01s chunk=(8, 7)
+[hybrid] done success=False steps=520/520 requeries=65 checks=12 servo_runs=0 servo_steps=0 tools=1 tool_feedback=1 calls=13 tokens=19666 wall=88.2s
+  -> success=False rounds=12 wall=93.2s tokens=19666
+[trial] task=2 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it
+[goal] turn on the stove and put the moka pot on it
+[hybrid] DeepSeek 拆解: stages=['定位并操作炉灶开关', '打开炉灶', '定位并抓取摩卡壶', '搬运摩卡壶到炉灶上方', '对中并放置摩卡壶', '确认完成'] understanding=先打开炉灶开关，再将摩卡壶抓取并放到已开启的炉灶上。
+[vla] query#1 0.80s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=俯视图中摩卡壶仍在桌面，夹爪位于壶体附近但尚未夹住；腕相机可见壶身与炉灶旋钮，当前处于定位抓取阶段，可继续执行。
+[hybrid] 自动触发 grasp_align: 腕相机目标碗清晰可见 px=(89.1,176.5,r=34.5) eef_z=1.148
+[grasp_align] 工具启动 budget=55
+[grasp_align] it1: bowl_px=(89.1,176.5,r=34.5) world=(-0.062,0.188,0.985) dir=(-0.00,-1.00) obs=0.00 Q=(-0.062,0.135) eef=(-0.182,0.127,1.148) xy_err=0.120 rot_err=0.027 yaw=-0.00
+[grasp_align] it2: 腕相机未检测到碗体
+[grasp_align] 未收敛 used=12 xy_err=0.11998179376202604 rot_err=0.02688291186917327
+[grasp_align] 碗体视觉对齐未收敛: steps=12 xy_err=0.11998179376202604 rot_err=0.02688291186917327
+[tool] grasp_align#1 ok=False steps=12 elapsed=0.50s msg=碗体视觉对齐未收敛: steps=12 xy_err=0.11998179376202604 rot_err=0.02688291186917327
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=False recommend=retry_grasp reason=腕相机中摩卡壶位于画面右下角，夹爪张开且未夹住壶体；grasp_align 对齐未收敛，需抬升张爪后重新抓取。
+[vla] query#10 1.26s chunk=(8, 7)
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=False recommend=retry_grasp reason=腕相机中夹爪张开且未夹住摩卡壶，壶体仍在桌面右侧；grasp_align 对齐未收敛，建议张爪抬升后重抓。
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=腕相机中夹爪张开且未夹住摩卡壶，壶体仍在桌面；grasp_align 对齐未收敛，建议抬升张爪后交回 VLA 重抓。
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=腕相机中夹爪张开且未夹住摩卡壶，壶体仍在桌面；grasp_align 对齐未收敛，需抬升张爪后重抓。
+[hybrid] DeepSeek check#6: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=腕相机中可见炉灶加热区与摩卡壶壶身，夹爪张开且未夹住壶；grasp_align 对齐未收敛，需抬升张爪后重抓。
+[vla] query#20 1.09s chunk=(8, 7)
+[hybrid] DeepSeek check#7: stage=grasp grasped=False near_plate=False aligned=False recommend=retry_grasp reason=腕相机中摩卡壶位于画面右侧边缘，夹爪张开且未夹住壶体；grasp_align 对齐未收敛，需先抬升张爪后重新抓取。
+[hybrid] DeepSeek check#8: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=腕相机中摩卡壶位于画面右侧边缘，夹爪张开且未夹住壶体；grasp_align 对齐未收敛，需先抬升张爪后重新抓取。
+[hybrid] DeepSeek check#9: stage=grasp grasped=False near_plate=False aligned=False recommend=retry_grasp reason=腕相机中摩卡壶位于画面右侧边缘，夹爪张开且未夹住壶体；grasp_align 对齐未收敛，需先抬升张爪后重新抓取。
+[vla] query#30 1.10s chunk=(8, 7)
+[hybrid] DeepSeek check#10: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=腕相机中摩卡壶位于视野右侧边缘，夹爪张开且未夹住壶体；grasp_align 对齐未收敛，需先抬升张爪后重新抓取。
+[hybrid] DeepSeek check#11: stage=grasp grasped=False near_plate=False aligned=False recommend=retry_grasp reason=腕相机中摩卡壶位于画面右侧边缘，夹爪张开且未夹住壶体；grasp_align 对齐未收敛，需先抬升张爪后重新抓取。
+[hybrid] DeepSeek check#12: stage=grasp grasped=False near_plate=False aligned=False recommend=retry_grasp reason=腕相机中摩卡壶位于画面右侧边缘，夹爪张开且未夹住壶体；grasp_align 对齐未收敛，需先抬升张爪后重新抓取。
+[vla] query#40 1.08s chunk=(8, 7)
+[vla] query#50 1.06s chunk=(8, 7)
+[vla] query#60 1.11s chunk=(8, 7)
+[hybrid] done success=False steps=520/520 requeries=65 checks=12 servo_runs=0 servo_steps=0 tools=1 tool_feedback=1 calls=13 tokens=20473 wall=90.7s
+  -> success=False rounds=12 wall=93.7s tokens=20473
+[trial] task=3 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it
+[goal] put the black bowl in the bottom drawer of the cabinet and close it
+[hybrid] DeepSeek 拆解: stages=['定位并抓取黑色碗', '抬升并搬运至抽屉附近', '对中抽屉开口并放入碗', '关闭最下层抽屉', '确认完成'] understanding=将桌上的黑色碗放入柜子最下层抽屉，并在放置后关闭该抽屉。
+[vla] query#1 0.82s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=黑色碗仍在桌面，夹爪空着且位于碗上方附近；腕相机中碗体清晰可见，适合用视觉抓取对齐工具定位碗沿并闭环抓取。
+[tool] 拒绝 grasp_align: 目标碗在腕相机中位置/尺度不适合对齐 (px=(146.4,242.9,r=28.9))，交由 VLA 继续
+[hybrid] 自动触发 grasp_align: 腕相机目标碗清晰可见 px=(105.7,198.1,r=32.2) eef_z=1.145
+[grasp_align] 工具启动 budget=55
+[grasp_align] it1: bowl_px=(105.7,198.1,r=32.2) world=(0.041,-0.058,0.961) dir=(-0.38,-0.92) obs=0.00 Q=(0.021,-0.107) eef=(-0.121,-0.052,1.145) xy_err=0.152 rot_err=0.117 yaw=-0.39
+[grasp_align] it2: bowl_px=(96.3,113.9,r=29.4) world=(0.045,-0.059,0.940) dir=(-0.38,-0.92) obs=0.00 Q=(0.025,-0.108) eef=(0.013,-0.107,1.145) xy_err=0.012 rot_err=0.006 yaw=-0.39
+[grasp_align] it3: bowl_px=(97.3,111.9,r=29.5) world=(0.045,-0.059,0.943) dir=(-0.38,-0.92) obs=0.00 Q=(0.025,-0.108) eef=(0.019,-0.107,1.147) xy_err=0.007 rot_err=0.014 yaw=-0.39
+[grasp_align] 对齐收敛 used=14 xy_err=0.007m rot_err=0.014rad Q=(0.025,-0.108) yaw=-0.39
+[grasp_align] 对齐收敛(14步) 下降 desc_ok=False 抬升 dz=0.069m 闭合开度=[0.004, -0.004] 图像夹持=False after_px=(82.9,72.7,r=44.0) z_after=0.9584862440145538 z_rise=0.015276619203036024 px_err=41.7 r_err=14.5 total_steps=51
+[tool] grasp_align#1 ok=False steps=51 elapsed=1.93s msg=对齐收敛(14步) 下降 desc_ok=False 抬升 dz=0.069m 闭合开度=[0.004, -0.004] 图像夹持=False after_px=(82.9,72.7,r=44.0) z_after=0.9584862440145538 z_rise=0.015276619203036024 px_err=41.7 r_err=14.5
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中黑色碗清晰可见且位于夹爪下方，但夹爪张开、碗仍在桌面，grasp_align 上次抬升后未确认夹持，需重新对齐抓取。
+[grasp_align] 工具启动 budget=55
+[grasp_align] it1: bowl_px=(66.5,50.2,r=56.7) world=(0.047,-0.060,0.949) dir=(+0.71,+0.71) obs=0.00 Q=(0.085,-0.022) eef=(0.020,-0.116,1.008) xy_err=0.114 rot_err=0.065 yaw=-0.78
+[grasp_align] it2: 腕相机未检测到碗体
+[grasp_align] 未收敛 used=10 xy_err=0.11390625074013774 rot_err=0.06483611190417235
+[grasp_align] 碗体视觉对齐未收敛: steps=10 xy_err=0.11390625074013774 rot_err=0.06483611190417235
+[tool] grasp_align#2 ok=False steps=10 elapsed=0.45s msg=碗体视觉对齐未收敛: steps=10 xy_err=0.11390625074013774 rot_err=0.06483611190417235
+[vla] query#10 0.98s chunk=(8, 7)
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕相机中碗体清晰可见且位于夹爪下方偏右，夹爪张开未夹住碗；前次对齐未收敛，可再次用腕相机对齐抓取。
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=腕相机中碗仍完整位于桌面，夹爪张开且未夹住碗；grasp_align 已达调用上限，需张爪抬升后交回 VLA 重抓。
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=腕相机中碗体清晰可见且夹爪张开位于碗上方，但前视图中碗仍在桌面、夹爪未夹住；grasp_align 已达调用上限，应张爪抬升后交回 VLA 重抓。
+[hybrid] DeepSeek check#6: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=腕相机中碗清晰可见且夹爪张开位于碗上方，front 图中碗仍在桌面，grasp_align 已达调用上限，应抬升后交回 VLA 重抓。
+[vla] query#20 1.00s chunk=(8, 7)
+[hybrid] DeepSeek check#7: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=腕相机中碗体清晰可见且夹爪张开位于碗沿上方，但前视图中碗仍在桌面、夹爪未夹住；grasp_align 已达调用上限，应抬升张爪后交回 VLA 重抓。
+[hybrid] DeepSeek check#8: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=腕相机中碗体清晰可见但夹爪空着，碗仍在桌面；grasp_align 已达调用上限，需抬升张爪后交回 VLA 重抓。
+[debug] grasp_track ref eef=[-0.003, 0.014, 0.999] bowl_px=(171.7,150.0) r=69.1
+[debug] grasp_track ref eef=[-0.007, 0.03, 0.987] bowl_px=(180.7,171.0) r=77.3
+[hybrid] DeepSeek check#9: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=腕相机中碗清晰可见且仍在桌面，夹爪位于碗上方未夹住；grasp_align 已达调用上限，需张爪抬升后交回 VLA 重抓。
+[vla] query#30 1.07s chunk=(8, 7)
+[hybrid] DeepSeek check#10: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=front 图中黑色碗仍在桌面，夹爪位于碗旁未夹住；wrist 图中碗体清晰可见但夹爪张开且未接触碗。grasp_align 已达调用上限，需先抬升张爪后交回 VLA 重抓。
+[hybrid] DeepSeek check#11: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=front 图中黑色碗仍留在桌面，夹爪空着且位于柜子附近；wrist 图仅见桌面和碗的一角，未夹住碗。grasp_align 已达调用上限，需先张爪抬升后交回 VLA 重抓。
+[hybrid] DeepSeek check#12: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=俯视图中黑色碗仍在桌面原位，夹爪位于碗旁且腕相机视野里看不到碗，明显未夹住；grasp_align 已达调用上限，应张爪抬升后交回 VLA 重抓。
+[vla] query#40 0.94s chunk=(8, 7)
+[vla] query#50 1.02s chunk=(8, 7)
+[vla] query#60 0.95s chunk=(8, 7)
+[hybrid] done success=False steps=520/520 requeries=60 checks=12 servo_runs=0 servo_steps=0 tools=4 tool_feedback=4 calls=13 tokens=21551 wall=80.1s
+  -> success=False rounds=12 wall=83.9s tokens=21551
+[trial] task=4 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate
+[goal] put the white mug on the left plate and put the yellow and white mug on the right plate
+[hybrid] DeepSeek 拆解: stages=['定位并抓取白色马克杯', '搬运白色马克杯至左侧盘子', '放置白色马克杯', '定位并抓取黄白马克杯', '搬运黄白马克杯至右侧盘子', '放置黄白马克杯并确认完成'] understanding=将白色马克杯放到左侧盘子上，并将黄白相间的马克杯放到右侧盘子上。
+[vla] query#1 0.87s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕相机中黄白马克杯清晰可见，夹爪张开且未夹住杯子，杯子仍在桌面；front 图中白色马克杯也仍在桌面，尚未抓取。
+[tool] 拒绝 grasp_align: 腕相机中未检测到清晰碗体（目标碗可能在视野外），先让 VLA 靠近/调整
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=腕相机中白色马克杯清晰可见，夹爪位于杯体上方但尚未夹住；grasp_align 因前置条件被拒不计次数，应让 VLA 继续靠近并抓取。
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=腕相机中可见白色马克杯的杯柄和杯身，夹爪位于杯柄附近但尚未闭合夹住；grasp_align 因未检测到清晰碗体被前置拒绝，不计入次数，应让 VLA 继续靠近并抓取。
+[vla] query#10 0.92s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=腕相机中可见白色马克杯杯身与杯柄，夹爪位于杯旁但尚未夹住；grasp_align 因未检测到清晰碗体被前置拒绝，不计次数，应让 VLA 继续靠近并抓取。
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=腕相机中可见白色马克杯杯身与杯柄，夹爪位于杯口附近但尚未夹住；grasp_align 因未检测到清晰碗体被前置拒绝，不计次数，应让 VLA 继续靠近并抓取。
+[hybrid] DeepSeek check#6: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中可见白色马克杯杯身与杯柄，夹爪位于杯口附近但尚未夹住；grasp_align 因未检测到清晰碗体被前置拒绝，不计次数，应让 VLA 继续靠近并抓取。
+[vla] query#20 0.91s chunk=(8, 7)
+[hybrid] DeepSeek check#7: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=腕相机中可见白色马克杯杯身与杯柄，夹爪位于杯口附近但尚未夹住；grasp_align 因腕相机未检测到清晰碗体被前置拒绝，不计次数，应让 VLA 继续靠近并抓取。
+[hybrid] DeepSeek check#8: stage=grasp grasped=False near_plate=False aligned=False recommend=retry_grasp reason=腕相机中夹爪空着，白色马克杯仍在桌面，未夹住；grasp_align 因腕相机未检测到清晰碗体被拒，需先抬升张爪重抓。
+[hybrid] DeepSeek check#9: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=腕相机中可见白色杯体/杯沿位于夹爪下方，夹爪尚未闭合夹住；grasp_align 因未检测到清晰碗体被前置拒绝，不计次数，应让 VLA 继续靠近并抓取。
+[vla] query#30 0.93s chunk=(8, 7)
+[hybrid] DeepSeek check#10: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=腕相机中可见白色马克杯位于盘子上方，夹爪张开且未夹住杯体；grasp_align 因腕相机未检测到清晰碗体被前置拒绝，不计次数，应让 VLA 继续靠近并抓取白色马克杯。
+[hybrid] DeepSeek check#11: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=腕相机中可见白色马克杯位于左侧盘子附近，夹爪张开且尚未夹住杯子；grasp_align 因腕相机未检测到清晰碗体被前置拒绝，不计入次数，应让 VLA 继续靠近并抓取。
+[hybrid] DeepSeek check#12: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=腕相机只看到桌面，夹爪空着；front 中白色马克杯在夹爪下方附近，黄白杯在右侧，尚未夹住，需继续靠近调整。
+[vla] query#40 0.94s chunk=(8, 7)
+[vla] query#50 0.92s chunk=(8, 7)
+[vla] query#60 1.19s chunk=(8, 7)
+[hybrid] done success=False steps=520/520 requeries=65 checks=12 servo_runs=0 servo_steps=0 tools=1 tool_feedback=1 calls=13 tokens=21256 wall=84.2s
+  -> success=False rounds=12 wall=91.6s tokens=21256
+[trial] task=5 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy
+[goal] pick up the book and place it in the back compartment of the caddy
+[hybrid] DeepSeek 拆解: stages=['定位书本', '抓取书本', '抬升并搬运', '对准后侧隔间', '下降释放', '确认完成'] understanding=抓取桌面上的黑色书本，并将其放入收纳盒（caddy）的后侧隔间中。
+[vla] query#1 0.88s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=None aligned=None recommend=continue reason=腕部相机中黑色书本清晰可见，位于画面左侧，夹爪张开且尚未夹住书本，书本仍在桌面原位；机械臂处于定位/接近阶段，可继续执行抓取。
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=None aligned=False recommend=continue reason=腕部相机中黑色书本清晰可见，位于夹爪下方偏左，夹爪张开且尚未夹住书本，书本仍在桌面原位；继续让 VLA 对准并下降抓取。
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=None aligned=False recommend=grasp_align reason=腕部相机中黑色书本清晰可见，夹爪张开但尚未夹住书本，书本仍在桌面原位；前两次尝试均未抓住，建议调用视觉抓取对齐工具。
+[tool] 拒绝 grasp_align: 腕相机中未检测到清晰碗体（目标碗可能在视野外），先让 VLA 靠近/调整
+[vla] query#10 0.98s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=None aligned=None recommend=continue reason=腕相机中黑色书本清晰可见，夹爪张开位于书本上方附近，尚未夹住；grasp_align 因未检测到碗体被前置拒绝，不计失败，应让 VLA 继续靠近并抓取书本。
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=None aligned=None recommend=continue reason=腕相机中黑色书本清晰可见，夹爪张开位于书本上方附近，尚未夹住；grasp_align 因未检测到碗体被前置拒绝，应让 VLA 继续靠近并对准书本后抓取。
+[hybrid] DeepSeek check#6: stage=grasp grasped=False near_plate=None aligned=None recommend=continue reason=front 图中黑色书本仍立在桌面、位于夹爪右侧，夹爪尚未夹住；wrist 图中可见书本边缘与桌面，但未形成夹持。grasp_align 因腕相机未检测到清晰目标被前置拒绝，不计失败，应让 VLA 继续靠近并调整抓取姿态。
+[vla] query#20 0.94s chunk=(8, 7)
+[hybrid] DeepSeek check#7: stage=grasp grasped=False near_plate=None aligned=None recommend=continue reason=腕相机中黑色书本位于夹爪下方偏左，夹爪张开且尚未夹住书本；grasp_align 因未检测到清晰碗体被前置条件拒绝，不计入次数，当前应让 VLA 继续靠近并对准书本后抓取。
+[hybrid] DeepSeek check#8: stage=grasp grasped=False near_plate=None aligned=None recommend=continue reason=腕相机中黑色书本位于夹爪下方偏左，夹爪张开且尚未夹住书本；grasp_align 因未检测到碗体被前置条件拒绝，不计入次数，应让 VLA 继续靠近并对准书本抓取。
+[hybrid] DeepSeek check#9: stage=grasp grasped=False near_plate=None aligned=None recommend=continue reason=腕相机中可见黑色书本位于夹爪下方，夹爪张开且尚未夹住书本；grasp_align 因未检测到碗体被前置条件拒绝，不计入次数，应让 VLA 继续靠近并对准书本抓取。
+[vla] query#30 0.96s chunk=(8, 7)
+[hybrid] DeepSeek check#10: stage=grasp grasped=False near_plate=None aligned=None recommend=continue reason=腕相机中夹爪张开且空着，黑色书本仍在桌面原位，尚未夹住；grasp_align 因腕相机未检测到清晰碗体被前置条件拒绝，不计入次数，应让 VLA 继续靠近并调整抓取。
+[hybrid] DeepSeek check#11: stage=grasp grasped=False near_plate=None aligned=None recommend=continue reason=腕相机中夹爪张开且未夹住书本，书本仍在桌面右侧；grasp_align 因未检测到清晰碗体被前置拒绝，不计次数，应让 VLA 继续靠近并调整抓取姿态。
+[hybrid] DeepSeek check#12: stage=grasp grasped=False near_plate=None aligned=None recommend=continue reason=腕相机中夹爪张开且未夹住黑色书本，书本仍在桌面右侧；grasp_align 因未检测到清晰碗体被拒，不计失败，应让 VLA 继续靠近并抓取书本。
+[vla] query#40 0.93s chunk=(8, 7)
+[vla] query#50 1.02s chunk=(8, 7)
+[vla] query#60 0.98s chunk=(8, 7)
+[hybrid] done success=False steps=520/520 requeries=65 checks=12 servo_runs=0 servo_steps=0 tools=1 tool_feedback=1 calls=13 tokens=19997 wall=81.4s
+  -> success=False rounds=12 wall=86.3s tokens=19997
+[trial] task=6 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate
+[goal] put the white mug on the plate and put the chocolate pudding to the right of the plate
+[hybrid] DeepSeek 拆解: stages=['定位并抓取白色马克杯', '搬运白色马克杯到盘子上方', '下降并释放白色马克杯', '定位并抓取巧克力布丁', '搬运巧克力布丁到盘子右侧', '下降并释放巧克力布丁'] understanding=将白色马克杯放到盘子上，并把巧克力布丁放到盘子右侧。
+[vla] query#1 0.85s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中白色马克杯清晰可见，位于夹爪右前方，夹爪张开且未夹住杯子；杯子仍在桌面，需视觉对齐后抓取。
+[tool] 拒绝 grasp_align: 腕相机中未检测到清晰碗体（目标碗可能在视野外），先让 VLA 靠近/调整
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中白色马克杯清晰可见，夹爪张开位于杯口上方但尚未夹住；上次 grasp_align 因未检测到碗体被拒，现目标杯已清晰入镜，可重新调用对齐抓取。
+[tool] 拒绝 grasp_align: 腕相机中未检测到清晰碗体（目标碗可能在视野外），先让 VLA 靠近/调整
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕相机中白色马克杯清晰可见，夹爪张开位于杯口上方但尚未夹住；front 图中杯子仍在桌面，盘子在上方，布丁在右侧。
+[tool] 拒绝 grasp_align: 夹爪闭合中，尚未判定为抓取失败
+[vla] query#10 0.95s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=None recommend=wait reason=腕相机中白色马克杯杯身和杯柄清晰可见，夹爪正闭合在杯沿附近，但尚未看到杯子随夹爪抬起；工具反馈夹爪闭合中、尚未判定抓取失败，先观察闭合与抬升结果。
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=False aligned=None recommend=wait reason=腕相机中白色马克杯清晰可见，夹爪位于杯口附近且处于闭合中，工具反馈尚未判定抓取失败；先观察夹爪是否夹住杯沿，暂不重复调用工具。
+[hybrid] DeepSeek check#6: stage=grasp grasped=False near_plate=False aligned=None recommend=wait reason=腕相机中夹爪仍闭合且白色马克杯在夹爪旁，未见杯子随夹爪抬起；工具反馈夹爪闭合中尚未判定抓取失败，图像也较遮挡，先继续观察。
+[vla] query#20 0.94s chunk=(8, 7)
+[hybrid] DeepSeek check#7: stage=grasp grasped=False near_plate=False aligned=None recommend=wait reason=腕相机中夹爪仍闭合在白色马克杯杯柄附近，杯子尚未明显抬起；工具反馈夹爪闭合中未判定抓取失败，需继续观察是否夹稳。
+[hybrid] DeepSeek check#8: stage=grasp grasped=False near_plate=False aligned=None recommend=wait reason=腕相机中夹爪仍闭合且位于白色马克杯杯沿附近，杯体尚未明显随夹爪抬起；grasp_align 因夹爪闭合中未判定抓取失败而被拒绝，需先观察夹爪是否已夹住杯子。
+[hybrid] DeepSeek check#9: stage=grasp grasped=False near_plate=False aligned=False recommend=wait reason=腕相机中夹爪仍闭合在白色马克杯杯沿附近，杯子尚未明显随夹爪抬起；grasp_align 因夹爪闭合中未判定抓取失败而被拒绝，需继续观察是否已夹稳。
+[vla] query#30 0.92s chunk=(8, 7)
+[hybrid] DeepSeek check#10: stage=grasp grasped=False near_plate=False aligned=None recommend=wait reason=腕相机中夹爪仍闭合且白色马克杯在夹爪旁，未见杯子随夹爪抬起；grasp_align 因夹爪闭合中未判定抓取失败而被拒绝，图像暂不足以确认抓取状态，建议继续观察。
+[hybrid] DeepSeek check#11: stage=grasp grasped=False near_plate=False aligned=False recommend=wait reason=腕相机中夹爪仍闭合且白色马克杯在夹爪旁，未见杯子随夹爪抬起；grasp_align 因夹爪闭合中未判定抓取失败而被拒绝，需先观察或让 VLA 调整。
+[hybrid] DeepSeek check#12: stage=grasp grasped=False near_plate=False aligned=None recommend=wait reason=腕相机中夹爪闭合但白色马克杯仍在盘子上方附近，未见杯子随夹爪抬起；grasp_align 因夹爪闭合中未判定抓取失败而被拒绝，需继续观察夹持状态。
+[vla] query#40 0.91s chunk=(8, 7)
+[vla] query#50 0.95s chunk=(8, 7)
+[vla] query#60 0.94s chunk=(8, 7)
+[hybrid] done success=False steps=520/520 requeries=65 checks=12 servo_runs=0 servo_steps=0 tools=3 tool_feedback=3 calls=13 tokens=21387 wall=83.8s
+  -> success=False rounds=12 wall=88.8s tokens=21387
+[trial] task=7 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket
+[goal] put both the alphabet soup and the cream cheese box in the basket
+[hybrid] DeepSeek 拆解: stages=['定位并抓取字母汤罐', '搬运字母汤罐到篮子上方', '释放字母汤罐入篮', '定位并抓取奶油奶酪盒', '搬运奶油奶酪盒到篮子上方', '释放奶油奶酪盒并确认完成'] understanding=将桌上的字母汤罐和奶油奶酪盒依次抓取并放入右侧篮子中。
+[vla] query#1 0.84s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=夹爪张开且位于桌面上方，字母汤罐仍在桌面左侧，尚未夹住；腕相机可见罐体，可继续对准抓取。
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕相机中可见字母汤罐的圆形罐顶，夹爪张开且位于罐体上方偏侧，尚未夹住；罐体仍在桌面，建议用视觉抓取对齐工具定位罐体并闭环抓取。
+[tool] 拒绝 grasp_align: 腕相机中未检测到清晰碗体（目标碗可能在视野外），先让 VLA 靠近/调整
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕相机中可见字母汤罐顶部清晰位于夹爪下方，夹爪张开未夹住罐体；上次 grasp_align 因未检测到清晰碗体被拒，现罐体已清晰入镜，可重新调用对齐抓取。
+[tool] 拒绝 grasp_align: 腕相机中未检测到清晰碗体（目标碗可能在视野外），先让 VLA 靠近/调整
+[vla] query#10 0.99s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中可见字母汤罐顶部位于夹爪下方，夹爪尚未闭合夹住罐体；grasp_align 因未检测到清晰碗体被拒，应让 VLA 继续靠近并对准抓取。
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕相机中可见字母汤罐顶部清晰位于夹爪下方，夹爪张开未夹住罐体；此前grasp_align因未检测到碗体被拒，但当前罐体已清晰入镜，可重新调用视觉抓取对齐。
+[tool] 拒绝 grasp_align: 腕相机中未检测到清晰碗体（目标碗可能在视野外），先让 VLA 靠近/调整
+[hybrid] DeepSeek check#6: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=腕相机中可见字母汤罐顶部位于夹爪下方，夹爪仍张开未夹住；front 视角显示罐体仍在桌面，需继续靠近并对准抓取。
+[vla] query#20 0.99s chunk=(8, 7)
+[hybrid] DeepSeek check#7: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中可见两个罐体（字母汤罐与另一罐）位于夹爪下方，夹爪张开尚未夹住任何物体；grasp_align 因未检测到清晰碗体被前置条件拒绝，不计次数，应让 VLA 继续靠近并对准字母汤罐抓取。
+[hybrid] DeepSeek check#8: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕相机中字母汤罐清晰可见，夹爪张开且未夹住罐体，罐仍在桌面；此前多次抓取未成功，建议用视觉抓取对齐工具定位罐体并闭环抓取。
+[tool] 拒绝 grasp_align: 腕相机中未检测到清晰碗体（目标碗可能在视野外），先让 VLA 靠近/调整
+[hybrid] DeepSeek check#9: stage=grasp grasped=False near_plate=False aligned=None recommend=grasp_align reason=腕相机中字母汤罐清晰可见且位于夹爪下方，但夹爪张开未夹住罐体，罐仍在桌面；此前 grasp_align 因未检测到碗体被拒，现目标已清晰入镜，可重新调用对齐抓取。
+[tool] 拒绝 grasp_align: 夹爪闭合中，尚未判定为抓取失败
+[debug] grasp_track ref eef=[-0.018, -0.099, 0.55] bowl_px=(140.6,82.8) r=51.7
+[vla] query#30 0.99s chunk=(8, 7)
+[hybrid] DeepSeek check#10: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中字母汤罐清晰可见且紧贴夹爪，夹爪处于闭合中，工具提示尚未判定抓取失败；应让 VLA 继续完成闭合与抬升验证。
+[hybrid] DeepSeek check#11: stage=grasp grasped=True near_plate=False aligned=None recommend=continue reason=腕相机中字母汤罐紧贴夹爪指部，罐体已随夹爪抬起离开桌面，前视图中罐体位于夹爪上方，显示已夹住；继续抬升并搬运到篮子上方。
+[hybrid] DeepSeek check#12: stage=transport grasped=True near_plate=True aligned=False recommend=align_now reason=腕相机中字母汤罐被夹爪夹住并已抬离桌面，罐体位于篮子开口边缘附近但尚未对正，需视觉伺服精修后释放。
+[hybrid] 视觉伺服暂缓：腕相机碗/盘不在安全像素区 (deepseek_align_now)
+[debug] grasp_track moved=0.298m px_err=61.4 r_err=1.3 consistent=False count=0
+[debug] grasp_track moved=0.047m px_err=105.5 r_err=6.9 consistent=False count=0
+[vla] query#40 1.10s chunk=(8, 7)
+[vla] query#50 0.97s chunk=(8, 7)
+[vla] query#60 0.94s chunk=(8, 7)
+[hybrid] done success=False steps=520/520 requeries=65 checks=12 servo_runs=0 servo_steps=0 tools=5 tool_feedback=5 calls=13 tokens=21614 wall=85.6s
+  -> success=False rounds=12 wall=89.9s tokens=21614
+[trial] task=8 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] KITCHEN_SCENE8_put_both_moka_pots_on_the_stove
+[goal] put both moka pots on the stove
+[hybrid] DeepSeek 拆解: stages=['定位并抓取第一个摩卡壶', '抬升并搬运第一个摩卡壶', '对中并放置第一个摩卡壶', '定位并抓取第二个摩卡壶', '搬运并放置第二个摩卡壶', '确认完成'] understanding=将台面上的两个摩卡壶依次抓取并放置到炉灶的加热区域上。
+[vla] query#1 0.81s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=两个摩卡壶仍在台面上，夹爪空着且位于台面下方，尚未接近任一壶；腕相机可见壶体边缘，可继续让 VLA 移动对准抓取。
+[hybrid] 自动触发 grasp_align: 腕相机目标碗清晰可见 px=(216.3,184.3,r=34.0) eef_z=1.181
+[grasp_align] 工具启动 budget=55
+[grasp_align] it1: bowl_px=(216.3,184.3,r=34.0) world=(-0.051,-0.151,1.003) dir=(+0.00,+1.00) obs=0.00 Q=(-0.051,-0.098) eef=(-0.142,0.004,1.181) xy_err=0.137 rot_err=0.197 yaw=-0.00
+[grasp_align] it2: 腕相机未检测到碗体
+[grasp_align] 未收敛 used=10 xy_err=0.13684629176518678 rot_err=0.19681858616591705
+[grasp_align] 碗体视觉对齐未收敛: steps=10 xy_err=0.13684629176518678 rot_err=0.19681858616591705
+[tool] grasp_align#1 ok=False steps=10 elapsed=0.46s msg=碗体视觉对齐未收敛: steps=10 xy_err=0.13684629176518678 rot_err=0.19681858616591705
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=False aligned=False recommend=grasp_align reason=腕相机中左侧摩卡壶清晰可见，夹爪空着且未夹住壶；grasp_align 因对齐未收敛失败，但目标壶仍在视野内，可再次尝试视觉对齐抓取。
+[tool] 拒绝 grasp_align: 腕相机中未检测到清晰碗体（目标碗可能在视野外），先让 VLA 靠近/调整
+[vla] query#10 1.07s chunk=(8, 7)
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=腕相机中可见一个摩卡壶位于视野左侧，夹爪张开且未夹住壶；grasp_align 因未检测到清晰碗体被前置拒绝，需先让 VLA 靠近调整后再抓取。
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=False aligned=False recommend=retry_grasp reason=front 图中两个摩卡壶仍在台面上，夹爪位于左侧摩卡壶附近但未夹住；wrist 图只看到炉灶和台面，未见清晰壶体，grasp_align 已失败且前置条件不满足，建议张爪抬升后重抓。
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=False aligned=False recommend=retry_grasp reason=front 图中两个摩卡壶仍在台面原位，夹爪空着且位于炉灶附近；wrist 图只见炉灶加热圈和台面，未见清晰壶体，grasp_align 因腕相机未检测到壶体被拒，需先抬升张爪让 VLA 重新靠近抓取。
+[hybrid] DeepSeek check#6: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=俯视图中两个摩卡壶仍在台面上，夹爪空着且位于炉灶附近；腕相机只看到炉灶加热圈和台面，未看到壶体，需先让 VLA 靠近目标壶再抓取。
+[vla] query#20 1.06s chunk=(8, 7)
+[hybrid] DeepSeek check#7: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=腕相机只看到炉灶加热盘和台面，未看到摩卡壶；front 图中夹爪空着，两个摩卡壶仍在台面上。grasp_align 因腕相机未检测到壶体被前置条件拒绝，需先让 VLA 靠近目标壶再抓取。
+[hybrid] DeepSeek check#8: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=腕相机只看到炉灶加热圈和台面，未看到摩卡壶；front 图中两个摩卡壶仍在台面上，夹爪空着且靠近炉灶，需让 VLA 继续靠近目标壶。
+[hybrid] DeepSeek check#9: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=front 图像中两个摩卡壶仍停在台面原位置，夹爪空着且位于炉灶附近；wrist 图像只看到炉灶加热圈，未看到壶体。grasp_align 因腕相机未检测到清晰壶体被前置条件拒绝，需先让 VLA 靠近并调整到壶上方再抓取。
+[vla] query#30 1.11s chunk=(8, 7)
+[hybrid] DeepSeek check#10: stage=grasp grasped=False near_plate=False aligned=None recommend=continue reason=front 图像中两个摩卡壶仍在台面上，夹爪空着且位于炉灶附近；wrist 图像只看到炉灶加热圈和空夹爪，未检测到壶体。grasp_align 因腕相机未见清晰壶体被前置条件拒绝，需先让 VLA 靠近目标壶再尝试抓取。
+[hybrid] DeepSeek check#11: stage=grasp grasped=False near_plate=False aligned=False recommend=continue reason=front 图中两个摩卡壶仍在台面上，夹爪空着且位于炉灶附近；wrist 图只看到炉灶加热圈和台面，未见摩卡壶，说明机械臂尚未靠近目标壶。grasp_align 因腕相机未检测到壶体被前置条件拒绝，需先让 VLA 靠近调整。
+[hybrid] DeepSeek check#12: stage=grasp grasped=False near_plate=False aligned=None recommend=retry_grasp reason=front 图中两个摩卡壶仍留在台面，夹爪空着且位于炉灶附近；wrist 图只看到炉灶加热圈和夹爪，未见壶体，grasp_align 也因腕相机未检测到清晰壶体被拒，需先抬升张爪重新靠近目标壶。
+[vla] query#40 1.05s chunk=(8, 7)
+[vla] query#50 1.10s chunk=(8, 7)
+[vla] query#60 1.26s chunk=(8, 7)
+[hybrid] done success=False steps=520/520 requeries=65 checks=12 servo_runs=0 servo_steps=0 tools=2 tool_feedback=2 calls=13 tokens=21770 wall=91.5s
+  -> success=False rounds=12 wall=94.1s tokens=21770
+[trial] task=9 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it
+[goal] put the yellow and white mug in the microwave and close it
+[hybrid] DeepSeek 拆解: stages=['定位并接近黄白马克杯', '抓取并抬升马克杯', '搬运至微波炉开口附近', '对中并放入微波炉', '关闭微波炉门'] understanding=将桌上的黄白色马克杯抓取并放入微波炉内，然后关闭微波炉门。
+[vla] query#1 0.86s chunk=(8, 7)
+[hybrid] DeepSeek check#1: stage=grasp grasped=False near_plate=None aligned=None recommend=continue reason=俯视图中黄白马克杯仍在桌面，夹爪位于其下方附近尚未夹住；腕相机中杯体清晰可见，机械臂正接近杯子，可继续执行抓取。
+[hybrid] DeepSeek check#2: stage=grasp grasped=False near_plate=None aligned=False recommend=continue reason=腕相机中黄白马克杯清晰可见，夹爪尚未接触杯体，杯子仍在桌面；机械臂正接近目标，继续执行抓取。
+[hybrid] DeepSeek check#3: stage=grasp grasped=False near_plate=None aligned=False recommend=grasp_align reason=腕相机中黄白马克杯清晰可见，杯口与黄色杯柄完整入镜；front 视角显示夹爪仍停在杯旁未夹住，杯体留在桌面，适合用视觉抓取对齐工具定位杯沿后闭环抓取。
+[tool] 拒绝 grasp_align: 腕相机中未检测到清晰碗体（目标碗可能在视野外），先让 VLA 靠近/调整
+[vla] query#10 0.97s chunk=(8, 7)
+[hybrid] DeepSeek check#4: stage=grasp grasped=False near_plate=None aligned=False recommend=grasp_align reason=腕相机中黄白马克杯清晰可见，杯柄位于夹爪下方，但夹爪仍张开且未夹住杯体；此前 grasp_align 因未检测到清晰碗体被拒，现目标已清晰入镜，可重新调用视觉抓取对齐。
+[tool] 拒绝 grasp_align: 腕相机中未检测到清晰碗体（目标碗可能在视野外），先让 VLA 靠近/调整
+[debug] grasp_track ref eef=[-0.037, -0.063, 0.969] bowl_px=(181.6,90.9) r=57.6
+[hybrid] DeepSeek check#5: stage=grasp grasped=False near_plate=None aligned=None recommend=grasp_align reason=腕相机中黄白色马克杯清晰可见，位于夹爪两指之间但尚未夹住；front 图中杯子仍在桌面附近，夹爪未闭合夹持。此前 grasp_align 因腕相机未检测到清晰杯体被拒，现杯体已清晰入镜，可重新调用。
+[debug] grasp_track moved=0.034m px_err=1.2 r_err=0.6 consistent=True count=0
+[tool] 拒绝 grasp_align: 夹爪闭合中，尚未判定为抓取失败
+[debug] grasp_track moved=0.055m px_err=4.4 r_err=4.2 consistent=True count=1
+[debug] grasp_track moved=0.046m px_err=14.0 r_err=3.9 consistent=False count=2
+[hybrid] DeepSeek check#6: stage=grasp grasped=False near_plate=None aligned=None recommend=retry_grasp reason=腕相机中夹爪闭合但杯体仍位于夹爪下方/前方，未见杯子被抬离桌面；front 图中杯子仍在桌面附近，夹爪未稳固夹住，建议张爪抬升后重抓。
+[vla] query#20 0.94s chunk=(8, 7)
+[hybrid] DeepSeek check#7: stage=transport grasped=True near_plate=True aligned=False recommend=align_now reason=腕相机中黄白色马克杯被夹爪夹住并已离开桌面，front 图像显示杯子位于微波炉开口附近但尚未对准炉腔入口。
+[debug] grasp_track moved=0.159m px_err=118.8 r_err=24.7 consistent=False count=0
+[hybrid] 视觉伺服暂缓：腕相机碗/盘不在安全像素区 (deepseek_align_now)
+[debug] grasp_track moved=0.041m px_err=125.0 r_err=19.8 consistent=False count=0
+[debug] grasp_track moved=0.036m px_err=8.3 r_err=4.7 consistent=True count=0
+[hybrid] DeepSeek check#8: stage=place grasped=True near_plate=True aligned=True recommend=continue reason=腕相机中可见黄色杯体被夹爪夹持，且已位于微波炉开口内部附近；front 视角显示夹爪伸入炉腔，杯子在炉口处，可继续送入并释放。
+[debug] grasp_track ref eef=[-0.071, 0.268, 1.024] bowl_px=(169.3,91.0) r=54.3
+[hybrid] DeepSeek check#9: stage=place grasped=True near_plate=True aligned=True recommend=continue reason=腕相机中可见黄色杯体被夹爪夹持，位于微波炉开口处；front 视角显示夹爪已伸入炉腔入口附近，杯子在炉口位置，可继续送入并释放。
+[vla] query#30 0.94s chunk=(8, 7)
+[hybrid] DeepSeek check#10: stage=place grasped=True near_plate=True aligned=True recommend=continue reason=腕相机中可见黄色杯体被夹爪夹持，位于微波炉开口处；front 视角显示夹爪已伸入炉口附近，杯子在炉腔入口位置，可继续送入并释放。
+[hybrid] DeepSeek check#11: stage=place grasped=True near_plate=True aligned=False recommend=align_now reason=腕相机中可见黄色杯体被夹爪夹持并位于微波炉开口附近，但杯体偏在开口一侧、尚未对中；front 视角显示夹爪靠近炉门开口，需视觉伺服精修对中后再释放。
+[hybrid] 视觉伺服暂缓：腕相机碗/盘不在安全像素区 (deepseek_align_now)
+[hybrid] DeepSeek check#12: stage=place grasped=True near_plate=True aligned=False recommend=align_now reason=腕相机中可见黄色杯体被夹爪夹持并位于微波炉开口附近，但尚未对准炉腔入口；front 图中杯子仍在炉门外侧，需视觉伺服精修对中后再放入。
+[hybrid] 视觉伺服暂缓：腕相机碗/盘不在安全像素区 (deepseek_align_now)
+[vla] query#40 0.97s chunk=(8, 7)
+[vla] query#50 0.98s chunk=(8, 7)
+[vla] query#60 1.02s chunk=(8, 7)
+[hybrid] done success=False steps=520/520 requeries=65 checks=12 servo_runs=0 servo_steps=0 tools=3 tool_feedback=3 calls=13 tokens=20758 wall=84.2s
+  -> success=False rounds=12 wall=87.9s tokens=20758
+
+=== LIBERO 评测报告 ===
+trials=10 | tokens=208596 | 总墙钟=940.8s
+ task  epi     ok  rounds     wall    tok  instruction
+    0    0  False      12    131.4  20124  put both the alphabet soup and the tomato sauce in the bas vla_steps=520 checks=12 calls=13 servo_steps=0 servo_runs=0 tool_calls=1
+    1    0  False      12     93.2  19666  put both the cream cheese box and the butter in the basket vla_steps=520 checks=12 calls=13 servo_steps=0 servo_runs=0 tool_calls=1
+    2    0  False      12     93.7  20473  turn on the stove and put the moka pot on it vla_steps=520 checks=12 calls=13 servo_steps=0 servo_runs=0 tool_calls=1
+    3    0  False      12     83.9  21551  put the black bowl in the bottom drawer of the cabinet and vla_steps=520 checks=12 calls=13 servo_steps=0 servo_runs=0 tool_calls=4
+    4    0  False      12     91.6  21256  put the white mug on the left plate and put the yellow and vla_steps=520 checks=12 calls=13 servo_steps=0 servo_runs=0 tool_calls=1
+    5    0  False      12     86.3  19997  pick up the book and place it in the back compartment of t vla_steps=520 checks=12 calls=13 servo_steps=0 servo_runs=0 tool_calls=1
+    6    0  False      12     88.8  21387  put the white mug on the plate and put the chocolate puddi vla_steps=520 checks=12 calls=13 servo_steps=0 servo_runs=0 tool_calls=3
+    7    0  False      12     89.9  21614  put both the alphabet soup and the cream cheese box in the vla_steps=520 checks=12 calls=13 servo_steps=0 servo_runs=0 tool_calls=5
+    8    0  False      12     94.1  21770  put both moka pots on the stove vla_steps=520 checks=12 calls=13 servo_steps=0 servo_runs=0 tool_calls=2
+    9    0  False      12     87.9  20758  put the yellow and white mug in the microwave and close it vla_steps=520 checks=12 calls=13 servo_steps=0 servo_runs=0 tool_calls=3
+总计: 0/10 = 0.0%
+分任务: task0:0/1, task1:0/1, task2:0/1, task3:0/1, task4:0/1, task5:0/1, task6:0/1, task7:0/1, task8:0/1, task9:0/1
+[eval] 报告已写入 artifacts/opt_hybrid_10_all.json

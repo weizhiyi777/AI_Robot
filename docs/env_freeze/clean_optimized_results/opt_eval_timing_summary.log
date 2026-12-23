@@ -1,0 +1,18 @@
+ALL_START 2026-12-23 13:31:11
+START 2026-12-23 13:31:11 name=opt_vla_spatial_all
+END 2026-12-23 13:38:03 name=opt_vla_spatial_all rc=0 elapsed_s=412
+START 2026-12-23 13:38:03 name=opt_hybrid_spatial_all
+END 2026-12-23 13:44:27 name=opt_hybrid_spatial_all rc=0 elapsed_s=384
+START 2026-12-23 13:44:27 name=opt_vla_object_all
+END 2026-12-23 13:50:50 name=opt_vla_object_all rc=0 elapsed_s=383
+START 2026-12-23 13:50:50 name=opt_hybrid_object_all
+END 2026-12-23 13:57:58 name=opt_hybrid_object_all rc=0 elapsed_s=428
+START 2026-12-23 13:57:58 name=opt_vla_goal_all
+END 2026-12-23 14:04:56 name=opt_vla_goal_all rc=0 elapsed_s=418
+START 2026-12-23 14:04:56 name=opt_hybrid_goal_all
+END 2026-12-23 14:13:37 name=opt_hybrid_goal_all rc=0 elapsed_s=521
+START 2026-12-23 14:13:37 name=opt_vla_10_all
+END 2026-12-23 14:28:49 name=opt_vla_10_all rc=0 elapsed_s=912
+START 2026-12-23 14:28:49 name=opt_hybrid_10_all
+END 2026-12-23 14:44:37 name=opt_hybrid_10_all rc=0 elapsed_s=948
+ALL_END 2026-12-23 14:44:37 elapsed_s=4406

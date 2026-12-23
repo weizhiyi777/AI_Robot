@@ -1,0 +1,120 @@
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[eval] suite=libero_spatial tasks=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9] episodes/task=1 mode=vla+openvla-oft-8bit
+[trial] task=0 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[robosuite WARNING] No private macro file found! (macros.py:53)
+[robosuite WARNING] It is recommended to use a private macro file (macros.py:54)
+[robosuite WARNING] To setup, run: python /root/Code/AI_Robot/.venv-libero/lib/python3.10/site-packages/robosuite/scripts/setup_macros.py (macros.py:55)
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+[task] pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate
+[goal] Pick the akita black bowl between the plate and the ramekin and place it on the plate
+Using LIBERO constants:
+  NUM_ACTIONS_CHUNK = 8
+  ACTION_DIM = 7
+  PROPRIO_DIM = 8
+  ACTION_PROPRIO_NORMALIZATION_TYPE = bounds_q99
+If needed, manually set the correct constants in `prismatic/vla/constants.py`!
+12/23 [13:31:26] WARNING  | >> Expected `transformers==4.40.1` and `tokenizers==0.19.1` but got `transformers==4.46.3` and `tokenizers==0.20.3`; there might be inference-time regressions due to    modeling_prismatic.py:332
+                          dependency changes. If in doubt, pleaseuse the above versions.                                                                                                                                      
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]Loading checkpoint shards:  25%|██▌       | 1/4 [00:07<00:22,  7.51s/it]Loading checkpoint shards:  50%|█████     | 2/4 [00:12<00:11,  5.87s/it]Loading checkpoint shards:  75%|███████▌  | 3/4 [00:17<00:05,  5.61s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:17<00:00,  3.53s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:17<00:00,  4.47s/it]
+12/23 [13:31:50] WARNING  | >> MatMul8bitLt: inputs will be cast from torch.bfloat16 to float16 during quantization                                                                                           _functions.py:18
+[vla] query#1 2.59s chunk=(8, 7)
+[vla] query#10 1.11s chunk=(8, 7)
+[vla] query#20 1.20s chunk=(8, 7)
+[vla] done success=False steps=220/220 requeries=28 wall=44.6s
+  -> success=False rounds=0 wall=78.9s tokens=0
+[trial] task=1 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate
+[goal] Pick the akita black bowl next to the ramekin and place it on the plate
+[vla] query#1 1.32s chunk=(8, 7)
+[vla] query#10 1.11s chunk=(8, 7)
+[vla] query#20 1.12s chunk=(8, 7)
+[vla] done success=False steps=220/220 requeries=28 wall=44.1s
+  -> success=False rounds=0 wall=48.4s tokens=0
+[trial] task=2 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate
+[goal] Pick the akita black bowl from table center and place it on the plate
+[vla] query#1 1.20s chunk=(8, 7)
+[vla] query#10 1.18s chunk=(8, 7)
+[vla] done success=True steps=102/220 requeries=13 wall=20.3s
+  -> success=True rounds=0 wall=24.7s tokens=0
+[trial] task=3 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate
+[goal] Pick the akita black bowl on the cookies box and place it on the plate
+[vla] query#1 1.24s chunk=(8, 7)
+[vla] done success=True steps=70/220 requeries=9 wall=14.0s
+  -> success=True rounds=0 wall=18.4s tokens=0
+[trial] task=4 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate
+[goal] Pick the akita black bowl in the top layer of the wooden cabinet and place it on the plate
+[vla] query#1 1.28s chunk=(8, 7)
+[vla] query#10 1.08s chunk=(8, 7)
+[vla] query#20 1.07s chunk=(8, 7)
+[vla] done success=False steps=220/220 requeries=28 wall=41.6s
+  -> success=False rounds=0 wall=45.7s tokens=0
+[trial] task=5 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate
+[goal] Pick the akita black bowl on the ramekin and place it on the plate
+[vla] query#1 1.32s chunk=(8, 7)
+[vla] query#10 1.10s chunk=(8, 7)
+[vla] query#20 1.13s chunk=(8, 7)
+[vla] done success=False steps=220/220 requeries=28 wall=43.3s
+  -> success=False rounds=0 wall=47.5s tokens=0
+[trial] task=6 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate
+[goal] Pick the akita black bowl next to the cookies box and place it on the plate
+[vla] query#1 1.22s chunk=(8, 7)
+[vla] query#10 1.12s chunk=(8, 7)
+[vla] query#20 1.09s chunk=(8, 7)
+[vla] done success=False steps=220/220 requeries=28 wall=41.0s
+  -> success=False rounds=0 wall=45.1s tokens=0
+[trial] task=7 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate
+[goal] Pick the akita black bowl on the stove and place it on the plate
+[vla] query#1 1.18s chunk=(8, 7)
+[vla] query#10 1.13s chunk=(8, 7)
+[vla] query#20 1.54s chunk=(8, 7)
+[vla] done success=False steps=220/220 requeries=28 wall=43.6s
+  -> success=False rounds=0 wall=47.6s tokens=0
+[trial] task=8 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate
+[goal] Pick the akita black bowl next to the plate and place it on the plate
+[vla] query#1 1.18s chunk=(8, 7)
+[vla] query#10 1.09s chunk=(8, 7)
+[vla] done success=True steps=89/220 requeries=12 wall=17.4s
+  -> success=True rounds=0 wall=21.5s tokens=0
+[trial] task=9 episode=0 ...
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[task] pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate
+[goal] Pick the akita black bowl on the wooden cabinet and place it on the plate
+[vla] query#1 1.23s chunk=(8, 7)
+[vla] query#10 1.16s chunk=(8, 7)
+[vla] done success=True steps=116/220 requeries=15 wall=22.8s
+  -> success=True rounds=0 wall=26.8s tokens=0
+
+=== LIBERO 评测报告 ===
+trials=10 | tokens=0 | 总墙钟=404.6s
+ task  epi     ok  rounds     wall    tok  instruction
+    0    0  False       0     78.9      0  Pick the akita black bowl between the plate and the rameki vla_steps=220
+    1    0  False       0     48.4      0  Pick the akita black bowl next to the ramekin and place it vla_steps=220
+    2    0   True       0     24.7      0  Pick the akita black bowl from table center and place it o vla_steps=102
+    3    0   True       0     18.4      0  Pick the akita black bowl on the cookies box and place it  vla_steps=70
+    4    0  False       0     45.7      0  Pick the akita black bowl in the top layer of the wooden c vla_steps=220
+    5    0  False       0     47.5      0  Pick the akita black bowl on the ramekin and place it on t vla_steps=220
+    6    0  False       0     45.1      0  Pick the akita black bowl next to the cookies box and plac vla_steps=220
+    7    0  False       0     47.6      0  Pick the akita black bowl on the stove and place it on the vla_steps=220
+    8    0   True       0     21.5      0  Pick the akita black bowl next to the plate and place it o vla_steps=89
+    9    0   True       0     26.8      0  Pick the akita black bowl on the wooden cabinet and place  vla_steps=116
+总计: 4/10 = 40.0%
+分任务: task0:0/1, task1:0/1, task2:1/1, task3:1/1, task4:0/1, task5:0/1, task6:0/1, task7:0/1, task8:1/1, task9:1/1
+[eval] 报告已写入 artifacts/opt_vla_spatial_all.json

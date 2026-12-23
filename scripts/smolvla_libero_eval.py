@@ -42,6 +42,9 @@ def main():
     pre,post=make_pre_post_processors(policy.config, pretrained_path=model_dir)
     print(f'loaded {round(time.time()-t0,1)}s nact={nact} flip={flip}',flush=True)
     b=LiberoBackend(suite,task,ep,width=256,height=256,on_demand_render=True)
+    warmup=int(os.environ.get('SMOL_WARMUP_OPEN','0'))
+    for _ in range(warmup):
+        b.step(np.array([0,0,0,0,0,0,-1.0],dtype=float))
     policy.reset(); succ=False; step=0; queries=0; t1=time.time()
     while step<max_steps:
         raw=make_raw(b,flip)

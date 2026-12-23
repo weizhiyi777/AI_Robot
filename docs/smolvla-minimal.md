@@ -1,65 +1,92 @@
 # SmolVLA + LIBERO 最小微调实验
 
-日期：2026-12-23。目标：在 3060 12G 上验证 SmolVLA 的 LIBERO 数据/训练/评测链路，作为后续小模型路线的最小基线。
+日期：2026-12-23。目标：在 3060 12G 上验证 SmolVLA 的 LIBERO 数据/训练/评测链路，并跑出一个成功基线。
 
 ## 1. 环境
 
 - 独立虚拟环境 `.venv-smol`（Python 3.10），通过 `.pth` 复用 `.venv-libero` 的 CUDA 版 `torch==2.6.0+cu124` / `torchvision==0.21.0+cu124`，只安装 LeRobot 相关包。
 - 安装：`lerobot[smolvla]==0.4.4`（带入 `transformers==4.57.6`、`tokenizers==0.22.2`、`numpy==2.2.6` 等），未重装 torch，venv 约 1.4G。
-- `.venv-smol` 也能直接导入本仓库 `src/ai_robot` 与 `third_party/LIBERO`（通过 `airobot_paths.pth`）；训练时显存峰值约 **3.3GB**，推理加载约 30s。
-- 注意：`.venv-smol` 的 numpy 是 2.2.6，LIBERO 能跑但会打印 gym/NumPy 2.0 警告；正式批量评测仍建议保持 `.venv-libero` 不变。
+- `.venv-smol` 也能直接导入本仓库 `src/ai_robot` 与 `third_party/LIBERO`（通过 `airobot_paths.pth`）；训练显存峰值约 **7.1GB（batch_size=16）**，加载约 30s。
+- `.venv-smol` 的 numpy 是 2.2.6，LIBERO 能跑但会打印 gym/NumPy 2.0 警告；正式批量评测仍建议保持 `.venv-libero` 不变。
 
 ## 2. 模型与数据
 
-- 预训练/微调起点：`HuggingFaceVLA/smolvla_libero`（605M 总参数，97.5M 可训练；全部权重 1.2GB）。
+- 起点：`HuggingFaceVLA/smolvla_libero`（605M 总参数，97.5M 可训练；权重 1.2GB）。
 - 基础 VLM 配置/tokenizer：仅下载 `HuggingFaceTB/SmolVLM2-500M-Instruct` 的 config/tokenizer/processor 小文件（4.8MB），修改本地 `smolvla_libero/config.json` 的 `vlm_model_name` 为本地路径、`load_vlm_weights=false`，避免联网加载完整 VLM（原配置备份为 `.orig`）。
 - 数据集：`HuggingFaceVLA/smol-libero`（1.7GB，50 episodes，13021 frames，20Hz，单任务 `libero_10` task1：`put both the cream cheese box and the butter in the basket`）。
 - 下载后格式为 LeRobot v2.1，已用 `lerobot.datasets.v30.convert_dataset_v21_to_v30` 原位转换为 v3.0，路径：
   `/hy-tmp/data/HuggingFaceVLA/smol-libero`。
-- **图像朝向坑**：`smol-libero` 原始图像相对本仓库 `LiberoBackend.render()` 是 `flipud`，而 `HuggingFaceVLA/smolvla_libero` / LeRobot 的 LIBERO 评测约定是 `rot180`（`LiberoProcessorStep` 会翻转 H/W）。已将本地数据集所有图像水平翻转，使其等于 `rot180(render)`；验证两者 MSE 从约 48 降到 **11.1**。评测时使用 `rot180`。
-- **动作语义验证**：把数据集 episode 0 的 expert action 逐步喂给本仓库环境，60 步内 EEF 位置与数据集 `observation.state` 的误差约 **0.016–0.03m**，说明动作坐标/夹爪符号/归一化空间与 LIBERO OSC_POSE 一致；完整 50 条 replay 未成功是初始物体状态/场景 init state 与数据集不完全对应，不是动作语义问题。
+- **图像朝向坑**：`smol-libero` 图像相对 `LiberoBackend.render()` 原本是 `flipud`；已将所有图像原地左右翻转，使其等于 `rot180(render)`（即 LeRobot 的 LIBERO 约定）。验证：front MAE 50.5→**7.03**，wrist MAE 21.5→**11.27**。评测时使用 `rot180`。
+- **动作语义验证**：把数据集 episode 0 的 expert action 逐步喂给本仓库环境，60 步内 EEF 位置与数据集 `observation.state` 误差约 **0.016–0.03m**，动作坐标/夹爪符号/归一化空间一致。
+- **初始夹爪状态坑（关键）**：`LiberoBackend.reset()` 后 `robot0_gripper_qpos` 约为 `[0.0205,-0.0205]`，而数据集第一帧是 `[0.034,-0.034]`（更张开）。不做处理时策略首步会误判夹爪已闭合，直接输出闭合动作；在评测前先执行 **5 步张开动作** `[0,0,0,0,0,0,-1]`，状态到 `[0.0339,-0.0339]` 后与数据集首帧一致，首步动作变为张开，成功率显著提升。脚本通过环境变量 `SMOL_WARMUP_OPEN=5` 控制。
 
-## 3. 训练命令（1000 步最小实验）
+## 3. 训练
+
+统一命令（`lerobot-train`，hf offline）：
 
 ```bash
 HF_HUB_OFFLINE=1 .venv-smol/bin/lerobot-train \
   --dataset.repo_id=HuggingFaceVLA/smol-libero \
   --dataset.root=/hy-tmp/data/HuggingFaceVLA/smol-libero \
-  --policy.path=/hy-tmp/models/smolvla_libero \
+  --policy.path=<上一阶段 checkpoint 或 /hy-tmp/models/smolvla_libero> \
   --policy.device=cuda --policy.push_to_hub=false \
-  --output_dir=/hy-tmp/smol_min_ft --job_name=smol_libero_min_ft \
-  --steps=1000 --batch_size=4 --num_workers=2 \
-  --log_freq=50 --save_checkpoint=true --save_freq=250 \
-  --eval_freq=0 --wandb.enable=false --seed=0
+  --output_dir=<out> --job_name=<name> \
+  --steps=<N> --batch_size=16 --num_workers=4 \
+  --log_freq=50 --save_checkpoint=true --save_freq=500 \
+  --eval_freq=0 --wandb.enable=false --seed=<seed>
 ```
 
-- 约 **1.4 step/s**，1000 步约 11.5 分钟；97.5M 可训练参数；显存 3.3GB。
-- 训练 loss：step 50 `0.143` → step 500 `0.127` → step 900/950 `0.110`；日志 `/hy-tmp/logs/smol_ft_train.log`。
-- 仅训练了约 0.3 epoch（batch 4 × 1000 = 4000 帧 / 13021 帧），属于最小链路验证，远少于官方 20k steps 规模。
+共 3 段累计训练（3000 optimizer steps）：
+
+| 阶段 | 起始模型 | steps × batch | 有效帧数 | 速度 | loss | 日志 |
+|---|---|---|---|---|---|---|
+| 1 | `smolvla_libero` | 1000 × 4 | 4k (~0.3 epoch) | 1.4 step/s | 0.143→0.110 | `/hy-tmp/logs/smol_ft_train.log` |
+| 2 | stage1 ck1000 | 1000 × 16 | 16k (~1.2 epoch) | 1.48 step/s | 0.113→0.092 | `/hy-tmp/logs/smol_ft_train2.log` |
+| 3 | stage2 ck1000 | 1000 × 16 | 16k (~1.2 epoch) | 1.49 step/s | 0.096→0.077 | `/hy-tmp/logs/smol_ft_train3.log` |
+
+- 累计约 **36k 帧 ≈ 2.8 epoch**，总训练墙钟约 **62 分钟**；batch16 显存 7.1GB。
+- 最终 checkpoint：`/hy-tmp/smol_min_ft3/checkpoints/001000/pretrained_model`（1.8G，保留）。
+- 曲线摘录：`docs/env_freeze/smolvla_minimal/train_curve_ft2.txt`、`train_curve_ft3.txt`。
 
 ## 4. 评测
 
-新增可复现脚本：`scripts/smolvla_libero_eval.py`。
+脚本：`scripts/smolvla_libero_eval.py`。
 
 ```bash
-SMOL_MODEL=/hy-tmp/smol_min_ft/checkpoints/001000/pretrained_model \
-HF_HUB_OFFLINE=1 PYTHONPATH=src .venv-smol/bin/python -u \
+SMOL_MODEL=/hy-tmp/smol_min_ft3/checkpoints/001000/pretrained_model \
+SMOL_WARMUP_OPEN=5 HF_HUB_OFFLINE=1 PYTHONPATH=src .venv-smol/bin/python -u \
   scripts/smolvla_libero_eval.py libero_10 1 0 rot180 1 520 /tmp/out.json
 ```
 
-- `nact=1`：每步重规划，约 0.9s/query + 渲染，520 步约 10 分钟。
-- `nact=50`：一次预测执行 50 步，约 2.5 分钟/520 步。
-- 结果（libero_10 task1, episode 0）：
-  - 原始 `smolvla_libero`：nact=50 520 步失败；nact=1 260 步失败（未跑完 520）。
-  - 1000 步微调 `checkpoints/001000`：nact=50 520 步失败；nact=1 320 步失败。
-  - 结果 JSON 存于 `docs/env_freeze/smolvla_minimal/`。
+- `nact=1`：每步重规划，约 0.9–1.0s/query，约 5–10 分钟/集。
+- `nact=8`：每 8 步一次推理，约 2–3 分钟/集。
+- `nact=50`：一次预测执行 50 步，约 2.5 分钟/集。
+
+### 最终结果（libero_10 task1，`rot180`，`SMOL_WARMUP_OPEN=5`）
+
+| 模型 | episode | nact | 结果 | steps | wall |
+|---|---|---|---|---|---|
+| stage3 ck1000 | 0 | 8 | **SUCCESS** | 279 | 105.2s |
+| stage3 ck1000 | 0 | 1 | **SUCCESS** | 272 | 316.5s |
+| stage3 ck1000 | 1 | 8 | fail | 520 | 189.6s |
+
+- 结果 JSON 在 `docs/env_freeze/smolvla_minimal/`：
+  - `ft3_ck1000_nact8_warmup5_ep0_success.json`
+  - `ft3_ck1000_nact1_warmup5_ep0_success.json`
+  - `ft3_ck1000_nact8_warmup5_ep1_fail.json`
+- 之前 1000 步 stage1 ck1000、stage2 ck1000（未加 warmup 或仅加 warmup）在 ep0 均失败；日志 `/hy-tmp/logs/smol_eval_*.log`。
+- 初始模型 `smolvla_libero` 早期在 ep0 nact=50/1 也未成功（旧日志，未见 warmup）。
+- 从轨迹看 stage2 起就已经会先接近第一个物体再抬起移动；stage3 在 ep0 能完成完整的两物体搬运。ep1 失败说明 2.8 epoch 仍明显欠拟合/泛化不足，不是稳定 10/10 策略。
 
 ## 5. 结论与下一步
 
-- **链路已跑通**：3060 12G 上 SmolVLA 训练显存/速度完全可接受，且无需重装 torch；1000 步训练约 12 分钟。
-- **1000 步不足以在当前单任务上取得成功率**；loss 仍在下降，且仅覆盖约 0.3 epoch。下一步应：
-  1. 用 `batch_size=16`（显存预计 <8–9GB）或更多步数训练到 3k–5k 步，最低覆盖 1–3 epoch；
-  2. 评测至少 5–10 个 episode，并同时看 nact=1/8/50；
-  3. 将 `libero_goal` / 其他任务加入数据集后再评估多任务混合微调；
-  4. 训练稳定后再加入 DeepSeek target 十字/框条件。
-- 磁盘清理：已删除中断的 `oft-all` 半成品（约 13G）、v2.1 旧数据备份（1.7G）、中间 checkpoint 250/500/750（约 5.4G）；当前 `/hy-tmp` 剩余约 35G，overlay 剩余约 16G。保留了 `smol_min_ft/checkpoints/001000`（1.8G）供下一轮续训。
+- **链路跑通并拿到首个成功**：3060 12G 上 SmolVLA 训练（7.1GB VRAM，batch16 约 1.5 step/s）与 LIBERO 闭环推理可行；累计 3k steps、约 1 小时训练即可在 task1 ep0 成功。
+- **两个必须记录的环境细节**：
+  1. 数据集图像需统一为 `rot180(render)`；
+  2. LIBERO reset 后先张开夹爪 5 步，才能匹配 SmolVLA 训练数据首帧状态。
+- **局限**：ep1 520 步失败，成功率约 1/2（仅测 2 个初始化），训练轮数还很少。下一步可：
+  1. 从 stage3 ck1000 继续训练 3k–5k steps（或换 `batch_size=16` 跑完整 2500+ 步）并评测 5–10 episodes；
+  2. 在 `libero_goal` / 其他任务上混合数据微调，避免单任务过拟合；
+  3. 固定评测协议：`rot180 + SMOL_WARMUP_OPEN=5 + nact=1/8`；
+  4. 稳定后再接入 DeepSeek target 十字/框条件。
+- 磁盘清理：已删除旧阶段 `smol_min_ft*` 和中间 checkpoint 500，仅保留最终 `smol_min_ft3/checkpoints/001000`（1.8G）；`/hy-tmp` 当前剩余约 35G，overlay 剩余约 16G；无后台训练进程。

@@ -1,0 +1,11 @@
+{
+  "suite": "libero_10",
+  "task": 1,
+  "episode": 0,
+  "flip": "rot180",
+  "nact": 1,
+  "success": true,
+  "steps": 272,
+  "queries": 272,
+  "wall": 316.5
+}

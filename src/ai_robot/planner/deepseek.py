@@ -8,6 +8,7 @@ import os
 import re
 import threading
 import time
+import uuid
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -324,7 +325,7 @@ class LLMResult:
 
 
 _BASHRC_EXPORT_RE = re.compile(
-    r"^\s*(?:export\s+)?(DEEPSEEK_[A-Z_0-9]+)\s*=\s*(.*)$"
+    r"^\s*(?:export\s+)?((?:DEEPSEEK|OPENCODE)_[A-Z_0-9]+)\s*=\s*(.*)$"
 )
 
 
@@ -366,18 +367,58 @@ def load_deepseek_config() -> tuple[str | None, str, str]:
     """读取 (api_key, base_url, model)，顺序：
 
     1. 环境变量 ``DEEPSEEK_API_KEY / DEEPSEEK_BASE_URL / DEEPSEEK_MODEL``；
-    2. ``~/.bashrc`` 里的 ``export DEEPSEEK_*``（推荐的配置方式）；
-    3. ``~/.pi/agent/models.json`` 的 ``providers.deepseek``（旧配置，兜底）。
+    2. OpenCode Go：``OPENCODE_API_KEY``（显式设置时优先于 ~/.bashrc 里旧的
+       ``DEEPSEEK_API_KEY``；默认 base_url 为 Go 网关、模型为
+       ``deepseek-v4.1-flash``）；
+    3. ``~/.bashrc`` 里的 ``export DEEPSEEK_* / OPENCODE_*``；
+    4. ``~/.pi/agent/models.json`` 的 ``providers.deepseek``（旧配置，兜底）。
     """
-    api_key = os.environ.get("DEEPSEEK_API_KEY")
-    base_url = os.environ.get("DEEPSEEK_BASE_URL", "")
-    model = os.environ.get("DEEPSEEK_MODEL", "")
+    rc = load_bashrc_env()
+    env_ds_key = os.environ.get("DEEPSEEK_API_KEY")
+    env_oc_key = os.environ.get("OPENCODE_API_KEY")
+    rc_ds_key = rc.get("DEEPSEEK_API_KEY")
+    rc_oc_key = rc.get("OPENCODE_API_KEY")
 
-    if not (api_key and base_url and model):
-        rc = load_bashrc_env()
-        api_key = api_key or rc.get("DEEPSEEK_API_KEY")
-        base_url = base_url or rc.get("DEEPSEEK_BASE_URL", "")
-        model = model or rc.get("DEEPSEEK_MODEL", "")
+    provider = "deepseek"
+    if env_oc_key:
+        api_key = env_oc_key
+        provider = "opencode"
+    elif env_ds_key:
+        api_key = env_ds_key
+    elif rc_oc_key:
+        api_key = rc_oc_key
+        provider = "opencode"
+    else:
+        api_key = rc_ds_key
+
+    if provider == "opencode":
+        base_url = (
+            os.environ.get("OPENCODE_BASE_URL")
+            or rc.get("OPENCODE_BASE_URL")
+            or os.environ.get("DEEPSEEK_BASE_URL")
+            or "https://opencode.ai/inference/go/openai/v1"
+        )
+        model = (
+            os.environ.get("OPENCODE_MODEL")
+            or rc.get("OPENCODE_MODEL")
+            or os.environ.get("DEEPSEEK_MODEL")
+            or "deepseek-v4.1-flash"
+        )
+    else:
+        base_url = (
+            os.environ.get("DEEPSEEK_BASE_URL")
+            or rc.get("DEEPSEEK_BASE_URL")
+            or os.environ.get("OPENCODE_BASE_URL")
+            or rc.get("OPENCODE_BASE_URL")
+            or ""
+        )
+        model = (
+            os.environ.get("DEEPSEEK_MODEL")
+            or rc.get("DEEPSEEK_MODEL")
+            or os.environ.get("OPENCODE_MODEL")
+            or rc.get("OPENCODE_MODEL")
+            or ""
+        )
 
     if not (api_key and base_url and model):
         p = Path(os.path.expanduser("~/.pi/agent/models.json"))
@@ -396,7 +437,6 @@ def load_deepseek_config() -> tuple[str | None, str, str]:
             except Exception:
                 pass
     return api_key, base_url or DEFAULT_BASE_URL, model or DEFAULT_MODEL
-
 
 def parse_json_content(content: str) -> dict:
     text = content.strip()
@@ -436,11 +476,28 @@ class DeepSeekClient:
         self.timeout = timeout
         self._resp_lock = threading.Lock()
         self._active_resp = None
+        self._session_id = (
+            os.environ.get("DEEPSEEK_SESSION_ID")
+            or os.environ.get("OPENCODE_SESSION_ID")
+            or f"ses_airobot_{uuid.uuid4().hex[:16]}"
+        )
+        self._user_agent = os.environ.get(
+            "DEEPSEEK_USER_AGENT", "AI_Robot/0.1 (embodied-eval)"
+        )
         if not self.api_key:
             raise DeepSeekError(
                 "未找到 DeepSeek apiKey（在 ~/.bashrc 里 export DEEPSEEK_API_KEY=sk-... "
                 "或直接设置环境变量 DEEPSEEK_API_KEY）"
             )
+
+    def _headers(self) -> dict[str, str]:
+        return {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.api_key}",
+            "User-Agent": self._user_agent,
+            # OpenCode Go 用稳定 session 做路由/提示缓存；普通 DeepSeek 也忽略未知头。
+            "x-opencode-session": self._session_id,
+        }
 
     def chat_json(
         self,
@@ -461,10 +518,7 @@ class DeepSeekClient:
         req = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(body).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.api_key}",
-            },
+            headers=self._headers(),
             method="POST",
         )
         t0 = time.perf_counter()
@@ -525,10 +579,7 @@ class DeepSeekClient:
         req = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(body).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.api_key}",
-            },
+            headers=self._headers(),
             method="POST",
         )
         t0 = time.perf_counter()
@@ -559,10 +610,7 @@ class DeepSeekClient:
         req = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(body).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.api_key}",
-            },
+            headers=self._headers(),
             method="POST",
         )
         try:

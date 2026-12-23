@@ -27,10 +27,17 @@ import time
 from collections import deque
 from typing import Any, Callable
 
+import cv2
 import numpy as np
 from PIL import Image
 
 from ..planner.deepseek import DeepSeekClient, DeepSeekError, parse_json_content
+from .target_grounding import (
+    GroundingResult,
+    GROUND_SYSTEM as _GROUND_SYSTEM,
+    grounding_prompt,
+    parse_grounding,
+)
 from ..vla.predictor import build_state, process_action
 from .tool_executor import ToolExecutor, ToolResult, open_gripper, move_vertical
 from .vla_skill import DUMMY_ACTION, MAX_STEPS_BY_SUITE
@@ -54,45 +61,53 @@ from .visual_servo import (
 
 _DECOMPOSE_SYSTEM = """你是 Franka Panda 机械臂的视觉任务拆解器。你只能看到相机图像和用户指令。
 你**不会**收到任何物体坐标、接触状态或成功判定，所有空间判断必须来自图像。
-请把用户指令拆解为适合“VLA 粗执行 + 视觉伺服精修”的阶段列表，并只输出 JSON 对象：
+请把用户指令拆解为适合“VLA 粗执行 + 通用工具精修”的阶段列表，并只输出 JSON 对象：
 {"task_understanding":"一句话任务理解",
  "stages":[{"name":"阶段名","goal":"该阶段要达成什么","done_when":"从图像如何判断已完成"}]}
-通常 3-6 个阶段即可，例如：定位并抓取目标物体、抬升、搬运到目标容器附近、对中目标容器、下降释放、确认完成。
-不要输出坐标数值。"""
+通常 3-6 个阶段即可，例如：定位并抓取目标物体、抬升、搬运到目标容器/区域附近、对中、下降释放、确认完成。
+不要假设任务一定是碗或盘子；不要输出坐标数值。"""
 
 _CHECK_SYSTEM = """你是 Franka Panda 机械臂的视觉监督者。你只能看到当前 front（全局俯视）和 wrist（腕部）相机图像、用户指令、阶段计划以及历史监督结论；你**不会**收到物体坐标、夹爪状态数值或成功判定数值，请只从图像判断。
 
 请判断当前处于哪个阶段，并给出下一步建议。只输出 JSON 对象：
 {"stage":"grasp|transport|align|place|verify|done",
  "grasped":true或false或null,
- "near_plate":true或false或null,
+ "near_target":true或false或null,
  "aligned":true或false或null,
- "recommend":"continue|align_now|grasp_align|retry_grasp|wait|done",
+ "recommend":"continue|pick|place|recover|wait|done",
+ "target":{"label":"目标物体名称","wrist_point":[x,y],"bbox":[x0,y0,x1,y1]}或null,
+ "receptacle":{"label":"目标容器/区域名称","wrist_point":[x,y],"bbox":[x0,y0,x1,y1]}或null,
+ "relation":"on|in|left_of|right_of|near|unknown",
  "reason":"简短依据（只描述图像里看到的现象，不要编造坐标）"}
 
 recommend 语义：
 - continue：当前阶段正常，让 VLA 继续执行
-- align_now：已经夹住碗并接近盘子，但还没对准，交给视觉伺服精修（不要建议继续盲放）
-- grasp_align：目标碗清楚地在桌面/腕相机视野里，但夹爪多次尝试仍未夹住，建议调用视觉抓取对齐工具（腕相机定位碗沿、对齐 XY/yaw、下降闭合抬升）
-- retry_grasp：看起来尚未抓住目标碗（夹爪空着或碗仍在桌面），可以尝试重抓
+- pick：目标物清晰出现在腕相机里，但 VLA 多次抓取仍未夹住；调用通用 pick(target_point/bbox) 精修抓取（不限定物体类别）
+- place：已经夹住目标物并接近目标容器/区域，但还没对准；调用通用 place(receptacle_point/bbox, relation) 精修放置
+- recover：看起来夹空了/没有夹住目标，调用通用 recover 张爪、抬升并回观察位姿，交回 VLA 重试
 - wait：图像暂时看不清/遮挡，继续观察
-- done：从图像看碗已经放到盘子上了
-注意：如果目标碗被夹爪夹住并已出现在盘子附近，通常应选 align_now；若明显空手或碗还留在初始位置则选 retry_grasp/continue。
+- done：从图像看任务目标已经达成
+
+坐标要求：target/receptacle 的 wrist_point/bbox 必须位于 256x256 wrist 图像内；也可直接输出 null，系统会另外调用 grounding。只使用图像中真实可见的物体；不要假设任务一定是碗或盘子。
 
 你还会看到“最近工具执行结果”（执行层的真实返回）：
-- 可用工具：grasp_align（腕相机定位碗体/碗沿并闭环对齐抓取：对齐 XY/yaw、下降、闭合、抬升验证，适合桌面碗清晰可见但 VLA 夹不住时）；retry_grasp（张爪并抬升到观察高度，交回 VLA 重抓）；servo_place（确认夹持后视觉伺服对中并释放）。
-- 若 servo_place 被拒绝且原因包含“尚未确认稳固夹持”，说明图像上的 grasped 判断不可靠，不要再次建议 align_now，应改为 retry_grasp 或 continue/wait。
-- 若 retry_grasp 刚执行、步数为正，说明机械臂已被抬升且夹爪张开，应让 VLA 继续尝试抓取；若 retry_grasp 被冷却/次数限制拒绝，不要立刻重复同一建议。
+- 可用工具：pick（通用抓取原语，接受 grounding 的 target_point/bbox）；place（通用放置原语，接受 receptacle_point/bbox、relation 和当前夹持物体点）；recover（张爪、抬升、回观察位姿）。
 - 工具结果是权威的执行反馈，必须结合当前图像调整下一步 recommend，避免重复无效工具调用。
-- 特别注意：grasp_align 因“腕相机未检测到清晰碗体”被前置条件拒绝时不计入调用次数，也不代表工具本身失败；一旦后续图像中目标碗清晰出现在腕相机里，应重新选择 grasp_align。"""
+- 若工具因 grounding 缺失/前置条件被拒绝，不要立刻重复同一建议；先输出 continue/wait 让 VLA 调整或观察。
+- 只有图像里确实看见目标时才建议 pick/place，不要把场景里的干扰物体当成任务目标。"""
 
 _ALLOWED_RECOMMEND = {
     "continue",
-    "align_now",
-    "grasp_align",
-    "retry_grasp",
+    "pick",
+    "place",
+    "recover",
     "wait",
     "done",
+}
+_LEGACY_RECOMMEND_MAP = {
+    "grasp_align": "pick",
+    "align_now": "place",
+    "retry_grasp": "recover",
 }
 
 
@@ -204,6 +219,33 @@ class DeepSeekVisionSupervisor:
         )
         return {"task_understanding": understanding, "stages": clean}
 
+    def ground(
+        self,
+        instruction: str,
+        front: np.ndarray,
+        wrist: np.ndarray,
+        *,
+        need: str = "auto",
+        feedback: str = "",
+    ) -> GroundingResult:
+        """调用 VLM 做通用目标/容器 grounding（仅图像，返回腕相机像素点）。"""
+        prompt = grounding_prompt(instruction, need=need, feedback=feedback)
+        try:
+            data = self._ask(_GROUND_SYSTEM, prompt, front, wrist)
+        except Exception as e:  # noqa: BLE001
+            self.log(f"[hybrid] grounding 调用失败: {e}")
+            return GroundingResult(reason=f"error:{e}")
+        res = parse_grounding(data)
+        self.log(
+            f"[ground] subtask={res.subtask} "
+            f"target={res.target.label if res.target else None}"
+            f"@{res.target.resolved_point() if res.target else None} "
+            f"receptacle={res.receptacle.label if res.receptacle else None}"
+            f"@{res.receptacle.resolved_point() if res.receptacle else None} "
+            f"relation={res.relation}"
+        )
+        return res
+
     def check(
         self,
         instruction: str,
@@ -223,7 +265,7 @@ class DeepSeekVisionSupervisor:
         if history:
             hist_txt = "\n".join(
                 f"- 第{h.get('check')}次: stage={h.get('stage')} "
-                f"grasped={h.get('grasped')} near_plate={h.get('near_plate')} "
+                f"grasped={h.get('grasped')} near_target={h.get('near_target')} "
                 f"recommend={h.get('recommend')}"
                 for h in history[-5:]
             )
@@ -254,6 +296,7 @@ class DeepSeekVisionSupervisor:
             data = {"recommend": "continue", "reason": f"error:{e}"}
 
         rec = str(data.get("recommend") or "continue").strip().lower()
+        rec = _LEGACY_RECOMMEND_MAP.get(rec, rec)
         if rec not in _ALLOWED_RECOMMEND:
             rec = "continue"
 
@@ -270,13 +313,24 @@ class DeepSeekVisionSupervisor:
             "done",
         }:
             stage = "transport"
+        near_target = _tri(data.get("near_target"))
+        if near_target is None:
+            near_target = _tri(data.get("near_plate"))
+        grounded = parse_grounding(data)
         return {
             "stage": stage,
             "grasped": _tri(data.get("grasped")),
-            "near_plate": _tri(data.get("near_plate")),
+            "near_target": near_target,
+            # 兼容旧日志/调用方字段名
+            "near_plate": near_target,
             "aligned": _tri(data.get("aligned")),
             "recommend": rec,
             "reason": str(data.get("reason") or "")[:300],
+            "target": grounded.target.as_dict() if grounded.target else None,
+            "receptacle": grounded.receptacle.as_dict()
+            if grounded.receptacle
+            else None,
+            "relation": grounded.relation,
         }
 
 
@@ -320,48 +374,60 @@ class HybridVlaSkill:
         self.tool_executor = ToolExecutor(log=self.log)
         if self.retry_enabled and self.max_grasp_retries > 0:
             self.tool_executor.register(
-                "retry_grasp",
-                self._tool_retry_grasp,
+                "recover",
+                self._tool_recover,
                 description=(
-                    "张开夹爪、抬升并回到 episode 初始观察位姿，"
-                    "让 VLA 从训练分布附近的起点重新抓取"
+                    "通用恢复原语：张开夹爪、抬升并回到 episode 初始观察位姿，"
+                    "让 VLA 从训练分布附近的起点重新抓取/执行"
                 ),
                 parameters={
                     "max_steps": "int, 默认 44（张爪+抬升+回位总预算）",
                     "target_z": "float, 可选抬升目标高度",
                     "return_home": "bool, 默认 True；False 时只张爪抬升",
                 },
-                precondition=self._precondition_retry_grasp,
+                precondition=self._precondition_recover,
                 max_calls=self.max_grasp_retries,
             )
         if self.servo_enabled:
             self.tool_executor.register(
-                "servo_place",
-                self._tool_servo_place,
-                description="用腕相机定位碗和盘，闭环对中、下降并松开夹爪",
+                "place",
+                self._tool_place_generic,
+                description=(
+                    "通用放置原语：使用 grounding 的当前夹持物体点与目标容器/区域点，"
+                    "闭环对中、下降并松开夹爪"
+                ),
                 parameters={
                     "steps_left": "int, 可选剩余步数预算",
-                    "plate_x/plate_y": "float, 可选内部检测结果",
-                    "bowl_x/bowl_y": "float, 可选内部检测结果",
+                    "target": "dict, 当前夹持物体 grounding（wrist_point/bbox）",
+                    "receptacle": "dict, 目标容器 grounding（wrist_point/bbox）",
+                    "relation": "str, on|in|left_of|right_of|near",
+                    "surface_z": "float, 可选目标平面高度（默认桌面高度）",
                 },
-                precondition=self._precondition_servo_place,
+                precondition=self._precondition_place_generic,
                 max_calls=1,
             )
         if self.retry_enabled:
             self.tool_executor.register(
-                "grasp_align",
-                self._tool_grasp_align,
+                "pick",
+                self._tool_pick_generic,
                 description=(
-                    "腕相机定位桌面的目标碗，选净空碗沿抓取点，闭环对齐 XY/yaw，"
-                    "再下降、闭合、抬升并做图像夹持验证"
+                    "通用抓取原语：接收 grounding 的 target_point/bbox，"
+                    "腕相机反投影 + 闭环对齐 XY、下降、闭合、抬升并做图像验证"
                 ),
                 parameters={
                     "max_steps": "int, 默认 55（对齐+下降+闭合+抬升总预算）",
                     "steps_left": "int, 可选剩余步数预算",
+                    "target": "dict, 目标物体 grounding（wrist_point/bbox）",
+                    "surface_z": "float, 可选支撑平面高度（默认桌面高度）",
                 },
-                precondition=self._precondition_grasp_align,
+                precondition=self._precondition_pick_generic,
                 max_calls=2,
             )
+        self._active_rec: dict | None = None
+        self._instruction = ""
+        self._plan: dict = {}
+        self._last_grounding: GroundingResult | None = None
+        self.auto_grasp_align = False  # 旧版腕相机自动抓取触发默认关闭
         self._grasp_track = None
         self._held_confirmed = False
         self._grasp_confirm_count = 0
@@ -395,6 +461,372 @@ class HybridVlaSkill:
             return bool(self.backend.check_success())
         except Exception:
             return False
+
+    # ---- 通用 grounding 与原语工具 ---------------------------------
+    def _surface_z_default(self) -> float:
+        """默认支撑平面高度（桌面几何；不读目标物体真值）。"""
+        spec = getattr(self.backend, "spec", None)
+        z = getattr(spec, "table_top_z", None)
+        try:
+            return float(z) if z is not None else 0.902
+        except Exception:
+            return 0.902
+
+    def _ground_for(
+        self,
+        need: str,
+        rec: dict | None = None,
+        *,
+        feedback: str = "",
+    ) -> GroundingResult:
+        """消费 check 里的 grounding；缺失时调用 VLM grounding 补全。"""
+        current = parse_grounding(rec or {})
+        need_target = need in ("pick", "place")
+        need_rec = need == "place"
+        has_t = bool(
+            current.target is not None
+            and current.target.resolved_point() is not None
+        )
+        has_r = bool(
+            current.receptacle is not None
+            and current.receptacle.resolved_point() is not None
+        )
+        if (not need_target or has_t) and (not need_rec or has_r):
+            self._last_grounding = current
+            return current
+        front, wrist = self._images()
+        fresh = self.supervisor.ground(
+            self._instruction,
+            front,
+            wrist,
+            need=need,
+            feedback=feedback,
+        )
+        if fresh.target is None and current.target is not None:
+            fresh.target = current.target
+        if fresh.receptacle is None and current.receptacle is not None:
+            fresh.receptacle = current.receptacle
+        if not fresh.relation and current.relation:
+            fresh.relation = current.relation
+        self._last_grounding = fresh
+        return fresh
+
+    def _precondition_pick_generic(self, args: dict) -> tuple[bool, str]:
+        if not self.retry_enabled:
+            return False, "pick 已关闭"
+        if getattr(self, "_held_confirmed", False):
+            return False, "已确认稳固夹持，无需 pick"
+        if (
+            getattr(self, "_holding_recent", False)
+            and not getattr(self, "_held_confirmed", False)
+            and int(getattr(self, "_grasp_reject_count", 0)) < 2
+        ):
+            return False, "夹爪闭合中，尚未判定为抓取失败"
+        return True, ""
+
+    def _run_generic_pick(
+        self,
+        wrist: np.ndarray,
+        target_px: tuple[float, float],
+        *,
+        max_steps: int,
+        surface_z: float,
+        log: Callable | None = None,
+    ) -> dict:
+        """通用桌面抓取原语：像素点 → 支撑平面反投影 → XY 对齐/下降/闭合/抬升。"""
+        log = log or self.log
+        backend = self.backend
+        if self._home_eef_ori is None:
+            self._capture_home_pose()
+        cp = backend.camera_pose("wrist")
+        if cp is None:
+            return {"ok": False, "steps": 0, "reason": "no_camera_pose"}
+        cam_pos, cam_R, fovy = cp
+        u, v = float(target_px[0]), float(target_px[1])
+        target_w = unproject_camera(
+            u, v, float(surface_z), cam_pos, cam_R, float(fovy), 256, 256
+        )
+        tx, ty = float(target_w[0]), float(target_w[1])
+        z_grasp = float(np.clip(float(surface_z) + 0.028, 0.90, 1.14))
+        eef0 = np.asarray(backend.obs["robot0_eef_pos"], dtype=float)
+        z_hover = float(max(eef0[2], z_grasp + 0.11))
+        from ..libero.controller import LiberoController
+        from .ik import top_down_quat
+
+        ctrl = LiberoController(backend)
+        if self._home_eef_ori is not None:
+            ctrl._R0 = np.asarray(self._home_eef_ori, dtype=float).copy()
+        ctrl.ticks = 0
+        ctrl.gripper.set_goal(255.0)
+        used = 0
+        rem = max(1, int(max_steps) - used)
+        timeout = max(0.05, min(1.2, rem * ctrl.dt))
+        ctrl.move_to_pose(
+            np.array([tx, ty, z_hover], dtype=float),
+            top_down_quat(0.0),
+            gripper=1.0,
+            pos_tol=0.015,
+            rot_tol=0.16,
+            timeout=timeout,
+        )
+        used += ctrl.ticks
+        eef_align = np.asarray(backend.obs["robot0_eef_pos"], dtype=float)
+        xy_err = float(np.hypot(eef_align[0] - tx, eef_align[1] - ty))
+        aligned = xy_err <= 0.025
+
+        rem = max(1, int(max_steps) - used)
+        timeout = max(0.05, min(1.2, rem * ctrl.dt))
+        ctrl.ticks = 0
+        ctrl.move_to_pose(
+            np.array([tx, ty, z_grasp], dtype=float),
+            top_down_quat(0.0),
+            gripper=1.0,
+            pos_tol=0.010,
+            rot_tol=0.16,
+            timeout=timeout,
+        )
+        used += ctrl.ticks
+        eef_low = np.asarray(backend.obs["robot0_eef_pos"], dtype=float)
+        desc_ok = (
+            abs(float(eef_low[2]) - z_grasp) <= 0.025
+            and float(np.hypot(eef_low[0] - tx, eef_low[1] - ty)) <= 0.025
+        )
+
+        rem = max(1, int(max_steps) - used)
+        ctrl.ticks = 0
+        ctrl.gripper.set_goal(0.0)
+        n_close = max(4, min(10, rem))
+        for _ in range(n_close):
+            ctrl._hold_step()
+        used += ctrl.ticks
+        gq = np.asarray(backend.obs.get("robot0_gripper_qpos", []), dtype=float)
+
+        rem = max(1, int(max_steps) - used)
+        timeout = max(0.05, min(1.2, rem * ctrl.dt))
+        ctrl.ticks = 0
+        z_lift = float(min(1.18, z_grasp + 0.14))
+        ctrl.move_to_pose(
+            np.array([tx, ty, z_lift], dtype=float),
+            top_down_quat(0.0),
+            gripper=0.0,
+            pos_tol=0.014,
+            rot_tol=0.18,
+            timeout=timeout,
+        )
+        used += ctrl.ticks
+        eef_after = np.asarray(backend.obs["robot0_eef_pos"], dtype=float)
+        lifted_dz = float(eef_after[2] - eef_low[2])
+        ok = bool(aligned and desc_ok and lifted_dz >= 0.06)
+        log(
+            f"[pick] generic align px=({u:.1f},{v:.1f}) world=({tx:.3f},{ty:.3f}) "
+            f"xy_err={xy_err:.3f} desc_ok={desc_ok} lift_dz={lifted_dz:.3f} "
+            f"steps={used}"
+        )
+        return {
+            "ok": ok,
+            "steps": used,
+            "reason": "pick_success" if ok else "pick_unverified",
+            "target_world": [tx, ty, z_grasp],
+            "aligned": bool(aligned),
+            "desc_ok": bool(desc_ok),
+            "lifted_dz": lifted_dz,
+            "gripper_qpos": gq.tolist() if gq.size else [],
+        }
+
+    def _tool_pick_generic(self, args: dict) -> ToolResult:
+        backend = self.backend
+        steps_left = int(
+            args.get(
+                "steps_left",
+                max(1, self.max_steps - int(getattr(self, "_step_count", 0))),
+            )
+        )
+        budget = int(
+            args.get(
+                "max_steps",
+                min(55, max(1, self.max_steps - int(getattr(self, "_step_count", 0)))),
+            )
+        )
+        budget = max(1, min(budget, steps_left))
+        feedback = str(args.get("feedback") or "")
+        rec_in = dict(self._active_rec or {})
+        if args.get("target") is not None:
+            rec_in["target"] = args.get("target")
+        if args.get("receptacle") is not None:
+            rec_in["receptacle"] = args.get("receptacle")
+        if args.get("relation"):
+            rec_in["relation"] = args.get("relation")
+        grounding = self._ground_for("pick", rec_in, feedback=feedback)
+        target = grounding.target
+        if target is None or target.resolved_point() is None:
+            msg = "grounding 未定位到可抓取目标"
+            self.log(f"[pick] {msg}: {grounding.reason}")
+            return ToolResult(
+                False,
+                0,
+                msg,
+                reason="grounding_failed",
+                data={"attempted": False, "no_count": True},
+            )
+        u, v = target.resolved_point()  # type: ignore[misc]
+        if not (10.0 <= u <= 246.0 and 35.0 <= v <= 246.0):
+            msg = f"目标像素不在可操作区域 px=({u:.1f},{v:.1f})"
+            self.log(f"[pick] {msg}")
+            return ToolResult(
+                False,
+                0,
+                msg,
+                reason="target_out_of_frame",
+                data={"attempted": False, "no_count": True},
+            )
+        wrist = backend.render(256, 256, "wrist")
+        surface_z = float(args.get("surface_z") or self._surface_z_default())
+        self.log(
+            f"[pick] 工具启动 target={target.label!r} "
+            f"px=({u:.1f},{v:.1f}) surface_z={surface_z:.3f} budget={budget}"
+        )
+        res = self._run_generic_pick(
+            wrist,
+            (u, v),
+            max_steps=budget,
+            surface_z=surface_z,
+            log=self.log,
+        )
+        ok = bool(res.get("ok"))
+        used = int(res.get("steps") or 0)
+        if ok:
+            self._grasp_track = None
+            self._held_confirmed = True
+            self._grasp_confirm_count = 2
+            self._grasp_reject_count = 0
+        msg = (
+            f"pick target={target.label!r} ok={ok} steps={used} "
+            f"lift_dz={res.get('lifted_dz')}"
+        )
+        return ToolResult(
+            ok,
+            used,
+            msg,
+            reason=str(res.get("reason") or ("pick_success" if ok else "pick_failed")),
+            data={
+                "attempted": True,
+                "grounding": grounding.as_dict(),
+                "result": res,
+                "env_success": bool(self._safe_success()),
+            },
+        )
+
+    def _precondition_recover(self, args: dict) -> tuple[bool, str]:
+        if not self.retry_enabled:
+            return False, "recover 已关闭"
+        if not getattr(self, "_grasp_attempted", False):
+            return False, "尚未尝试抓取，无需 recover"
+        if getattr(self, "_held_confirmed", False):
+            return False, "已确认稳固夹持，无需 recover"
+        if int(getattr(self, "_grasp_reject_count", 0)) < 2:
+            rec = self._active_rec or {}
+            if rec.get("recommend") != "recover":
+                return False, "尚未确认抓取失败，先让 VLA 继续"
+        return True, ""
+
+    def _tool_recover(self, args: dict) -> ToolResult:
+        res = self._tool_retry_grasp(args)
+        if res.reason == "retry_grasp_success":
+            res.reason = "recover_success"
+        return res
+
+    def _precondition_place_generic(self, args: dict) -> tuple[bool, str]:
+        if not self.servo_enabled:
+            return False, "place 已关闭"
+        if getattr(self, "_servo_attempted", False):
+            return False, "本 episode 已尝试过 place"
+        if not (
+            getattr(self, "_held_confirmed", False)
+            or getattr(self, "_holding_recent", False)
+        ):
+            return False, "未检测到夹爪夹持状态（既未确认持物也未闭合）"
+        return True, ""
+
+    def _tool_place_generic(self, args: dict) -> ToolResult:
+        steps_left = int(
+            args.get(
+                "steps_left",
+                max(1, self.max_steps - int(getattr(self, "_step_count", 0))),
+            )
+        )
+        feedback = str(args.get("feedback") or "")
+        rec_in = dict(self._active_rec or {})
+        for k in ("target", "receptacle", "relation"):
+            if args.get(k) is not None:
+                rec_in[k] = args.get(k)
+        grounding = self._ground_for("place", rec_in, feedback=feedback)
+        target = grounding.target
+        receptacle = grounding.receptacle
+        if (
+            target is None
+            or target.resolved_point() is None
+            or receptacle is None
+            or receptacle.resolved_point() is None
+        ):
+            msg = "grounding 未同时定位当前夹持物体与目标容器/区域"
+            self.log(f"[place] {msg}: {grounding.reason}")
+            return ToolResult(
+                False,
+                0,
+                msg,
+                reason="grounding_failed",
+                data={"attempted": False, "no_count": True},
+            )
+        tx, ty = target.resolved_point()  # type: ignore[misc]
+        rx, ry = receptacle.resolved_point()  # type: ignore[misc]
+        obj_px = DetectedCircle(float(tx), float(ty))
+        rec_px = DetectedCircle(float(rx), float(ry))
+        if not (
+            self._servo_px_in_safe_zone(obj_px)
+            and self._servo_px_in_safe_zone(rec_px)
+        ):
+            msg = (
+                f"目标/容器像素不在 safe zone: target=({tx:.1f},{ty:.1f}) "
+                f"receptacle=({rx:.1f},{ry:.1f})"
+            )
+            self.log(f"[place] {msg}")
+            return ToolResult(
+                False,
+                0,
+                msg,
+                reason="safe_zone_failed",
+                data={"attempted": False, "no_count": True},
+            )
+        surface_z = args.get("surface_z")
+        surface_z = (
+            float(surface_z)
+            if surface_z is not None
+            else self._surface_z_default()
+        )
+        self.log(
+            f"[place] 工具启动 target={target.label!r}@({tx:.1f},{ty:.1f}) "
+            f"receptacle={receptacle.label!r}@({rx:.1f},{ry:.1f}) "
+            f"relation={grounding.relation or args.get('relation') or 'on'} "
+            f"surface_z={surface_z:.3f}"
+        )
+        ok, used = self._run_wrist_servo(
+            rec_px,
+            obj_px,
+            steps_left=steps_left,
+            surface_z=surface_z,
+        )
+        env_ok = bool(self._safe_success())
+        return ToolResult(
+            bool(ok or env_ok),
+            used,
+            f"place relation={grounding.relation or 'on'} ok={ok} steps={used}",
+            reason="place_success" if (ok or env_ok) else "place_failed",
+            data={
+                "attempted": True,
+                "grounding": grounding.as_dict(),
+                "env_success": env_ok,
+            },
+        )
 
     # ---- 抓取对齐（第一步：腕相机碗体检测 + XY/yaw 闭环）-----------
     _BOWL_BODY_RADIUS = 0.053  # akita 黑碗有效外半径（离线标定的物体几何先验）
@@ -1397,6 +1829,8 @@ class HybridVlaSkill:
         bowl_px: DetectedCircle,
         *,
         steps_left: int,
+        surface_z: float | None = None,
+        object_dz: float | None = None,
     ) -> tuple[bool, int]:
         """腕相机手眼标定 + proprio 世界坐标闭环精修。
 
@@ -1407,8 +1841,8 @@ class HybridVlaSkill:
         """
         backend = self.backend
         used = 0
-        plate_z = 0.902
-        bowl_dz = 0.040
+        plate_z = float(surface_z) if surface_z is not None else 0.902
+        bowl_dz = float(object_dz) if object_dz is not None else 0.040
         width = int(getattr(backend, "width", 256))
         height = int(getattr(backend, "height", 256))
 
@@ -1642,6 +2076,10 @@ class HybridVlaSkill:
         self._last_retry_step = -999
         self._step_count = 0
 
+        self._instruction = instruction
+        self._plan = plan
+        self._last_grounding = None
+
         while steps < self.max_steps:
             if not queue:
                 t_pred = time.perf_counter()
@@ -1659,9 +2097,7 @@ class HybridVlaSkill:
                         f"chunk={actions.shape}"
                     )
 
-                # 低频 DeepSeek 纯图像监督（仅用于阶段日志/辅助建议）。
-                # 默认异步：在 VLA 执行 chunk 时后台等待 API，结果在后续
-                # query 边界消费；避免网络往返期间 CPU/GPU 全部空转。
+                # 低频 DeepSeek 纯图像监督；默认异步，结果在后续 query 边界消费。
                 rec = None
                 if deferred_rec is not None:
                     rec = deferred_rec
@@ -1680,7 +2116,8 @@ class HybridVlaSkill:
                         self.log(
                             f"[hybrid] DeepSeek check#{cid}: "
                             f"stage={rec['stage']} grasped={rec['grasped']} "
-                            f"near_plate={rec['near_plate']} aligned={rec['aligned']} "
+                            f"near_target={rec.get('near_target')} "
+                            f"aligned={rec['aligned']} "
                             f"recommend={rec['recommend']} reason={rec['reason']}"
                         )
 
@@ -1692,247 +2129,187 @@ class HybridVlaSkill:
                 self._holding_recent = holding
                 self._step_count = steps
 
-                # 先更新夹持运动一致性，供重抓/伺服两个工具共享。
-                plate_w = bowl_w = None
-                held_confirmed = False
-                eef_now = np.asarray(backend.obs["robot0_eef_pos"], dtype=float)
+                # 通用夹持状态：只使用 proprio 夹爪窗口 + DeepSeek 图像判断，
+                # 不再依赖碗/盘专用检测器。
                 if not holding:
-                    self._grasp_track = None
                     self._held_confirmed = False
                     self._grasp_confirm_count = 0
                     self._grasp_reject_count = 0
-                elif not self._servo_attempted:
-                    bowl_w = self._wrist_bowl(wrist)
-                    if bowl_w is not None:
-                        held_confirmed = self._update_grasp_track(bowl_w, eef_now)
-                        self._held_confirmed = held_confirmed
-                    else:
-                        held_confirmed = bool(self._held_confirmed)
-                    if held_confirmed and self.servo_enabled:
-                        plate_w = self._wrist_plate(wrist)
-
-                # Agent 工具调度：DeepSeek 建议 retry_grasp 时，只有满足
-                # 执行器前置条件（确实夹爪闭合尝试过、空爪或运动验证失败、
-                # 未超次数）才真正执行重抓原语。
-                retry_state_ok = (
-                    not held_confirmed
-                    and holding
-                    and int(getattr(self, "_grasp_reject_count", 0)) >= 4
-                )
-                if (
-                    rec is not None
-                    and rec.get("recommend") == "retry_grasp"
-                    and self.retry_enabled
-                    and retry_state_ok
-                    and steps < self.max_steps
-                ):
-                    res = self.tool_executor.execute(
-                        "retry_grasp",
-                        {
-                            "max_steps": min(44, max(1, self.max_steps - steps)),
-                        },
-                    )
-                    tool_feedback.append(
-                        {
-                            "name": "retry_grasp",
-                            "ok": bool(res.ok),
-                            "reason": res.reason,
-                            "steps": int(res.steps),
-                            "message": res.message,
-                        }
-                    )
-                    if res.steps > 0:
-                        queue.clear()
-                        steps += int(res.steps)
-                        self._last_retry_step = steps
-                        self._step_count = steps
-                        # 工具已张爪/抬升：清空旧夹爪窗口与持物跟踪，
-                        # 等 VLA 重新动作后再判断下一次闭合。
-                        recent_grip.clear()
-                        self._grasp_track = None
+                elif rec is not None and not self._servo_attempted:
+                    grasped = rec.get("grasped")
+                    if grasped is True:
+                        self._held_confirmed = True
+                        self._grasp_confirm_count = 2
+                        self._grasp_reject_count = 0
+                    elif grasped is False:
                         self._held_confirmed = False
                         self._grasp_confirm_count = 0
-                        self._grasp_reject_count = 0
-                        self._grasp_attempted = False
-                        next_check_requery = requeries + 2
-                        if self._safe_success() or res.data.get("env_success"):
-                            success = True
-                            break
-                        continue
+                        self._grasp_reject_count = int(
+                            getattr(self, "_grasp_reject_count", 0)
+                        ) + 1
 
-                auto_align = False
-                if (
-                    self.retry_enabled
-                    and not held_confirmed
-                    and not holding
-                    and steps >= 20
-                    and self.tool_executor.calls_of("grasp_align") == 0
-                ):
-                    try:
-                        auto_c = detect_bowl_body_wrist(wrist)
-                    except Exception:
-                        auto_c = None
-                    if (
-                        auto_c is not None
-                        and 28.0 <= auto_c.r <= 55.0
-                        and 18.0 <= auto_c.x <= 238.0
-                        and 52.0 <= auto_c.y <= 242.0
-                    ):
-                        auto_align = True
-                align_requested = bool(
-                    rec is not None
-                    and rec.get("recommend") == "grasp_align"
-                ) or auto_align
-                if (
-                    align_requested
-                    and self.retry_enabled
-                    and not held_confirmed
-                    and steps < self.max_steps
-                ):
-                    if auto_align and not (
-                        rec is not None
-                        and rec.get("recommend") == "grasp_align"
-                    ):
-                        self.log(
-                            f"[hybrid] 自动触发 grasp_align: 腕相机目标碗清晰可见 "
-                            f"px=({auto_c.x:.1f},{auto_c.y:.1f},r={auto_c.r:.1f}) "
-                            f"eef_z={float(eef_now[2]):.3f}"
+                # ---- 通用工具调度（仅由 DeepSeek 明确建议 + 前置条件触发） ----
+                if rec is not None and steps < self.max_steps:
+                    self._active_rec = rec
+                    rec_name = rec.get("recommend")
+                    recent_feedback = ""
+                    if tool_feedback:
+                        tf = tool_feedback[-1]
+                        recent_feedback = (
+                            f"{tf.get('name')}: {tf.get('reason')} "
+                            f"{str(tf.get('message') or '')[:80]}"
                         )
-                    res = self.tool_executor.execute(
-                        "grasp_align",
-                        {
-                            "steps_left": max(1, self.max_steps - steps),
-                        },
-                    )
-                    tool_feedback.append(
-                        {
-                            "name": "grasp_align",
-                            "ok": bool(res.ok),
-                            "reason": res.reason,
-                            "steps": int(res.steps),
-                            "message": res.message,
-                        }
-                    )
-                    if res.steps > 0:
-                        queue.clear()
-                        steps += int(res.steps)
-                        self._step_count = steps
-                        if res.ok:
-                            # 工具已完成闭合+抬升；用闭合窗口让主循环
-                            # 之后继续用运动一致性复核并触发 servo_place。
+
+                    if rec_name == "recover" and self.retry_enabled:
+                        res = self.tool_executor.execute(
+                            "recover",
+                            {
+                                "max_steps": min(
+                                    44, max(1, self.max_steps - steps)
+                                ),
+                            },
+                        )
+                        tool_feedback.append(
+                            {
+                                "name": "recover",
+                                "ok": bool(res.ok),
+                                "reason": res.reason,
+                                "steps": int(res.steps),
+                                "message": res.message,
+                            }
+                        )
+                        if res.steps > 0:
+                            queue.clear()
+                            if pending_check is not None:
+                                pending_check = None
+                            deferred_rec = None
+                            steps += int(res.steps)
+                            self._last_retry_step = steps
+                            self._step_count = steps
                             recent_grip.clear()
-                            recent_grip.extend([True] * 8)
+                            self._held_confirmed = False
+                            self._grasp_confirm_count = 0
+                            self._grasp_reject_count = 0
+                            self._grasp_attempted = False
+                            next_check_requery = requeries + 2
+                            if self._safe_success() or res.data.get("env_success"):
+                                success = True
+                                break
+                            continue
+
+                    if (
+                        rec_name == "pick"
+                        and self.retry_enabled
+                        and not self._held_confirmed
+                    ):
+                        args = {
+                            "steps_left": max(1, self.max_steps - steps),
+                            "feedback": recent_feedback,
+                        }
+                        if rec.get("target") is not None:
+                            args["target"] = rec.get("target")
+                        if rec.get("receptacle") is not None:
+                            args["receptacle"] = rec.get("receptacle")
+                        if rec.get("relation"):
+                            args["relation"] = rec.get("relation")
+                        res = self.tool_executor.execute("pick", args)
+                        tool_feedback.append(
+                            {
+                                "name": "pick",
+                                "ok": bool(res.ok),
+                                "reason": res.reason,
+                                "steps": int(res.steps),
+                                "message": res.message,
+                            }
+                        )
+                        if res.steps > 0:
+                            queue.clear()
+                            if pending_check is not None:
+                                pending_check = None
+                            deferred_rec = None
+                            steps += int(res.steps)
+                            self._step_count = steps
                             self._grasp_attempted = True
-                            if self._grasp_track is None:
+                            if res.ok:
+                                recent_grip.clear()
+                                recent_grip.extend([True] * 8)
                                 self._held_confirmed = True
                                 self._grasp_confirm_count = 2
-                            self._grasp_reject_count = 0
-                        next_check_requery = requeries + 1
-                        if self._safe_success() or res.data.get("env_success"):
-                            success = True
-                            break
-                        continue
+                                self._grasp_reject_count = 0
+                            else:
+                                self._held_confirmed = False
+                                self._grasp_confirm_count = 0
+                                self._grasp_reject_count = int(
+                                    getattr(self, "_grasp_reject_count", 0)
+                                ) + 1
+                            next_check_requery = requeries + 1
+                            if self._safe_success() or res.data.get("env_success"):
+                                success = True
+                                break
+                            continue
 
-                trigger_source = None
-                if self.servo_enabled and not self._servo_attempted:
-                    if rec is not None and rec.get("recommend") == "align_now":
-                        trigger_source = "deepseek_align_now"
-                    elif (
-                        held_confirmed
-                        and plate_w is not None
-                        and bowl_w is not None
-                        and float(eef_now[2]) > 0.975
+                    if (
+                        rec_name == "place"
+                        and self.servo_enabled
+                        and not self._servo_attempted
                     ):
-                        trigger_source = "held_motion_track"
-
-                if trigger_source is not None and not (
-                    self._servo_px_in_safe_zone(plate_w)
-                    and self._servo_px_in_safe_zone(bowl_w)
-                ):
-                    if os.environ.get("HYBRID_DEBUG"):
-                        self.log(
-                            "[hybrid] 视觉伺服暂缓：腕相机碗/盘不在安全像素区 "
-                            f"({trigger_source})"
-                        )
-                    trigger_source = None
-                if trigger_source is not None:
-                    if plate_w is not None and bowl_w is not None:
-                        self.log(
-                            f"[hybrid] 触发视觉伺服({trigger_source}): "
-                            f"plate=({plate_w.x:.1f},{plate_w.y:.1f}) "
-                            f"bowl=({bowl_w.x:.1f},{bowl_w.y:.1f}) "
-                            f"err={pixel_error(bowl_w,plate_w):.1f}px "
-                            f"eef_z={float(eef_now[2]):.3f} "
-                            f"held={held_confirmed}"
-                        )
-                        self._save_frames(f"step{steps}_trigger", front, wrist)
-                        if os.environ.get("HYBRID_DEBUG"):
-                            o = backend.obs
-                            b1 = np.asarray(o.get("akita_black_bowl_1_pos"), dtype=float)
-                            plb = np.asarray(o.get("plate_1_pos"), dtype=float)
-                            self.log(
-                                f"[debug] trigger eef={np.round(eef_now,3).tolist()} "
-                                f"b1={np.round(b1,3).tolist()} plate={np.round(plb,3).tolist()} "
-                                f"xy={float(np.linalg.norm(b1[:2]-plb[:2])):.3f}"
-                            )
-                    else:
-                        self.log(
-                            f"[hybrid] DeepSeek 建议 align_now，尝试调用 servo_place "
-                            f"(held={held_confirmed})"
-                        )
-                    args = {
-                        "steps_left": max(1, self.max_steps - steps),
-                    }
-                    if plate_w is not None and bowl_w is not None:
-                        args.update(
-                            plate_x=float(plate_w.x),
-                            plate_y=float(plate_w.y),
-                            bowl_x=float(bowl_w.x),
-                            bowl_y=float(bowl_w.y),
-                        )
-                    res = self.tool_executor.execute("servo_place", args)
-                    tool_feedback.append(
-                        {
-                            "name": "servo_place",
-                            "ok": bool(res.ok),
-                            "reason": res.reason,
-                            "steps": int(res.steps),
-                            "message": res.message,
+                        args = {
+                            "steps_left": max(1, self.max_steps - steps),
+                            "feedback": recent_feedback,
                         }
-                    )
-                    attempted = bool(
-                        res.data.get("attempted")
-                        or res.reason in ("servo_success", "servo_failed")
-                    )
-                    if attempted:
-                        self._servo_attempted = True
-                        servo_runs += 1
-                        used = int(res.steps)
-                        steps += used
-                        servo_steps += used
-                        self._step_count = steps
-                        queue.clear()
-                        if (
-                            res.data.get("env_success")
-                            or res.ok
-                            or self._safe_success()
-                        ):
-                            success = True
-                            break
-                        self.log("[hybrid] 视觉伺服未成功，恢复 VLA 执行")
-                    elif int(res.steps) > 0:
-                        steps += int(res.steps)
-                        self._step_count = steps
-                        queue.clear()
-                        if self._safe_success():
-                            success = True
-                            break
+                        if rec.get("target") is not None:
+                            args["target"] = rec.get("target")
+                        if rec.get("receptacle") is not None:
+                            args["receptacle"] = rec.get("receptacle")
+                        if rec.get("relation"):
+                            args["relation"] = rec.get("relation")
+                        res = self.tool_executor.execute("place", args)
+                        tool_feedback.append(
+                            {
+                                "name": "place",
+                                "ok": bool(res.ok),
+                                "reason": res.reason,
+                                "steps": int(res.steps),
+                                "message": res.message,
+                            }
+                        )
+                        attempted = bool(
+                            res.data.get("attempted")
+                            or res.reason in ("place_success", "place_failed")
+                        )
+                        if attempted:
+                            self._servo_attempted = True
+                            servo_runs += 1
+                            used = int(res.steps)
+                            steps += used
+                            servo_steps += used
+                            self._step_count = steps
+                            queue.clear()
+                            if pending_check is not None:
+                                pending_check = None
+                            deferred_rec = None
+                            if (
+                                res.data.get("env_success")
+                                or res.ok
+                                or self._safe_success()
+                            ):
+                                success = True
+                                break
+                            self.log("[hybrid] place 未成功，恢复 VLA 执行")
+                            next_check_requery = requeries + 1
+                            continue
+                        elif int(res.steps) > 0:
+                            steps += int(res.steps)
+                            self._step_count = steps
+                            queue.clear()
+                            if self._safe_success():
+                                success = True
+                                break
 
             if not queue:
                 continue
 
-            # 到 check 周期时异步发起下一次监督（放在工具分支之后，
-            # 避免工具已接管/清空动作队列时浪费一次 DeepSeek 调用）。
+            # 到 check 周期时异步发起下一次监督。
             if (
                 pending_check is None
                 and requeries >= next_check_requery
@@ -1978,7 +2355,7 @@ class HybridVlaSkill:
                             r = {
                                 "stage": "transport",
                                 "grasped": None,
-                                "near_plate": None,
+                                "near_target": None,
                                 "aligned": None,
                                 "recommend": "continue",
                                 "reason": f"error:{e}",
@@ -2020,7 +2397,8 @@ class HybridVlaSkill:
                     self.log(
                         f"[hybrid] DeepSeek check#{cid}: "
                         f"stage={rec['stage']} grasped={rec['grasped']} "
-                        f"near_plate={rec['near_plate']} aligned={rec['aligned']} "
+                        f"near_target={rec.get('near_target')} "
+                        f"aligned={rec['aligned']} "
                         f"recommend={rec['recommend']} reason={rec['reason']}"
                     )
 

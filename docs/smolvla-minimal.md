@@ -90,3 +90,30 @@ SMOL_WARMUP_OPEN=5 HF_HUB_OFFLINE=1 PYTHONPATH=src .venv-smol/bin/python -u \
   3. 固定评测协议：`rot180 + SMOL_WARMUP_OPEN=5 + nact=1/8`；
   4. 稳定后再接入 DeepSeek target 十字/框条件。
 - 磁盘清理：已删除旧阶段 `smol_min_ft*` 和中间 checkpoint 500，仅保留最终 `smol_min_ft3/checkpoints/001000`（1.8G）；`/hy-tmp` 当前剩余约 35G，overlay 剩余约 16G；无后台训练进程。
+
+## 6. 进一步训练（stage4，3000 steps）
+
+在 stage3 成功 checkpoint 基础上继续训练：
+
+- 起始：`/hy-tmp/smol_min_ft3/checkpoints/001000/pretrained_model`
+- `--steps=3000 --batch_size=16 --num_workers=4 --save_freq=1000 --seed=3`
+- 输出：`/hy-tmp/smol_min_ft4`，日志 `/hy-tmp/logs/smol_ft_train4.log`
+- 墙钟 **1:14:54**（约 75 分钟，1.48 s/step），loss **0.079 → 0.054**，最终 lr 2.6e-6
+- 保留最终 checkpoint：`/hy-tmp/smol_min_ft4/checkpoints/003000/pretrained_model`（1.8G）
+- 中间 checkpoint 1000/2000 已删除；曲线见 `docs/env_freeze/smolvla_minimal/train_curve_ft4.txt`
+
+### stage4 评测结果
+
+协议：`libero_10 task1, episodes 0–4, flip=rot180, SMOL_WARMUP_OPEN=5, nact=8, max_steps=520`
+
+| episode | 结果 | steps | wall |
+|---|---|---|---|
+| 0 | **SUCCESS** | 263 | 101.2s |
+| 1 | fail | 520 | 192.1s |
+| 2 | fail | 520 | 200.3s |
+| 3 | **SUCCESS** | 258 | 100.0s |
+| 4 | **SUCCESS** | 274 | 102.9s |
+
+**3/5（60%）成功**，相比 stage3 的 2 个 episode 中 1 个成功（1/2）有提升；episode0 成功步数也从 279 降到 263。结果 JSON 见 `docs/env_freeze/smolvla_minimal/ft4_ck3000_n8_warm_ep*.json`。
+
+仍存在的局限：episode1/2 失败，说明单任务 50 episodes、累计约 6.2 epoch（stage1–4 共 84k 帧）仍未达到稳定高成功率；后续可继续训练或增加任务/数据多样性。

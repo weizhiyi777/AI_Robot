@@ -16,6 +16,24 @@
 
 ## 配置步骤
 
+### 方式 A（推荐，零 API key）：直接复用本机 OpenCode CLI 登录
+
+本机 OpenCode CLI 已登录账号（`opencode auth list` 显示 `OpenCode ... stored`），
+其存储的 OAuth access token 实测可直接访问 Go 网关（`billing_source=go`）。
+在 `~/.bashrc` 加：
+
+```bash
+export OPENCODE_USE_CLI=1
+```
+
+`load_deepseek_config()` 会只读 `~/.local/share/opencode/opencode.db` 的
+`credential` 表，取 `integration_id=opencode` 的 OAuth access token，并自动用
+Go 网关和 `deepseek-v4.1-flash`。该方式**优先于旧的 `DEEPSEEK_API_KEY`**；
+token 过期时会自动回退到其他已配置的 key（或需要重新登录 OpenCode CLI）。
+本机已启用此方式。
+
+### 方式 B：使用 OpenCode Console API key
+
 1. 登录 OpenCode Console（https://opencode.ai/console ），确认工作区已有
    Go / Go Plus / Go Teams 订阅。
 2. 在 Console 账号菜单的 **API keys** 里创建 personal API key（形如
@@ -62,6 +80,16 @@ print("key_prefix =", (k or "")[:6] + "...")
 c = DeepSeekClient()
 print("headers keys =", sorted(c._headers().keys()))
 PY
+```
+
+当前配置已实测：
+
+```text
+base_url = https://opencode.ai/inference/go/openai/v1
+model    = deepseek-v4.1-flash
+key_type = oauth_st (OpenCode CLI stored login)
+HTTP 200, billing_source=go
+文本 chat_json 与 256x256 腕相机图像输入均可正常返回 JSON
 ```
 
 再用一条最小请求验证（会消耗少量 Go 配额）：

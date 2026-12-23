@@ -6,6 +6,7 @@ import base64
 import json
 import os
 import re
+import sqlite3
 import threading
 import time
 import uuid
@@ -363,25 +364,77 @@ def load_bashrc_env() -> dict[str, str]:
     return out
 
 
+def _truthy_env(value: str | None) -> bool:
+    return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def load_opencode_cli_token() -> str | None:
+    """读取本机 OpenCode CLI 已登录的 OAuth access token（Go 套餐）。
+
+    仅当 ``OPENCODE_USE_CLI=1`` 时由 :func:`load_deepseek_config` 调用。
+    从 ``~/.local/share/opencode/opencode.db`` 的 credential 表以只读方式
+    读取；token 过期或读取失败返回 None（自动回退到 API key/其他配置）。
+    """
+    db = Path(os.path.expanduser("~/.local/share/opencode/opencode.db"))
+    if not db.exists():
+        return None
+    try:
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        try:
+            row = con.execute(
+                "select value from credential where integration_id='opencode' "
+                "and active=1 order by time_updated desc limit 1"
+            ).fetchone()
+        finally:
+            con.close()
+        if not row or not row[0]:
+            return None
+        cred = json.loads(row[0])
+        if not isinstance(cred, dict) or cred.get("type") != "oauth":
+            return None
+        token = cred.get("access")
+        if not token:
+            return None
+        expires = cred.get("expires")
+        if expires is not None:
+            try:
+                exp_val = float(expires)
+                exp_ms = exp_val if exp_val > 1e12 else exp_val * 1000.0
+                if exp_ms <= time.time() * 1000.0:
+                    return None
+            except (TypeError, ValueError):
+                pass
+        return str(token)
+    except Exception:
+        return None
+
+
 def load_deepseek_config() -> tuple[str | None, str, str]:
     """读取 (api_key, base_url, model)，顺序：
 
-    1. 环境变量 ``DEEPSEEK_API_KEY / DEEPSEEK_BASE_URL / DEEPSEEK_MODEL``；
-    2. OpenCode Go：``OPENCODE_API_KEY``（显式设置时优先于 ~/.bashrc 里旧的
-       ``DEEPSEEK_API_KEY``；默认 base_url 为 Go 网关、模型为
-       ``deepseek-v4.1-flash``）；
-    3. ``~/.bashrc`` 里的 ``export DEEPSEEK_* / OPENCODE_*``；
-    4. ``~/.pi/agent/models.json`` 的 ``providers.deepseek``（旧配置，兜底）。
+    1. ``OPENCODE_API_KEY``（OpenCode Go API key，形如 ``oc_sk_...``）；
+    2. ``OPENCODE_USE_CLI=1`` 时读取本机 OpenCode CLI 已登录的 Go OAuth
+       token（无需单独创建 API key）；
+    3. 环境变量 ``DEEPSEEK_API_KEY / DEEPSEEK_BASE_URL / DEEPSEEK_MODEL``；
+    4. ``~/.bashrc`` 里的 ``export DEEPSEEK_* / OPENCODE_*``；
+    5. ``~/.pi/agent/models.json`` 的 ``providers.deepseek``（旧配置，兜底）。
     """
     rc = load_bashrc_env()
     env_ds_key = os.environ.get("DEEPSEEK_API_KEY")
     env_oc_key = os.environ.get("OPENCODE_API_KEY")
     rc_ds_key = rc.get("DEEPSEEK_API_KEY")
     rc_oc_key = rc.get("OPENCODE_API_KEY")
+    use_cli = _truthy_env(
+        os.environ.get("OPENCODE_USE_CLI") or rc.get("OPENCODE_USE_CLI")
+    )
+    cli_token = load_opencode_cli_token() if use_cli else None
 
     provider = "deepseek"
     if env_oc_key:
         api_key = env_oc_key
+        provider = "opencode"
+    elif cli_token:
+        api_key = cli_token
         provider = "opencode"
     elif env_ds_key:
         api_key = env_ds_key

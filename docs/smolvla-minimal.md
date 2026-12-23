@@ -117,3 +117,36 @@ SMOL_WARMUP_OPEN=5 HF_HUB_OFFLINE=1 PYTHONPATH=src .venv-smol/bin/python -u \
 **3/5（60%）成功**，相比 stage3 的 2 个 episode 中 1 个成功（1/2）有提升；episode0 成功步数也从 279 降到 263。结果 JSON 见 `docs/env_freeze/smolvla_minimal/ft4_ck3000_n8_warm_ep*.json`。
 
 仍存在的局限：episode1/2 失败，说明单任务 50 episodes、累计约 6.2 epoch（stage1–4 共 84k 帧）仍未达到稳定高成功率；后续可继续训练或增加任务/数据多样性。
+
+## 7. 长时训练（stage5，15000 steps ≈ 6.2 小时）
+
+利用机器约 7 小时空闲，从 stage4 最佳 checkpoint 继续长训练：
+
+- 起始：`/hy-tmp/smol_min_ft4/checkpoints/003000/pretrained_model`
+- `--steps=15000 --batch_size=16 --num_workers=4 --save_freq=5000 --seed=4`
+- 输出：`/hy-tmp/smol_min_ft5`，日志 `/hy-tmp/logs/smol_ft_train5.log`
+- 墙钟 **6:13:40**（约 6.23 小时，1.48 s/step），loss **0.079 → 0.020**，最终 lr 2.5e-6
+- 数据集 epoch 18.43（240k 帧）；累计 stage1–5 约 324k 帧 / 约 25 epoch
+- 保留最终 checkpoint：`/hy-tmp/smol_min_ft5/checkpoints/015000/pretrained_model`（1.8G）
+- 中间 checkpoint 5000/10000 已删除；曲线见 `docs/env_freeze/smolvla_minimal/train_curve_ft5.txt`
+
+### stage5 评测结果
+
+协议：`libero_10 task1, episodes 0–9, flip=rot180, SMOL_WARMUP_OPEN=5, nact=8, max_steps=520`
+
+| episode | 结果 | steps | wall |
+|---|---|---|---|
+| 0 | **SUCCESS** | 261 | 101.2s |
+| 1 | **SUCCESS** | 279 | 105.8s |
+| 2 | fail | 520 | 200.8s |
+| 3 | **SUCCESS** | 249 | 97.0s |
+| 4 | **SUCCESS** | 267 | 100.5s |
+| 5 | **SUCCESS** | 399 | 150.7s |
+| 6 | **SUCCESS** | 357 | 131.4s |
+| 7 | **SUCCESS** | 246 | 93.1s |
+| 8 | fail | 520 | 189.2s |
+| 9 | fail | 520 | 197.9s |
+
+**7/10（70%）成功**，stage4 为 3/5（60%）；此前失败的 episode1 现在成功，仍为失败的 ep2/8/9。结果 JSON 见 `docs/env_freeze/smolvla_minimal/ft5_ck15000_n8_warm_ep*.json`。
+
+进展明显但尚未完全收敛；若要继续，可再训练或增加数据/任务覆盖，并在正式评测时补 `nact=1` 的完整对照。

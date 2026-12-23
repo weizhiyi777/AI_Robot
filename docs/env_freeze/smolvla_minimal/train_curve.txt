@@ -1,0 +1,10 @@
+ot_train.py:435 step:50 smpl:200 ep:1 epch:0.02 loss:0.143 grdn:1.032 lr:6.9e-05 updt_s:0.746 data_s:0.036
+ot_train.py:435 step:100 smpl:400 ep:2 epch:0.03 loss:0.155 grdn:1.073 lr:9.9e-05 updt_s:0.693 data_s:0.003
+ot_train.py:435 step:200 smpl:800 ep:3 epch:0.06 loss:0.133 grdn:0.827 lr:9.3e-05 updt_s:0.684 data_s:0.003
+ot_train.py:435 step:300 smpl:1K ep:5 epch:0.09 loss:0.135 grdn:0.820 lr:8.3e-05 updt_s:0.717 data_s:0.003
+ot_train.py:435 step:400 smpl:2K ep:6 epch:0.12 loss:0.139 grdn:0.848 lr:7.0e-05 updt_s:0.723 data_s:0.003
+ot_train.py:435 step:500 smpl:2K ep:8 epch:0.15 loss:0.127 grdn:0.804 lr:5.5e-05 updt_s:0.701 data_s:0.003
+ot_train.py:435 step:600 smpl:2K ep:9 epch:0.18 loss:0.123 grdn:0.766 lr:4.0e-05 updt_s:0.696 data_s:0.003
+ot_train.py:435 step:700 smpl:3K ep:11 epch:0.22 loss:0.115 grdn:0.660 lr:2.6e-05 updt_s:0.700 data_s:0.003
+ot_train.py:435 step:800 smpl:3K ep:12 epch:0.25 loss:0.113 grdn:0.621 lr:1.4e-05 updt_s:0.688 data_s:0.003
+ot_train.py:435 step:900 smpl:4K ep:14 epch:0.28 loss:0.110 grdn:0.590 lr:6.2e-06 updt_s:0.752 data_s:0.003

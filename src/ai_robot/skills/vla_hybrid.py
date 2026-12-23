@@ -21,6 +21,8 @@ import base64
 import io
 import json
 import os
+import queue as queue_lib
+import threading
 import time
 from collections import deque
 from typing import Any, Callable
@@ -291,6 +293,7 @@ class HybridVlaSkill:
         max_steps: int | None = None,
         cameras: tuple[str, ...] = ("front", "wrist"),
         check_every_chunks: int = 3,
+        async_checks: bool = True,
         servo_enabled: bool = True,
         retry_enabled: bool = True,
         max_grasp_retries: int = 2,
@@ -308,6 +311,7 @@ class HybridVlaSkill:
         )
         self.cameras = tuple(cameras)
         self.check_every_chunks = max(1, int(check_every_chunks))
+        self.async_checks = bool(async_checks)
         self.servo_enabled = bool(servo_enabled)
         self.retry_enabled = bool(retry_enabled)
         self.max_grasp_retries = max(0, int(max_grasp_retries))
@@ -1629,6 +1633,8 @@ class HybridVlaSkill:
         self._grasp_confirm_count = 0
         self._grasp_reject_count = 0
         next_check_requery = 1
+        pending_check: dict | None = None
+        deferred_rec: dict | None = None
         recent_grip: deque = deque(maxlen=16)
         self._recent_grip = recent_grip
         self._grasp_attempted = False
@@ -1653,38 +1659,30 @@ class HybridVlaSkill:
                         f"chunk={actions.shape}"
                     )
 
-                # 低频 DeepSeek 纯图像监督（仅用于阶段日志/辅助建议）
+                # 低频 DeepSeek 纯图像监督（仅用于阶段日志/辅助建议）。
+                # 默认异步：在 VLA 执行 chunk 时后台等待 API，结果在后续
+                # query 边界消费；避免网络往返期间 CPU/GPU 全部空转。
                 rec = None
-                if requeries >= next_check_requery and not self._servo_attempted and checks < 12:
-                    next_check_requery = requeries + self.check_every_chunks
-                    checks += 1
-                    self._save_frames(f"step{steps}_check{checks}", front, wrist)
+                if deferred_rec is not None:
+                    rec = deferred_rec
+                    deferred_rec = None
+                if pending_check is not None:
                     try:
-                        rec = self.supervisor.check(
-                            instruction,
-                            front,
-                            wrist,
-                            plan=plan,
-                            history=history,
-                            tool_feedback=tool_feedback,
+                        rec = pending_check["q"].get_nowait()
+                    except queue_lib.Empty:
+                        rec = None
+                    else:
+                        cid = pending_check["id"]
+                        pending_check["thread"].join(timeout=0.0)
+                        pending_check = None
+                        rec["check"] = cid
+                        history.append(rec)
+                        self.log(
+                            f"[hybrid] DeepSeek check#{cid}: "
+                            f"stage={rec['stage']} grasped={rec['grasped']} "
+                            f"near_plate={rec['near_plate']} aligned={rec['aligned']} "
+                            f"recommend={rec['recommend']} reason={rec['reason']}"
                         )
-                    except TypeError:
-                        # 兼容旧的自定义 supervisor 签名
-                        rec = self.supervisor.check(
-                            instruction,
-                            front,
-                            wrist,
-                            plan=plan,
-                            history=history,
-                        )
-                    rec["check"] = checks
-                    history.append(rec)
-                    self.log(
-                        f"[hybrid] DeepSeek check#{checks}: "
-                        f"stage={rec['stage']} grasped={rec['grasped']} "
-                        f"near_plate={rec['near_plate']} aligned={rec['aligned']} "
-                        f"recommend={rec['recommend']} reason={rec['reason']}"
-                    )
 
                 closed_n = sum(1 for g in recent_grip if g)
                 holding = (
@@ -1932,6 +1930,100 @@ class HybridVlaSkill:
 
             if not queue:
                 continue
+
+            # 到 check 周期时异步发起下一次监督（放在工具分支之后，
+            # 避免工具已接管/清空动作队列时浪费一次 DeepSeek 调用）。
+            if (
+                pending_check is None
+                and requeries >= next_check_requery
+                and not self._servo_attempted
+                and checks < 12
+            ):
+                next_check_requery = requeries + self.check_every_chunks
+                checks += 1
+                cid = checks
+                self._save_frames(f"step{steps}_check{cid}", front, wrist)
+                if self.async_checks:
+                    result_q: queue_lib.Queue = queue_lib.Queue(maxsize=1)
+
+                    def _worker(
+                        _fn=self.supervisor.check,
+                        _inst=instruction,
+                        _front=front,
+                        _wrist=wrist,
+                        _plan=plan,
+                        _hist=list(history),
+                        _tf=list(tool_feedback),
+                        _q=result_q,
+                    ):
+                        try:
+                            try:
+                                r = _fn(
+                                    _inst,
+                                    _front,
+                                    _wrist,
+                                    plan=_plan,
+                                    history=_hist,
+                                    tool_feedback=_tf,
+                                )
+                            except TypeError:
+                                r = _fn(
+                                    _inst,
+                                    _front,
+                                    _wrist,
+                                    plan=_plan,
+                                    history=_hist,
+                                )
+                        except Exception as e:  # noqa: BLE001
+                            r = {
+                                "stage": "transport",
+                                "grasped": None,
+                                "near_plate": None,
+                                "aligned": None,
+                                "recommend": "continue",
+                                "reason": f"error:{e}",
+                            }
+                        _q.put(r)
+
+                    th = threading.Thread(
+                        target=_worker,
+                        daemon=True,
+                        name=f"ds-check-{cid}",
+                    )
+                    th.start()
+                    pending_check = {
+                        "q": result_q,
+                        "thread": th,
+                        "id": cid,
+                    }
+                else:
+                    try:
+                        rec = self.supervisor.check(
+                            instruction,
+                            front,
+                            wrist,
+                            plan=plan,
+                            history=history,
+                            tool_feedback=tool_feedback,
+                        )
+                    except TypeError:
+                        rec = self.supervisor.check(
+                            instruction,
+                            front,
+                            wrist,
+                            plan=plan,
+                            history=history,
+                        )
+                    rec["check"] = cid
+                    history.append(rec)
+                    deferred_rec = rec
+                    self.log(
+                        f"[hybrid] DeepSeek check#{cid}: "
+                        f"stage={rec['stage']} grasped={rec['grasped']} "
+                        f"near_plate={rec['near_plate']} aligned={rec['aligned']} "
+                        f"recommend={rec['recommend']} reason={rec['reason']}"
+                    )
+
             action = process_action(queue.popleft())
             closed_cmd = bool(action[-1] > 0.5)
             recent_grip.append(closed_cmd)

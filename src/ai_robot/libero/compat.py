@@ -98,8 +98,14 @@ def make_env(
     height: int = 128,
     control_freq: float = 20.0,
     horizon: int = 1000,
+    use_camera_obs: bool = True,
 ):
-    """构造 LIBERO 离屏环境。"""
+    """构造 LIBERO 离屏环境。
+
+    ``use_camera_obs=False`` 时 env.step 不再每步渲染两路相机，改由
+    ``LiberoBackend.render`` 按需调用 ``env.sim.render``，可显著降低
+    CPU 渲染开销（图像内容与相机观测一致）。
+    """
     from libero.libero.envs import OffScreenRenderEnv
 
     return OffScreenRenderEnv(
@@ -112,6 +118,6 @@ def make_env(
         ignore_done=True,
         has_renderer=False,
         has_offscreen_renderer=True,
-        use_camera_obs=True,
+        use_camera_obs=bool(use_camera_obs),
         use_object_obs=True,
     )

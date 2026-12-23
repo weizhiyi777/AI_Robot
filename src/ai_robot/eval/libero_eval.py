@@ -84,6 +84,8 @@ def run_trial(
     hybrid_check_every: int = 3,
     hybrid_servo: bool = True,
     hybrid_tools: bool = True,
+    on_demand_render: bool = True,
+    async_checks: bool = True,
     log=None,
 ) -> TrialResult:
     """跑单个试验，返回结果。
@@ -111,7 +113,12 @@ def run_trial(
             from ..skills.vla_skill import VlaSkill
 
             backend = LiberoBackend(
-                suite_name, task_id, episode, width=256, height=256
+                suite_name,
+                task_id,
+                episode,
+                width=256,
+                height=256,
+                on_demand_render=on_demand_render,
             )
             backend_holder[0] = backend
             res.instruction = backend.instruction
@@ -126,6 +133,7 @@ def run_trial(
                     backend,
                     _get_vla(vla_quant),
                     check_every_chunks=hybrid_check_every,
+                    async_checks=async_checks,
                     servo_enabled=hybrid_servo,
                     retry_enabled=hybrid_tools,
                     log=log,
@@ -149,6 +157,7 @@ def run_trial(
                 "reasoning_effort": reasoning_effort,
                 "use_llm": use_llm,
                 "obs_mode": obs_mode,
+                "on_demand_render": on_demand_render,
             })
     except Exception as e:  # noqa: BLE001
         res.error = f"{type(e).__name__}: {e}"
@@ -180,7 +189,12 @@ def _run_hand_trial(
     )
 
     obs_mode = opts["obs_mode"]
-    backend = LiberoBackend(res.suite, res.task, res.episode)
+    backend = LiberoBackend(
+        res.suite,
+        res.task,
+        res.episode,
+        on_demand_render=bool(opts.get("on_demand_render", True)),
+    )
     backend_holder[0] = backend
     ctrl = LiberoController(backend)
     spec = backend.spec
@@ -363,6 +377,16 @@ def main(argv: list[str] | None = None) -> int:
         help="VLA 权重量化（exec-mode=vla 时生效）",
     )
     p.add_argument(
+        "--no-on-demand-render",
+        action="store_true",
+        help="关闭按需渲染，回退每步渲染相机 obs（用于对照）",
+    )
+    p.add_argument(
+        "--sync-checks",
+        action="store_true",
+        help="hybrid 模式同步等待 DeepSeek 监督（关闭异步，用于对照）",
+    )
+    p.add_argument(
         "--mock", action="store_true", help="规则 mock（仅连通性）"
     )
     p.add_argument(
@@ -418,6 +442,8 @@ def main(argv: list[str] | None = None) -> int:
                 hybrid_check_every=args.hybrid_check_every,
                 hybrid_servo=(not args.hybrid_no_servo) and (not args.hybrid_no_tools),
                 hybrid_tools=not args.hybrid_no_tools,
+                on_demand_render=not args.no_on_demand_render,
+                async_checks=not args.sync_checks,
                 log=print if args.verbose else quiet,
             )
             results.append(r)
@@ -453,6 +479,8 @@ def main(argv: list[str] | None = None) -> int:
                     "hybrid_check_every": args.hybrid_check_every,
                     "hybrid_servo": (not args.hybrid_no_servo) and (not args.hybrid_no_tools),
                     "hybrid_tools": not args.hybrid_no_tools,
+                    "on_demand_render": not args.no_on_demand_render,
+                    "async_checks": not args.sync_checks,
                 },
                 "summary": summary,
                 "results": [r.as_dict() for r in results],

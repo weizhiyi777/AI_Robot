@@ -81,6 +81,8 @@ class LiberoBackend:
         width: int = 128,
         height: int = 128,
         control_freq: float = 20.0,
+        on_demand_render: bool = True,
+        settle_for_spec: bool = True,
     ):
         compat.bootstrap_gl()
         compat.ensure_torch()
@@ -90,6 +92,9 @@ class LiberoBackend:
         self.control_freq = float(control_freq)
         self.width = width
         self.height = height
+        self._on_demand_render = bool(on_demand_render)
+        self._settle_for_spec = bool(settle_for_spec)
+        self._render_cache: dict[tuple, np.ndarray] = {}
 
         self.suite = compat.load_suite(suite_name)
         self.task = self.suite.get_task(task_id)
@@ -101,6 +106,7 @@ class LiberoBackend:
             width=width,
             height=height,
             control_freq=control_freq,
+            use_camera_obs=not self._on_demand_render,
         )
         self._body_ids: dict[str, int | None] = {}
         self._t = 0.0
@@ -132,12 +138,16 @@ class LiberoBackend:
         self._obs = obs if isinstance(obs, dict) else {}
         self._t = 0.0
         self._body_ids.clear()
-        # 初始状态里的物体往往略高于桌面，先零动作让它们落稳，
-        # 否则按初始位姿生成的 receptacle 高度会偏高。
-        for _ in range(10):
-            self.step(np.zeros(7))
-        self._t = 0.0
-        self.spec = build_spec(self)
+        self._render_cache.clear()
+        if self._settle_for_spec:
+            # 初始状态里的物体往往略高于桌面，先零动作让它们落稳，
+            # 否则按初始位姿生成的 receptacle 高度会偏高。
+            for _ in range(10):
+                self.step(np.zeros(7))
+            self._t = 0.0
+            self.spec = build_spec(self)
+        else:
+            self.spec = None
         return self._obs
 
     def step(self, action) -> dict:
@@ -146,6 +156,7 @@ class LiberoBackend:
             np.asarray(action, dtype=float)
         )
         self._obs = obs if isinstance(obs, dict) else self._obs
+        self._render_cache.clear()
         self._t += 1.0 / self.control_freq
         return self._obs
 
@@ -241,11 +252,36 @@ class LiberoBackend:
     def render(
         self, width: int = 640, height: int = 480, camera=None
     ) -> np.ndarray:
-        """返回最近一帧相机画面（按需缩放）。
+        """返回当前相机画面（按需缩放）。
 
-        LIBERO 每步都会把相机帧放进 obs，因此直接复用，无需额外渲染。
+        ``on_demand_render=True``（默认）时只在真正需要图像时调用
+        ``env.sim.render``，并按当前仿真状态缓存；``False`` 时复用
+        env obs 中每步渲染的相机帧（兼容旧行为）。
         """
         key = CAMERA_MAP.get(str(camera), str(camera) if camera else "front")
+        if self._on_demand_render:
+            ck = (key, int(width), int(height))
+            img = self._render_cache.get(ck)
+            if img is None:
+                img = self.env.sim.render(
+                    width=int(width),
+                    height=int(height),
+                    camera_name=key,
+                )
+                if img is None:
+                    raise KeyError(
+                        f"没有相机 {camera!r}（可用: {sorted(CAMERA_MAP)}）"
+                    )
+                img = np.asarray(img)
+                # 与原始 obs 图像保持一致：uint8 RGB (H,W,3)
+                if img.shape[:2] != (int(height), int(width)):
+                    img = np.asarray(
+                        Image.fromarray(img).resize(
+                            (int(width), int(height)), Image.BILINEAR
+                        )
+                    )
+                self._render_cache[ck] = img
+            return img
         img = self._obs.get(f"{key}_image")
         if img is None:
             raise KeyError(

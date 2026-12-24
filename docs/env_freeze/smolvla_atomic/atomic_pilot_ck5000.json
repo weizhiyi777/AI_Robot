@@ -1,0 +1,903 @@
+{
+  "config": {
+    "model": "/hy-tmp/smol_atomic_ft1/checkpoints/005000/pretrained_model",
+    "source_root": "/hy-tmp/data/HuggingFaceVLA/smol-libero",
+    "episodes": "0,1,2,3,5",
+    "tasks": "1,2,3,4",
+    "flip": "rot180",
+    "nact": 8,
+    "max_steps": 220,
+    "save_images": true,
+    "out": "/hy-tmp/eval_atomic_ck5000/atomic_pilot_ck5000.json",
+    "dry_run": false
+  },
+  "partial": false,
+  "summary": {
+    "total": 20,
+    "success": 20,
+    "tasks": {
+      "1": {
+        "instruction": "pick up the cream cheese box",
+        "total": 5,
+        "success": 5
+      },
+      "2": {
+        "instruction": "place the cream cheese box in the basket",
+        "total": 5,
+        "success": 5
+      },
+      "3": {
+        "instruction": "pick up the butter",
+        "total": 5,
+        "success": 5
+      },
+      "4": {
+        "instruction": "place the butter in the basket",
+        "total": 5,
+        "success": 5
+      }
+    }
+  },
+  "results": [
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 0,
+      "atomic_task": 1,
+      "instruction": "pick up the cream cheese box",
+      "success": true,
+      "steps": 70,
+      "queries": 9,
+      "wall": 15.8,
+      "timing": {
+        "pre": 2.07,
+        "infer": 11.06,
+        "post": 0.02,
+        "env": 2.62
+      },
+      "precheck": {
+        "start_frame": 0,
+        "env_init": 14,
+        "init_joint_dist": 0.0388,
+        "eef_src_err": 0.0095,
+        "cheese_z": 0.4457,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.3562,
+        "butter_hold_dist": 0.2676,
+        "cheese_in_basket": false,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.5325,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.0107,
+        "butter_hold_dist": 0.2882,
+        "cheese_in_basket": false,
+        "butter_in_basket": false
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep0_t1_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep0_t1_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 0,
+      "atomic_task": 2,
+      "instruction": "place the cream cheese box in the basket",
+      "success": true,
+      "steps": 51,
+      "queries": 7,
+      "wall": 11.5,
+      "timing": {
+        "pre": 1.74,
+        "infer": 7.66,
+        "post": 0.02,
+        "env": 2.07
+      },
+      "precheck": {
+        "start_frame": 80,
+        "env_init": 14,
+        "init_joint_dist": 0.0388,
+        "eef_src_err": 0.0157,
+        "cheese_z": 0.6676,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.0012,
+        "butter_hold_dist": 0.2954,
+        "cheese_in_basket": false,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.5588,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.0595,
+        "butter_hold_dist": 0.2829,
+        "cheese_in_basket": true,
+        "butter_in_basket": false
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep0_t2_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep0_t2_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 0,
+      "atomic_task": 3,
+      "instruction": "pick up the butter",
+      "success": true,
+      "steps": 53,
+      "queries": 7,
+      "wall": 11.0,
+      "timing": {
+        "pre": 1.69,
+        "infer": 7.33,
+        "post": 0.02,
+        "env": 1.96
+      },
+      "precheck": {
+        "start_frame": 144,
+        "env_init": 14,
+        "init_joint_dist": 0.0388,
+        "eef_src_err": 0.0174,
+        "cheese_z": 0.4627,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.1831,
+        "butter_hold_dist": 0.3041,
+        "cheese_in_basket": true,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.4627,
+        "butter_z": 0.528,
+        "cheese_hold_dist": 0.2582,
+        "butter_hold_dist": 0.0276,
+        "cheese_in_basket": true,
+        "butter_in_basket": false
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep0_t3_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep0_t3_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 0,
+      "atomic_task": 4,
+      "instruction": "place the butter in the basket",
+      "success": true,
+      "steps": 30,
+      "queries": 4,
+      "wall": 6.1,
+      "timing": {
+        "pre": 1.02,
+        "infer": 3.92,
+        "post": 0.01,
+        "env": 1.15
+      },
+      "precheck": {
+        "start_frame": 213,
+        "env_init": 14,
+        "init_joint_dist": 0.0388,
+        "eef_src_err": 0.0146,
+        "cheese_z": 0.4627,
+        "butter_z": 0.6714,
+        "cheese_hold_dist": 0.2786,
+        "butter_hold_dist": 0.0035,
+        "cheese_in_basket": true,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.4627,
+        "butter_z": 0.544,
+        "cheese_hold_dist": 0.1535,
+        "butter_hold_dist": 0.0714,
+        "cheese_in_basket": true,
+        "butter_in_basket": true
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep0_t4_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep0_t4_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 1,
+      "atomic_task": 1,
+      "instruction": "pick up the cream cheese box",
+      "success": true,
+      "steps": 69,
+      "queries": 9,
+      "wall": 12.9,
+      "timing": {
+        "pre": 1.94,
+        "infer": 8.5,
+        "post": 0.02,
+        "env": 2.42
+      },
+      "precheck": {
+        "start_frame": 0,
+        "env_init": 22,
+        "init_joint_dist": 0.0343,
+        "eef_src_err": 0.0049,
+        "cheese_z": 0.4457,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.3514,
+        "butter_hold_dist": 0.2438,
+        "cheese_in_basket": false,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.5262,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.014,
+        "butter_hold_dist": 0.3008,
+        "cheese_in_basket": false,
+        "butter_in_basket": false
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep1_t1_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep1_t1_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 1,
+      "atomic_task": 2,
+      "instruction": "place the cream cheese box in the basket",
+      "success": true,
+      "steps": 52,
+      "queries": 7,
+      "wall": 10.2,
+      "timing": {
+        "pre": 1.56,
+        "infer": 6.64,
+        "post": 0.01,
+        "env": 1.98
+      },
+      "precheck": {
+        "start_frame": 92,
+        "env_init": 22,
+        "init_joint_dist": 0.0343,
+        "eef_src_err": 0.0031,
+        "cheese_z": 0.6992,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.0034,
+        "butter_hold_dist": 0.2963,
+        "cheese_in_basket": false,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.5612,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.0621,
+        "butter_hold_dist": 0.2896,
+        "cheese_in_basket": true,
+        "butter_in_basket": false
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep1_t2_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep1_t2_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 1,
+      "atomic_task": 3,
+      "instruction": "pick up the butter",
+      "success": true,
+      "steps": 65,
+      "queries": 9,
+      "wall": 13.1,
+      "timing": {
+        "pre": 2.01,
+        "infer": 8.71,
+        "post": 0.01,
+        "env": 2.39
+      },
+      "precheck": {
+        "start_frame": 149,
+        "env_init": 22,
+        "init_joint_dist": 0.0343,
+        "eef_src_err": 0.0018,
+        "cheese_z": 0.494,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.171,
+        "butter_hold_dist": 0.2815,
+        "cheese_in_basket": true,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.4934,
+        "butter_z": 0.5341,
+        "cheese_hold_dist": 0.223,
+        "butter_hold_dist": 0.0415,
+        "cheese_in_basket": true,
+        "butter_in_basket": false
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep1_t3_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep1_t3_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 1,
+      "atomic_task": 4,
+      "instruction": "place the butter in the basket",
+      "success": true,
+      "steps": 25,
+      "queries": 4,
+      "wall": 5.6,
+      "timing": {
+        "pre": 0.97,
+        "infer": 3.69,
+        "post": 0.01,
+        "env": 0.96
+      },
+      "precheck": {
+        "start_frame": 217,
+        "env_init": 22,
+        "init_joint_dist": 0.0343,
+        "eef_src_err": 0.0042,
+        "cheese_z": 0.4934,
+        "butter_z": 0.6516,
+        "cheese_hold_dist": 0.1937,
+        "butter_hold_dist": 0.0026,
+        "cheese_in_basket": true,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.4934,
+        "butter_z": 0.5711,
+        "cheese_hold_dist": 0.1163,
+        "butter_hold_dist": 0.0385,
+        "cheese_in_basket": true,
+        "butter_in_basket": true
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep1_t4_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep1_t4_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 2,
+      "atomic_task": 1,
+      "instruction": "pick up the cream cheese box",
+      "success": true,
+      "steps": 75,
+      "queries": 10,
+      "wall": 16.0,
+      "timing": {
+        "pre": 2.21,
+        "infer": 10.87,
+        "post": 0.02,
+        "env": 2.89
+      },
+      "precheck": {
+        "start_frame": 0,
+        "env_init": 27,
+        "init_joint_dist": 0.0302,
+        "eef_src_err": 0.0104,
+        "cheese_z": 0.4457,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.3309,
+        "butter_hold_dist": 0.2666,
+        "cheese_in_basket": false,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.5365,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.0421,
+        "butter_hold_dist": 0.2886,
+        "cheese_in_basket": false,
+        "butter_in_basket": false
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep2_t1_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep2_t1_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 2,
+      "atomic_task": 2,
+      "instruction": "place the cream cheese box in the basket",
+      "success": true,
+      "steps": 47,
+      "queries": 6,
+      "wall": 8.8,
+      "timing": {
+        "pre": 1.36,
+        "infer": 5.66,
+        "post": 0.01,
+        "env": 1.78
+      },
+      "precheck": {
+        "start_frame": 77,
+        "env_init": 27,
+        "init_joint_dist": 0.0302,
+        "eef_src_err": 0.0164,
+        "cheese_z": 0.6741,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.0042,
+        "butter_hold_dist": 0.2736,
+        "cheese_in_basket": false,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.5235,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.122,
+        "butter_hold_dist": 0.2887,
+        "cheese_in_basket": true,
+        "butter_in_basket": false
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep2_t2_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep2_t2_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 2,
+      "atomic_task": 3,
+      "instruction": "pick up the butter",
+      "success": true,
+      "steps": 57,
+      "queries": 8,
+      "wall": 11.1,
+      "timing": {
+        "pre": 1.68,
+        "infer": 7.33,
+        "post": 0.01,
+        "env": 2.05
+      },
+      "precheck": {
+        "start_frame": 137,
+        "env_init": 27,
+        "init_joint_dist": 0.0302,
+        "eef_src_err": 0.0174,
+        "cheese_z": 0.4627,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.1791,
+        "butter_hold_dist": 0.2461,
+        "cheese_in_basket": true,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.4627,
+        "butter_z": 0.5311,
+        "cheese_hold_dist": 0.2137,
+        "butter_hold_dist": 0.017,
+        "cheese_in_basket": true,
+        "butter_in_basket": false
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep2_t3_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep2_t3_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 2,
+      "atomic_task": 4,
+      "instruction": "place the butter in the basket",
+      "success": true,
+      "steps": 25,
+      "queries": 4,
+      "wall": 5.5,
+      "timing": {
+        "pre": 0.93,
+        "infer": 3.66,
+        "post": 0.01,
+        "env": 0.92
+      },
+      "precheck": {
+        "start_frame": 206,
+        "env_init": 27,
+        "init_joint_dist": 0.0302,
+        "eef_src_err": 0.015,
+        "cheese_z": 0.4627,
+        "butter_z": 0.6518,
+        "cheese_hold_dist": 0.2263,
+        "butter_hold_dist": 0.0077,
+        "cheese_in_basket": true,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.4627,
+        "butter_z": 0.5692,
+        "cheese_hold_dist": 0.1606,
+        "butter_hold_dist": 0.0492,
+        "cheese_in_basket": true,
+        "butter_in_basket": true
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep2_t4_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep2_t4_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 3,
+      "atomic_task": 1,
+      "instruction": "pick up the cream cheese box",
+      "success": true,
+      "steps": 71,
+      "queries": 9,
+      "wall": 12.9,
+      "timing": {
+        "pre": 1.86,
+        "infer": 8.44,
+        "post": 0.02,
+        "env": 2.53
+      },
+      "precheck": {
+        "start_frame": 0,
+        "env_init": 29,
+        "init_joint_dist": 0.0276,
+        "eef_src_err": 0.0118,
+        "cheese_z": 0.4457,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.3352,
+        "butter_hold_dist": 0.2599,
+        "cheese_in_basket": false,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.5288,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.02,
+        "butter_hold_dist": 0.2855,
+        "cheese_in_basket": false,
+        "butter_in_basket": false
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep3_t1_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep3_t1_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 3,
+      "atomic_task": 2,
+      "instruction": "place the cream cheese box in the basket",
+      "success": true,
+      "steps": 46,
+      "queries": 6,
+      "wall": 8.5,
+      "timing": {
+        "pre": 1.31,
+        "infer": 5.47,
+        "post": 0.01,
+        "env": 1.72
+      },
+      "precheck": {
+        "start_frame": 93,
+        "env_init": 29,
+        "init_joint_dist": 0.0276,
+        "eef_src_err": 0.0057,
+        "cheese_z": 0.6893,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.006,
+        "butter_hold_dist": 0.2951,
+        "cheese_in_basket": false,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.5705,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.0815,
+        "butter_hold_dist": 0.2857,
+        "cheese_in_basket": true,
+        "butter_in_basket": false
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep3_t2_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep3_t2_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 3,
+      "atomic_task": 3,
+      "instruction": "pick up the butter",
+      "success": true,
+      "steps": 52,
+      "queries": 7,
+      "wall": 10.3,
+      "timing": {
+        "pre": 1.55,
+        "infer": 6.84,
+        "post": 0.01,
+        "env": 1.88
+      },
+      "precheck": {
+        "start_frame": 144,
+        "env_init": 29,
+        "init_joint_dist": 0.0276,
+        "eef_src_err": 0.0071,
+        "cheese_z": 0.4627,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.1832,
+        "butter_hold_dist": 0.2566,
+        "cheese_in_basket": true,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.4627,
+        "butter_z": 0.5275,
+        "cheese_hold_dist": 0.2137,
+        "butter_hold_dist": 0.0135,
+        "cheese_in_basket": true,
+        "butter_in_basket": false
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep3_t3_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep3_t3_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 3,
+      "atomic_task": 4,
+      "instruction": "place the butter in the basket",
+      "success": true,
+      "steps": 23,
+      "queries": 3,
+      "wall": 4.8,
+      "timing": {
+        "pre": 0.79,
+        "infer": 3.06,
+        "post": 0.01,
+        "env": 0.95
+      },
+      "precheck": {
+        "start_frame": 254,
+        "env_init": 29,
+        "init_joint_dist": 0.0276,
+        "eef_src_err": 0.0142,
+        "cheese_z": 0.4627,
+        "butter_z": 0.6579,
+        "cheese_hold_dist": 0.2233,
+        "butter_hold_dist": 0.0022,
+        "cheese_in_basket": true,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.4627,
+        "butter_z": 0.532,
+        "cheese_hold_dist": 0.1436,
+        "butter_hold_dist": 0.0727,
+        "cheese_in_basket": true,
+        "butter_in_basket": true
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep3_t4_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep3_t4_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 5,
+      "atomic_task": 1,
+      "instruction": "pick up the cream cheese box",
+      "success": true,
+      "steps": 73,
+      "queries": 10,
+      "wall": 14.0,
+      "timing": {
+        "pre": 2.09,
+        "infer": 9.33,
+        "post": 0.02,
+        "env": 2.58
+      },
+      "precheck": {
+        "start_frame": 0,
+        "env_init": 35,
+        "init_joint_dist": 0.0213,
+        "eef_src_err": 0.0074,
+        "cheese_z": 0.4457,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.378,
+        "butter_hold_dist": 0.2649,
+        "cheese_in_basket": false,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.5313,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.0082,
+        "butter_hold_dist": 0.2953,
+        "cheese_in_basket": false,
+        "butter_in_basket": false
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep5_t1_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep5_t1_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 5,
+      "atomic_task": 2,
+      "instruction": "place the cream cheese box in the basket",
+      "success": true,
+      "steps": 59,
+      "queries": 8,
+      "wall": 11.7,
+      "timing": {
+        "pre": 1.73,
+        "infer": 7.71,
+        "post": 0.01,
+        "env": 2.28
+      },
+      "precheck": {
+        "start_frame": 84,
+        "env_init": 35,
+        "init_joint_dist": 0.0213,
+        "eef_src_err": 0.0098,
+        "cheese_z": 0.6847,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.0025,
+        "butter_hold_dist": 0.3001,
+        "cheese_in_basket": false,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.5126,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.1137,
+        "butter_hold_dist": 0.2889,
+        "cheese_in_basket": true,
+        "butter_in_basket": false
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep5_t2_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep5_t2_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 5,
+      "atomic_task": 3,
+      "instruction": "pick up the butter",
+      "success": true,
+      "steps": 50,
+      "queries": 7,
+      "wall": 11.5,
+      "timing": {
+        "pre": 1.46,
+        "infer": 8.13,
+        "post": 0.01,
+        "env": 1.86
+      },
+      "precheck": {
+        "start_frame": 137,
+        "env_init": 35,
+        "init_joint_dist": 0.0213,
+        "eef_src_err": 0.0087,
+        "cheese_z": 0.4938,
+        "butter_z": 0.4455,
+        "cheese_hold_dist": 0.1425,
+        "butter_hold_dist": 0.2506,
+        "cheese_in_basket": true,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.4938,
+        "butter_z": 0.5276,
+        "cheese_hold_dist": 0.191,
+        "butter_hold_dist": 0.0035,
+        "cheese_in_basket": true,
+        "butter_in_basket": false
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep5_t3_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep5_t3_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 5,
+      "atomic_task": 4,
+      "instruction": "place the butter in the basket",
+      "success": true,
+      "steps": 26,
+      "queries": 4,
+      "wall": 5.7,
+      "timing": {
+        "pre": 0.94,
+        "infer": 3.74,
+        "post": 0.01,
+        "env": 0.99
+      },
+      "precheck": {
+        "start_frame": 237,
+        "env_init": 35,
+        "init_joint_dist": 0.0213,
+        "eef_src_err": 0.0087,
+        "cheese_z": 0.4938,
+        "butter_z": 0.6446,
+        "cheese_hold_dist": 0.1908,
+        "butter_hold_dist": 0.0035,
+        "cheese_in_basket": true,
+        "butter_in_basket": false,
+        "ok": true
+      },
+      "post_state": {
+        "cheese_z": 0.4938,
+        "butter_z": 0.5393,
+        "cheese_hold_dist": 0.1229,
+        "butter_hold_dist": 0.0609,
+        "cheese_in_basket": true,
+        "butter_in_basket": true
+      },
+      "images": [
+        "/hy-tmp/eval_atomic_ck5000/images/ep5_t4_front.png",
+        "/hy-tmp/eval_atomic_ck5000/images/ep5_t4_wrist.png"
+      ],
+      "exec_mode": "chunk"
+    }
+  ]
+}

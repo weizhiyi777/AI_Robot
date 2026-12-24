@@ -1,6 +1,6 @@
 {
   "config": {
-    "model": "/hy-tmp/smol_atomic_ft1/checkpoints/005000/pretrained_model",
+    "model": "/hy-tmp/smol_atomic_ft1/checkpoints/002500/pretrained_model",
     "suite": "libero_10",
     "tasks": "1",
     "episodes": "0-9",
@@ -9,21 +9,21 @@
     "max_steps": 520,
     "warmup_open": 5,
     "exec_mode": "chunk",
-    "out": "/hy-tmp/eval_atomic_ck5000/full_task1_ep0_9.json",
+    "out": "/hy-tmp/eval_atomic_ck2500/full_task1_ep0_9.json",
     "jsonl": ""
   },
   "partial": false,
   "summary": {
     "total": 10,
-    "success": 4,
+    "success": 5,
     "suites": {
       "libero_10": {
         "total": 10,
-        "success": 4,
+        "success": 5,
         "tasks": {
           "1": {
             "total": 10,
-            "success": 4
+            "success": 5
           }
         }
       }
@@ -38,13 +38,13 @@
       "success": false,
       "steps": 520,
       "queries": 65,
-      "wall": 97.8,
+      "wall": 95.3,
       "exec_mode": "chunk",
       "timing": {
-        "pre": 14.2,
-        "infer": 63.4,
-        "post": 0.14,
-        "env": 20.03
+        "pre": 13.82,
+        "infer": 61.6,
+        "post": 0.13,
+        "env": 19.71
       }
     },
     {
@@ -52,16 +52,16 @@
       "task": 1,
       "episode": 1,
       "instruction": "put both the cream cheese box and the butter in the basket",
-      "success": false,
-      "steps": 520,
-      "queries": 65,
-      "wall": 93.8,
+      "success": true,
+      "steps": 335,
+      "queries": 42,
+      "wall": 59.0,
       "exec_mode": "chunk",
       "timing": {
-        "pre": 13.44,
-        "infer": 60.7,
-        "post": 0.11,
-        "env": 19.46
+        "pre": 8.72,
+        "infer": 37.98,
+        "post": 0.08,
+        "env": 12.16
       }
     },
     {
@@ -69,16 +69,16 @@
       "task": 1,
       "episode": 2,
       "instruction": "put both the cream cheese box and the butter in the basket",
-      "success": false,
-      "steps": 520,
-      "queries": 65,
-      "wall": 92.5,
+      "success": true,
+      "steps": 495,
+      "queries": 62,
+      "wall": 88.3,
       "exec_mode": "chunk",
       "timing": {
-        "pre": 13.4,
-        "infer": 60.61,
+        "pre": 13.32,
+        "infer": 56.39,
         "post": 0.12,
-        "env": 18.37
+        "env": 18.41
       }
     },
     {
@@ -87,15 +87,15 @@
       "episode": 3,
       "instruction": "put both the cream cheese box and the butter in the basket",
       "success": true,
-      "steps": 246,
+      "steps": 247,
       "queries": 31,
-      "wall": 43.9,
+      "wall": 47.5,
       "exec_mode": "chunk",
       "timing": {
-        "pre": 6.28,
-        "infer": 28.82,
-        "post": 0.05,
-        "env": 8.7
+        "pre": 7.0,
+        "infer": 30.88,
+        "post": 0.08,
+        "env": 9.48
       }
     },
     {
@@ -103,16 +103,16 @@
       "task": 1,
       "episode": 4,
       "instruction": "put both the cream cheese box and the butter in the basket",
-      "success": true,
-      "steps": 241,
-      "queries": 31,
-      "wall": 42.7,
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 94.3,
       "exec_mode": "chunk",
       "timing": {
-        "pre": 6.15,
-        "infer": 28.0,
-        "post": 0.05,
-        "env": 8.45
+        "pre": 13.75,
+        "infer": 60.8,
+        "post": 0.14,
+        "env": 19.59
       }
     },
     {
@@ -121,15 +121,15 @@
       "episode": 5,
       "instruction": "put both the cream cheese box and the butter in the basket",
       "success": true,
-      "steps": 250,
-      "queries": 32,
-      "wall": 44.0,
+      "steps": 295,
+      "queries": 37,
+      "wall": 57.0,
       "exec_mode": "chunk",
       "timing": {
-        "pre": 6.34,
-        "infer": 28.83,
-        "post": 0.05,
-        "env": 8.78
+        "pre": 8.22,
+        "infer": 37.27,
+        "post": 0.08,
+        "env": 11.36
       }
     },
     {
@@ -140,13 +140,13 @@
       "success": false,
       "steps": 520,
       "queries": 65,
-      "wall": 90.9,
+      "wall": 92.6,
       "exec_mode": "chunk",
       "timing": {
-        "pre": 13.1,
-        "infer": 59.43,
-        "post": 0.11,
-        "env": 18.21
+        "pre": 13.54,
+        "infer": 60.23,
+        "post": 0.12,
+        "env": 18.65
       }
     },
     {
@@ -155,15 +155,15 @@
       "episode": 7,
       "instruction": "put both the cream cheese box and the butter in the basket",
       "success": true,
-      "steps": 264,
-      "queries": 33,
-      "wall": 44.8,
+      "steps": 271,
+      "queries": 34,
+      "wall": 48.3,
       "exec_mode": "chunk",
       "timing": {
-        "pre": 6.61,
-        "infer": 29.06,
-        "post": 0.05,
-        "env": 9.1
+        "pre": 7.2,
+        "infer": 31.21,
+        "post": 0.07,
+        "env": 9.85
       }
     },
     {
@@ -174,13 +174,13 @@
       "success": false,
       "steps": 520,
       "queries": 65,
-      "wall": 89.9,
+      "wall": 94.5,
       "exec_mode": "chunk",
       "timing": {
-        "pre": 12.66,
-        "infer": 58.02,
-        "post": 0.11,
-        "env": 19.05
+        "pre": 13.58,
+        "infer": 61.46,
+        "post": 0.12,
+        "env": 19.26
       }
     },
     {
@@ -191,13 +191,13 @@
       "success": false,
       "steps": 520,
       "queries": 65,
-      "wall": 92.9,
+      "wall": 90.4,
       "exec_mode": "chunk",
       "timing": {
-        "pre": 14.04,
-        "infer": 60.13,
-        "post": 0.13,
-        "env": 18.58
+        "pre": 13.69,
+        "infer": 58.7,
+        "post": 0.11,
+        "env": 17.83
       }
     }
   ]

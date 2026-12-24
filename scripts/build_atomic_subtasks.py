@@ -78,7 +78,7 @@ def segment_episode(g: pd.DataFrame) -> list[tuple[int, int, int]]:
     return bounds
 
 
-def build(src: Path, out: Path) -> dict:
+def build(src: Path, out: Path, full_replays: int = 1) -> dict:
     files = sorted((src / "data").glob("chunk-*/*.parquet"))
     if not files:
         raise FileNotFoundError(f"no parquet files under {src}")
@@ -105,10 +105,11 @@ def build(src: Path, out: Path) -> dict:
     # Precompute action frame data for segmentation.
     adf = table.select(["episode_index", "frame_index", "action"]).to_pandas()
 
-    # Full-task episodes first.
-    for ep in episodes:
-        st, n = ep_slices[ep]
-        specs.append((st, n, 0, ep))
+    # Full-task episodes first (replayed `full_replays` times for balanced mix).
+    for _rep in range(max(1, full_replays)):
+        for ep in episodes:
+            st, n = ep_slices[ep]
+            specs.append((st, n, 0, ep))
 
     seg_lens = {i: [] for i in range(1, 5)}
     for ep in episodes:
@@ -234,16 +235,18 @@ def build(src: Path, out: Path) -> dict:
     info["splits"] = {"train": f"0:{len(ep_meta)}"}
     (out / "meta/info.json").write_text(json.dumps(info, indent=4))
 
-    # stats.json: same global distribution (combined duplicates every frame once);
-    # scale counts by 2.
+    # stats.json: each source frame appears `full_replays` times as full task
+    # plus once in the atomic partition.
     stats = json.loads((src / "meta/stats.json").read_text())
+    count_scale = max(1, full_replays) + 1
     for k, v in stats.items():
         if isinstance(v, dict) and "count" in v and isinstance(v["count"], list):
-            v["count"] = [int(v["count"][0] * 2)]
+            v["count"] = [int(v["count"][0] * count_scale)]
     (out / "meta/stats.json").write_text(json.dumps(stats, indent=4))
 
     summary = {
         "source": str(src), "out": str(out),
+        "full_replays": int(full_replays),
         "total_episodes": len(ep_meta), "total_frames": total_frames,
         "tasks": TASKS,
         "segments_per_task": {str(t): len(seg_lens[t]) for t in range(1, 5)},
@@ -261,8 +264,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default="/hy-tmp/data/HuggingFaceVLA/smol-libero")
     ap.add_argument("--out", default="/hy-tmp/data/HuggingFaceVLA/smol-libero-atomic")
+    ap.add_argument("--full-replays", type=int, default=1,
+                    help="number of full-task copies (1 = original pilot mix)")
     args = ap.parse_args()
-    s = build(Path(args.src), Path(args.out))
+    s = build(Path(args.src), Path(args.out), full_replays=args.full_replays)
     print("DONE", {k: s[k] for k in ["total_episodes", "total_frames", "segments_per_task", "segment_len_min", "segment_len_mean", "segment_len_max"]})
 
 

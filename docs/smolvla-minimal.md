@@ -150,3 +150,26 @@ SMOL_WARMUP_OPEN=5 HF_HUB_OFFLINE=1 PYTHONPATH=src .venv-smol/bin/python -u \
 **7/10（70%）成功**，stage4 为 3/5（60%）；此前失败的 episode1 现在成功，仍为失败的 ep2/8/9。结果 JSON 见 `docs/env_freeze/smolvla_minimal/ft5_ck15000_n8_warm_ep*.json`。
 
 进展明显但尚未完全收敛；若要继续，可再训练或增加数据/任务覆盖，并在正式评测时补 `nact=1` 的完整对照。
+
+## 8. TODO：SmolVLA 评测 CPU/GPU 异步与吞吐优化（暂缓）
+
+状态：**TODO，后续再改**（2026-12-24 记录；当前 stage2 多任务基线仍使用同步版本，保持协议一致）。
+
+### 现象
+
+- 单进程同步评测循环；SmolVLA 模型常驻显存约 1.7GB，但 `nvidia-smi` 采样经常显示 GPU 利用率 0%。
+- 日志中 `nact=8` 队列命中时 `dt=0.01–0.02s`，真正模型 forward 只在每 8 步一次；但成功 episode 约 250 步仍耗时 ~95–105s（~0.4s/step），失败 520 步约 250s（~0.48s/step）。
+- 评测进程 CPU 约 248%（~2.5 核）；容器内 EGL 不可用，渲染走 Mesa llvmpipe CPU 软件渲染。
+
+### 主要原因
+
+1. `scripts/smolvla_libero_batch_eval.py` 每步都调用 `make_raw()` 渲染 front+wrist 256×256，并执行 `pre(raw)` 图像/语言预处理；
+2. `SmolVLAPolicy.select_action()` 队列非空时虽跳过 `_get_action_chunk()`，但仍执行 `_prepare_batch()` / queue 检查，所以缓存动作步的 CPU 渲染与预处理是冗余的；
+3. 单环境串行：GPU forward 与 CPU `env.step()` / 渲染无法重叠，且没有多环境 batch 推理或多 worker 并行。
+
+### 建议优化项
+
+- [ ] **Action chunk 级循环**：队列空时才 render + preprocess + `predict_action_chunk()`，随后执行 nact 步不再调 `make_raw()` / `pre()`；先验证与原 `select_action` 动作序列一致。
+- [ ] **多 worker / 多环境并行**：当前单进程 ~2.5/80 核、显存 1.7/12GB；可并行 3–4 个 worker（或集中 batch 推理服务），重叠 CPU 渲染与 GPU 推理。
+- [ ] 评测脚本加 resume/分片，支持中断后继续与按任务并行。
+- [ ] 优化版用于后续原子子任务评测 / DeepSeek+SmolVLA A-B-C 对照时，记录 wall time 与 GPU 利用率对比。

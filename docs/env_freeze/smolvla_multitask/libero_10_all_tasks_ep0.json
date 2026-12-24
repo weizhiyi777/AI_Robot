@@ -1,0 +1,169 @@
+{
+  "config": {
+    "model": "/hy-tmp/smol_multi_ft2/checkpoints/015000/pretrained_model",
+    "suite": "libero_10",
+    "tasks": "all",
+    "episodes": "0",
+    "flip": "rot180",
+    "nact": 8,
+    "max_steps": 520,
+    "warmup_open": 5,
+    "out": "/hy-tmp/eval_multi_ck15000/libero_10_all_tasks_ep0.json",
+    "jsonl": ""
+  },
+  "partial": false,
+  "summary": {
+    "total": 10,
+    "success": 4,
+    "suites": {
+      "libero_10": {
+        "total": 10,
+        "success": 4,
+        "tasks": {
+          "0": {
+            "total": 1,
+            "success": 0
+          },
+          "1": {
+            "total": 1,
+            "success": 1
+          },
+          "2": {
+            "total": 1,
+            "success": 1
+          },
+          "3": {
+            "total": 1,
+            "success": 0
+          },
+          "4": {
+            "total": 1,
+            "success": 0
+          },
+          "5": {
+            "total": 1,
+            "success": 1
+          },
+          "6": {
+            "total": 1,
+            "success": 0
+          },
+          "7": {
+            "total": 1,
+            "success": 0
+          },
+          "8": {
+            "total": 1,
+            "success": 0
+          },
+          "9": {
+            "total": 1,
+            "success": 1
+          }
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "suite": "libero_10",
+      "task": 0,
+      "episode": 0,
+      "instruction": "put both the alphabet soup and the tomato sauce in the basket",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 193.6
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 0,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "success": true,
+      "steps": 247,
+      "queries": 247,
+      "wall": 92.7
+    },
+    {
+      "suite": "libero_10",
+      "task": 2,
+      "episode": 0,
+      "instruction": "turn on the stove and put the moka pot on it",
+      "success": true,
+      "steps": 255,
+      "queries": 255,
+      "wall": 118.0
+    },
+    {
+      "suite": "libero_10",
+      "task": 3,
+      "episode": 0,
+      "instruction": "put the black bowl in the bottom drawer of the cabinet and close it",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 183.8
+    },
+    {
+      "suite": "libero_10",
+      "task": 4,
+      "episode": 0,
+      "instruction": "put the white mug on the left plate and put the yellow and white mug on the right plate",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 144.1
+    },
+    {
+      "suite": "libero_10",
+      "task": 5,
+      "episode": 0,
+      "instruction": "pick up the book and place it in the back compartment of the caddy",
+      "success": true,
+      "steps": 172,
+      "queries": 172,
+      "wall": 53.4
+    },
+    {
+      "suite": "libero_10",
+      "task": 6,
+      "episode": 0,
+      "instruction": "put the white mug on the plate and put the chocolate pudding to the right of the plate",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 150.0
+    },
+    {
+      "suite": "libero_10",
+      "task": 7,
+      "episode": 0,
+      "instruction": "put both the alphabet soup and the cream cheese box in the basket",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 169.0
+    },
+    {
+      "suite": "libero_10",
+      "task": 8,
+      "episode": 0,
+      "instruction": "put both moka pots on the stove",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 234.1
+    },
+    {
+      "suite": "libero_10",
+      "task": 9,
+      "episode": 0,
+      "instruction": "put the yellow and white mug in the microwave and close it",
+      "success": true,
+      "steps": 270,
+      "queries": 270,
+      "wall": 87.6
+    }
+  ]
+}

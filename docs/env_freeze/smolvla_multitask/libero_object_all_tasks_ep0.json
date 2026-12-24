@@ -1,0 +1,169 @@
+{
+  "config": {
+    "model": "/hy-tmp/smol_multi_ft2/checkpoints/015000/pretrained_model",
+    "suite": "libero_object",
+    "tasks": "all",
+    "episodes": "0",
+    "flip": "rot180",
+    "nact": 8,
+    "max_steps": 520,
+    "warmup_open": 5,
+    "out": "/hy-tmp/eval_multi_ck15000/libero_object_all_tasks_ep0.json",
+    "jsonl": ""
+  },
+  "partial": false,
+  "summary": {
+    "total": 10,
+    "success": 4,
+    "suites": {
+      "libero_object": {
+        "total": 10,
+        "success": 4,
+        "tasks": {
+          "0": {
+            "total": 1,
+            "success": 1
+          },
+          "1": {
+            "total": 1,
+            "success": 0
+          },
+          "2": {
+            "total": 1,
+            "success": 0
+          },
+          "3": {
+            "total": 1,
+            "success": 1
+          },
+          "4": {
+            "total": 1,
+            "success": 1
+          },
+          "5": {
+            "total": 1,
+            "success": 0
+          },
+          "6": {
+            "total": 1,
+            "success": 0
+          },
+          "7": {
+            "total": 1,
+            "success": 0
+          },
+          "8": {
+            "total": 1,
+            "success": 1
+          },
+          "9": {
+            "total": 1,
+            "success": 0
+          }
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "suite": "libero_object",
+      "task": 0,
+      "episode": 0,
+      "instruction": "Pick the alphabet soup and place it in the basket",
+      "success": true,
+      "steps": 225,
+      "queries": 225,
+      "wall": 79.8
+    },
+    {
+      "suite": "libero_object",
+      "task": 1,
+      "episode": 0,
+      "instruction": "Pick the cream cheese and place it in the basket",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 176.7
+    },
+    {
+      "suite": "libero_object",
+      "task": 2,
+      "episode": 0,
+      "instruction": "Pick the salad dressing and place it in the basket",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 176.8
+    },
+    {
+      "suite": "libero_object",
+      "task": 3,
+      "episode": 0,
+      "instruction": "Pick the bbq sauce and place it in the basket",
+      "success": true,
+      "steps": 137,
+      "queries": 137,
+      "wall": 47.6
+    },
+    {
+      "suite": "libero_object",
+      "task": 4,
+      "episode": 0,
+      "instruction": "Pick the ketchup and place it in the basket",
+      "success": true,
+      "steps": 470,
+      "queries": 470,
+      "wall": 153.7
+    },
+    {
+      "suite": "libero_object",
+      "task": 5,
+      "episode": 0,
+      "instruction": "Pick the tomato sauce and place it in the basket",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 179.4
+    },
+    {
+      "suite": "libero_object",
+      "task": 6,
+      "episode": 0,
+      "instruction": "Pick the butter and place it in the basket",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 177.4
+    },
+    {
+      "suite": "libero_object",
+      "task": 7,
+      "episode": 0,
+      "instruction": "Pick the milk and place it in the basket",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 177.9
+    },
+    {
+      "suite": "libero_object",
+      "task": 8,
+      "episode": 0,
+      "instruction": "Pick the chocolate pudding and place it in the basket",
+      "success": true,
+      "steps": 152,
+      "queries": 152,
+      "wall": 49.1
+    },
+    {
+      "suite": "libero_object",
+      "task": 9,
+      "episode": 0,
+      "instruction": "Pick the orange juice and place it in the basket",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 176.3
+    }
+  ]
+}

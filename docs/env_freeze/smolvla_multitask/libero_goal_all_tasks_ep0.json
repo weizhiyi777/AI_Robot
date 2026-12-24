@@ -1,0 +1,169 @@
+{
+  "config": {
+    "model": "/hy-tmp/smol_multi_ft2/checkpoints/015000/pretrained_model",
+    "suite": "libero_goal",
+    "tasks": "all",
+    "episodes": "0",
+    "flip": "rot180",
+    "nact": 8,
+    "max_steps": 520,
+    "warmup_open": 5,
+    "out": "/hy-tmp/eval_multi_ck15000/libero_goal_all_tasks_ep0.json",
+    "jsonl": ""
+  },
+  "partial": false,
+  "summary": {
+    "total": 10,
+    "success": 4,
+    "suites": {
+      "libero_goal": {
+        "total": 10,
+        "success": 4,
+        "tasks": {
+          "0": {
+            "total": 1,
+            "success": 0
+          },
+          "1": {
+            "total": 1,
+            "success": 0
+          },
+          "2": {
+            "total": 1,
+            "success": 0
+          },
+          "3": {
+            "total": 1,
+            "success": 0
+          },
+          "4": {
+            "total": 1,
+            "success": 0
+          },
+          "5": {
+            "total": 1,
+            "success": 1
+          },
+          "6": {
+            "total": 1,
+            "success": 1
+          },
+          "7": {
+            "total": 1,
+            "success": 1
+          },
+          "8": {
+            "total": 1,
+            "success": 1
+          },
+          "9": {
+            "total": 1,
+            "success": 0
+          }
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "suite": "libero_goal",
+      "task": 0,
+      "episode": 0,
+      "instruction": "Open the middle layer of the drawer",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 221.7
+    },
+    {
+      "suite": "libero_goal",
+      "task": 1,
+      "episode": 0,
+      "instruction": "Put the bowl on the stove",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 222.9
+    },
+    {
+      "suite": "libero_goal",
+      "task": 2,
+      "episode": 0,
+      "instruction": "Put the wine bottle on the top of the drawer",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 221.9
+    },
+    {
+      "suite": "libero_goal",
+      "task": 3,
+      "episode": 0,
+      "instruction": "Open the top layer of the drawer and put the bowl inside",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 234.8
+    },
+    {
+      "suite": "libero_goal",
+      "task": 4,
+      "episode": 0,
+      "instruction": "Put the bowl on the top of the drawer",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 229.0
+    },
+    {
+      "suite": "libero_goal",
+      "task": 5,
+      "episode": 0,
+      "instruction": "Push the plate to the front of the stove",
+      "success": true,
+      "steps": 144,
+      "queries": 144,
+      "wall": 58.8
+    },
+    {
+      "suite": "libero_goal",
+      "task": 6,
+      "episode": 0,
+      "instruction": "Put the cream cheese on the bowl",
+      "success": true,
+      "steps": 90,
+      "queries": 90,
+      "wall": 40.3
+    },
+    {
+      "suite": "libero_goal",
+      "task": 7,
+      "episode": 0,
+      "instruction": "Turn on the stove",
+      "success": true,
+      "steps": 82,
+      "queries": 82,
+      "wall": 35.9
+    },
+    {
+      "suite": "libero_goal",
+      "task": 8,
+      "episode": 0,
+      "instruction": "Put the bowl on the plate",
+      "success": true,
+      "steps": 96,
+      "queries": 96,
+      "wall": 41.9
+    },
+    {
+      "suite": "libero_goal",
+      "task": 9,
+      "episode": 0,
+      "instruction": "Put the wine bottle on the rack",
+      "success": false,
+      "steps": 520,
+      "queries": 520,
+      "wall": 222.1
+    }
+  ]
+}

@@ -179,6 +179,12 @@ SMOL_WARMUP_OPEN=5 HF_HUB_OFFLINE=1 PYTHONPATH=src .venv-smol/bin/python -u \
     - `libero_spatial task0 ep0` 失败 520 步：**105.4s**（旧同步 250.0s）≈ **2.4×**；`infer=63.26s, pre=19.04s, env=22.76s`。
     - 模型加载 30s/进程不变（批量评测按进程摊销）；结果 JSON 见 `docs/env_freeze/smolvla_eval_opt/`。
   - 注意：SmolVLA flow-matching 每次采样有随机性，因此同一 episode 两次运行的步数/动作不完全逐位相同（252 vs 253 步），等价性用固定种子验证。
-- [ ] **多 worker / 多环境并行**：优化后单进程 GPU 推理占比已到 ~60%，CPU 渲染/环境 ~35%；用 2 个 worker 重叠 CPU/GPU 理论上限约 1.5–1.6×；进一步可做多环境 batch 推理（收益更高但实现更复杂）。
+- [x] **多 worker 并行（2-worker 已试跑）**：新增 `scripts/smolvla_libero_parallel_eval.py`，按任务静态 round-robin 分片启动多个 worker 子进程，每个 worker 独立加载 SmolVLA 并写自己的 JSONL/JSON，结束后合并 summary。
+  - 小试（`libero_spatial` task0,2，均失败 520 步）：2 个 worker 同时跑，每集 episode wall 108.3s / 105.1s（与单 worker 的 105.4s 接近，说明两进程可重叠执行），wrapper 总墙钟 164.7s（含两个模型各 ~30s 加载和启动）；相比单进程串行估算 ~260s 约 **1.6×**。
+  - 全 suite 试跑（`libero_spatial` 全 10 任务 ep0）：2 worker 总墙钟 **632.8s（10.5 分钟）**；旧同步基线 2259s（37.6 分钟）→ **3.57×**；相比优化后单 worker 估算 ~980s（16.4 分钟）→ **1.55×**。成功数 **2/10**（与旧基线同数，但具体 task 因 flow-matching 采样随机性发生翻转：本次 task0/task8 成功，旧基线 task1/task8 成功）。
+  - 观察：静态分片不均（worker0 482.5s 含 2 个成功，worker1 632.8s 全失败）；可进一步做动态任务队列/按耗时均衡，减少尾部等待。
+  - 显存：每个 worker 约 1.7GB，2 worker 约 3.4GB/12GB，安全；结果 JSON 见 `docs/env_freeze/smolvla_eval_opt/par2_spatial_*.json`。
+- [ ] 进一步优化（可选）：3+ worker、多环境 batch 推理、动态任务分配。
+- [ ] 评测脚本加 resume/分片，支持中断后继续与按任务并行。
 - [ ] 评测脚本加 resume/分片，支持中断后继续与按任务并行。
 - [ ] 优化版用于后续原子子任务评测 / DeepSeek+SmolVLA A-B-C 对照时，记录 wall time 与 GPU 利用率对比。

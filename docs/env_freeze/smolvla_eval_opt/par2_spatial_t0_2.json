@@ -1,0 +1,89 @@
+{
+  "config": {
+    "model": "/hy-tmp/smol_multi_ft2/checkpoints/015000/pretrained_model",
+    "suite": "libero_spatial",
+    "tasks": "0,2",
+    "episodes": "0",
+    "flip": "rot180",
+    "nact": 8,
+    "max_steps": 520,
+    "warmup_open": 5,
+    "exec_mode": "chunk",
+    "workers": 2,
+    "out": "/hy-tmp/eval_opt_bench/par2_spatial_t0_2.json",
+    "log_dir": "/hy-tmp/logs/parallel_eval",
+    "workers_effective": 2
+  },
+  "partial": false,
+  "workers": [
+    {
+      "worker": 0,
+      "rc": 0,
+      "out": "/hy-tmp/eval_opt_bench/par2_spatial_t0_2.worker0.json",
+      "log": "/hy-tmp/logs/parallel_eval/par2_spatial_t0_2.worker0.log"
+    },
+    {
+      "worker": 1,
+      "rc": 0,
+      "out": "/hy-tmp/eval_opt_bench/par2_spatial_t0_2.worker1.json",
+      "log": "/hy-tmp/logs/parallel_eval/par2_spatial_t0_2.worker1.log"
+    }
+  ],
+  "wall_total": 164.7,
+  "summary": {
+    "total": 2,
+    "success": 0,
+    "suites": {
+      "libero_spatial": {
+        "total": 2,
+        "success": 0,
+        "tasks": {
+          "0": {
+            "total": 1,
+            "success": 0
+          },
+          "2": {
+            "total": 1,
+            "success": 0
+          }
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "suite": "libero_spatial",
+      "task": 0,
+      "episode": 0,
+      "instruction": "Pick the akita black bowl between the plate and the ramekin and place it on the plate",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 108.3,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 20.14,
+        "infer": 66.27,
+        "post": 0.13,
+        "env": 21.77
+      }
+    },
+    {
+      "suite": "libero_spatial",
+      "task": 2,
+      "episode": 0,
+      "instruction": "Pick the akita black bowl from table center and place it on the plate",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 105.1,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 19.75,
+        "infer": 63.6,
+        "post": 0.12,
+        "env": 21.66
+      }
+    }
+  ]
+}

@@ -1,0 +1,257 @@
+{
+  "config": {
+    "model": "/hy-tmp/smol_multi_ft2/checkpoints/015000/pretrained_model",
+    "suite": "libero_spatial",
+    "tasks": "all",
+    "episodes": "0",
+    "flip": "rot180",
+    "nact": 8,
+    "max_steps": 520,
+    "warmup_open": 5,
+    "exec_mode": "chunk",
+    "workers": 2,
+    "out": "/hy-tmp/eval_opt_bench/par2_spatial_all.json",
+    "log_dir": "/hy-tmp/logs/parallel_eval",
+    "workers_effective": 2
+  },
+  "partial": false,
+  "workers": [
+    {
+      "worker": 0,
+      "rc": 0,
+      "out": "/hy-tmp/eval_opt_bench/par2_spatial_all.worker0.json",
+      "log": "/hy-tmp/logs/parallel_eval/par2_spatial_all.worker0.log"
+    },
+    {
+      "worker": 1,
+      "rc": 0,
+      "out": "/hy-tmp/eval_opt_bench/par2_spatial_all.worker1.json",
+      "log": "/hy-tmp/logs/parallel_eval/par2_spatial_all.worker1.log"
+    }
+  ],
+  "wall_total": 632.8,
+  "summary": {
+    "total": 10,
+    "success": 2,
+    "suites": {
+      "libero_spatial": {
+        "total": 10,
+        "success": 2,
+        "tasks": {
+          "0": {
+            "total": 1,
+            "success": 1
+          },
+          "1": {
+            "total": 1,
+            "success": 0
+          },
+          "2": {
+            "total": 1,
+            "success": 0
+          },
+          "3": {
+            "total": 1,
+            "success": 0
+          },
+          "4": {
+            "total": 1,
+            "success": 0
+          },
+          "5": {
+            "total": 1,
+            "success": 0
+          },
+          "6": {
+            "total": 1,
+            "success": 0
+          },
+          "7": {
+            "total": 1,
+            "success": 0
+          },
+          "8": {
+            "total": 1,
+            "success": 1
+          },
+          "9": {
+            "total": 1,
+            "success": 0
+          }
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "suite": "libero_spatial",
+      "task": 0,
+      "episode": 0,
+      "instruction": "Pick the akita black bowl between the plate and the ramekin and place it on the plate",
+      "success": true,
+      "steps": 92,
+      "queries": 12,
+      "wall": 22.4,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 4.05,
+        "infer": 14.23,
+        "post": 0.02,
+        "env": 4.04
+      }
+    },
+    {
+      "suite": "libero_spatial",
+      "task": 1,
+      "episode": 0,
+      "instruction": "Pick the akita black bowl next to the ramekin and place it on the plate",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 108.9,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 20.19,
+        "infer": 65.99,
+        "post": 0.14,
+        "env": 22.52
+      }
+    },
+    {
+      "suite": "libero_spatial",
+      "task": 2,
+      "episode": 0,
+      "instruction": "Pick the akita black bowl from table center and place it on the plate",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 110.8,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 19.83,
+        "infer": 68.65,
+        "post": 0.13,
+        "env": 22.15
+      }
+    },
+    {
+      "suite": "libero_spatial",
+      "task": 3,
+      "episode": 0,
+      "instruction": "Pick the akita black bowl on the cookies box and place it on the plate",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 106.1,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 19.29,
+        "infer": 62.5,
+        "post": 0.13,
+        "env": 23.91
+      }
+    },
+    {
+      "suite": "libero_spatial",
+      "task": 4,
+      "episode": 0,
+      "instruction": "Pick the akita black bowl in the top layer of the wooden cabinet and place it on the plate",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 119.3,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 19.82,
+        "infer": 71.33,
+        "post": 0.14,
+        "env": 27.58
+      }
+    },
+    {
+      "suite": "libero_spatial",
+      "task": 5,
+      "episode": 0,
+      "instruction": "Pick the akita black bowl on the ramekin and place it on the plate",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 112.2,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 22.61,
+        "infer": 64.6,
+        "post": 0.14,
+        "env": 24.51
+      }
+    },
+    {
+      "suite": "libero_spatial",
+      "task": 6,
+      "episode": 0,
+      "instruction": "Pick the akita black bowl next to the cookies box and place it on the plate",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 112.9,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 20.06,
+        "infer": 69.14,
+        "post": 0.14,
+        "env": 23.58
+      }
+    },
+    {
+      "suite": "libero_spatial",
+      "task": 7,
+      "episode": 0,
+      "instruction": "Pick the akita black bowl on the stove and place it on the plate",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 106.3,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 19.84,
+        "infer": 62.91,
+        "post": 0.14,
+        "env": 23.01
+      }
+    },
+    {
+      "suite": "libero_spatial",
+      "task": 8,
+      "episode": 0,
+      "instruction": "Pick the akita black bowl next to the plate and place it on the plate",
+      "success": true,
+      "steps": 106,
+      "queries": 14,
+      "wall": 23.7,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 4.41,
+        "infer": 14.56,
+        "post": 0.03,
+        "env": 4.67
+      }
+    },
+    {
+      "suite": "libero_spatial",
+      "task": 9,
+      "episode": 0,
+      "instruction": "Pick the akita black bowl on the wooden cabinet and place it on the plate",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 109.3,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 19.27,
+        "infer": 66.35,
+        "post": 0.15,
+        "env": 23.13
+      }
+    }
+  ]
+}

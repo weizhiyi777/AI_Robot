@@ -24,7 +24,25 @@
 - 状态：`/hy-tmp/logs/smol_atomic_ft1.status`（结束写入 `END ... rc=...`）
 - PID 文件：`/hy-tmp/logs/smol_atomic_ft1.pid`
 
-启动后观测：约 1.50 s/step，GPU 100% / 约 7.1GB，预计 ~2h05m（约 22:58 完成）；lerobot 因 steps=5000 < scheduler num_decay_steps=30000 自动将 warmup 1000→166。step 100 时 loss=0.093、lr=3.1e-05、epoch 0.06（约 3 epoch 总量）。
+启动后观测：约 1.50 s/step，GPU 100% / 约 7.1GB；lerobot 因 steps=5000 < scheduler num_decay_steps=30000 自动将 warmup 1000→166。step 100 时 loss=0.093、lr=3.1e-05、epoch 0.06（约 3 epoch 总量）。
+
+## 训练结果（已完成）
+
+- 结束时间：2026-12-24 23:10:05，`rc=0`
+- 总耗时：2:15:26（约 1.63 s/step 含保存等开销，瞬时约 1.48–1.50 s/step）
+- 最终 step 5000：`loss=0.021`，`grdn=0.182`，`lr=2.5e-06`，`epoch=3.07`，共 80K samples
+- Loss 轨迹：step100 0.093 → step2K ~0.032 → step3K ~0.022 → step4K ~0.020–0.022 → step5K 0.021（末段基本收敛）
+- Checkpoint：`/hy-tmp/smol_atomic_ft1/checkpoints/{002500,005000}`，`last -> 005000`，总计 3.6G
+- 训练后 GPU 已释放；`/hy-tmp` 约剩 21G
+
+## 验证进行中
+
+- 完整任务保持性（`libero_10 task1` ep0–9，`smol_atomic_ft1/005000`）已启动：
+  - 脚本：`/hy-tmp/run_eval_atomic_ck5000.sh`
+  - 输出：`/hy-tmp/eval_atomic_ck5000/full_task1_ep0_9.json`
+  - 日志：`/hy-tmp/logs/eval_atomic_ck5000_fullt1.log`
+  - 状态：`/hy-tmp/logs/eval_atomic_ck5000_fullt1.status`
+  - 对照：`smol_min_ft5/015000` 为 7/10
 
 ## 后续验证计划
 

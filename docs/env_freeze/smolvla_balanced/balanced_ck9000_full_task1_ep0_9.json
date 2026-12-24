@@ -1,0 +1,198 @@
+{
+  "config": {
+    "label": "balanced_ck9000",
+    "merged_from": [
+      "/hy-tmp/eval_balanced_ck9000/full_task1_ep0_4.json",
+      "/hy-tmp/eval_balanced_ck9000/full_task1_ep5_9.json"
+    ]
+  },
+  "partial": false,
+  "summary": {
+    "total": 10,
+    "success": 4,
+    "suites": {
+      "libero_10": {
+        "total": 10,
+        "success": 4,
+        "tasks": {
+          "1": {
+            "total": 10,
+            "success": 4
+          }
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 0,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 91.7,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 13.39,
+        "infer": 59.87,
+        "post": 0.14,
+        "env": 18.28
+      }
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 1,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 89.9,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 12.89,
+        "infer": 58.07,
+        "post": 0.11,
+        "env": 18.73
+      }
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 2,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 90.8,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 13.41,
+        "infer": 59.19,
+        "post": 0.12,
+        "env": 18.01
+      }
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 3,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "success": true,
+      "steps": 248,
+      "queries": 31,
+      "wall": 42.8,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 6.34,
+        "infer": 27.77,
+        "post": 0.06,
+        "env": 8.64
+      }
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 4,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "success": true,
+      "steps": 249,
+      "queries": 32,
+      "wall": 45.4,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 6.77,
+        "infer": 29.62,
+        "post": 0.06,
+        "env": 8.92
+      }
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 5,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "success": true,
+      "steps": 287,
+      "queries": 36,
+      "wall": 51.5,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 7.44,
+        "infer": 34.06,
+        "post": 0.06,
+        "env": 9.94
+      }
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 6,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 86.1,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 12.74,
+        "infer": 56.45,
+        "post": 0.1,
+        "env": 16.81
+      }
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 7,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "success": true,
+      "steps": 313,
+      "queries": 40,
+      "wall": 54.8,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 8.15,
+        "infer": 35.74,
+        "post": 0.06,
+        "env": 10.82
+      }
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 8,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 91.1,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 12.69,
+        "infer": 60.55,
+        "post": 0.14,
+        "env": 17.71
+      }
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 9,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 88.4,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 13.36,
+        "infer": 57.37,
+        "post": 0.13,
+        "env": 17.54
+      }
+    }
+  ]
+}

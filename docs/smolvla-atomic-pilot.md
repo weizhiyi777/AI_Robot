@@ -96,3 +96,33 @@
 2. 先复现纯 SmolVLA 原子/完整任务评测链路，再跑 DeepSeek+SmolVLA A/B/C 分层对照（A：DeepSeek 规划 + SmolVLA 完整指令；B：DeepSeek 拆原子指令 + SmolVLA 原子执行）；
 3. 若使用 B 路线，可把完整任务保持性下降视为可接受（DeepSeek 负责分解/纠错），或后续提高完整任务回放比例再微调；
 4. 把原子数据集与 checkpoint 上传 Aliyun 备份。
+
+## 平衡回放实验（full_replays=3, 13500 steps, 2026-12-25）
+
+目标：在原子 pilot（5000 steps 时原子 20/20、完整任务 4/10）基础上，提高完整任务回放比例，恢复到单任务基线的完整任务保持性。
+
+### 数据集与训练
+
+- 新数据集：`/hy-tmp/data/HuggingFaceVLA/smol-libero-atomic-balanced`
+  - `full_replays=3`：完整任务 episodes 重复 3×（50 → 150 eps，39,063 帧）
+  - 原子段 episodes 保持 1×（200 eps，13,021 帧）
+  - 合计 **350 episodes / 52,084 frames**；完整任务占帧数 **75%**，原子段 25%
+  - 构建耗时约 17 秒；占用 6.7G
+- 训练：从单任务最佳 `smol_min_ft5/015000` 继续，13,500 steps、batch 16、num_workers 4、seed 7、save_freq 4500
+  - START 2026-12-25 00:31:14，END 06:07:31，**5h36m17s**，rc=0
+  - 1.48–1.50 s/step；最终 log：`step:14K smpl:216K ep:1K epch:4.15 loss:0.016 grdn:0.182 lr:2.5e-06`
+  - 产出 `/hy-tmp/smol_atomic_balanced_ft1/checkpoints/{004500,009000,013500}`，`last -> 013500`
+  - 训练全程 GPU 稳定 ~7.1GB / 96%，`/hy-tmp` 剩 38G
+
+### 评测结果（ck13500）
+
+| 评测 | 结果 | 成功明细 |
+|---|---:|---|
+| 完整任务 `libero_10 task1` ep0–9 | **4/10** | ep2,3,4,7 成功（238–372 steps） |
+| 原子任务 4 项 × 5 源轨迹 | **20/20** | 各任务 5/5；pick 69–72/50–61，place 45–58/24–32 steps |
+
+- 完整任务保持性**没有恢复到基线水平**（与 atom pilot ck5000 的 4/10 相同；中间 ck9000 也为 **4/10**：ep3,4,5,7 成功）。
+- 作为对照，单任务基线 `smol_min_ft5/015000` 复测 ep0–9 为 **6/10**（ep0–5 成功；原记录 7/10），说明单次 SmolVLA flow-matching 评测存在约 ±1 episode 的随机波动，但平衡回放后的 4/10 仍低于基线的 6–7/10。
+- 原子能力保持稳定：**20/20**（ck13500）；中间 ck9000 原子评测为 **19/20**（仅 ep5 pick cream cheese 超时未达标，其余全成功），说明原子能力在训练中段已基本饱和。
+- 结论：即使把完整任务帧占比提高到 75%、完整任务累计看到约 12 个原始 epoch，联合训练仍出现约 2/10 的完整任务下降；说明下降不只是“回放帧数不足”，还与多任务指令/动作分布干扰或优化路径有关。原子指令执行本身非常稳固。
+- 结果归档：`docs/env_freeze/smolvla_balanced/`（ck13500 full/atomic、ck9000 full/atomic、base 复测）。

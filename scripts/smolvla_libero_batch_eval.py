@@ -82,27 +82,64 @@ def parse_int_spec(spec: str, total: int) -> list[int]:
     return out
 
 
-def eval_one(policy, pre, post, b, flip, max_steps, warmup_open):
+def eval_one(policy, pre, post, b, flip, max_steps, warmup_open, exec_mode="chunk", nact=8):
+    """Run one episode.
+
+    chunk mode: only render + preprocess at replan boundaries (every nact steps),
+    then execute the predicted action chunk without redundant CPU render/preprocess.
+    select mode: legacy loop calling policy.select_action every environment step
+    (kept for protocol equivalence checks).
+    """
     for _ in range(warmup_open):
         b.step(np.array([0, 0, 0, 0, 0, 0, -1.0], dtype=float))
     policy.reset()
     t0 = time.time()
     succ = False
     step = 0
-    queries = 0
+    infer_calls = 0
+    timing = {"pre": 0.0, "infer": 0.0, "post": 0.0, "env": 0.0}
     while step < max_steps:
-        batch = pre(make_raw(b, flip))
+        t_pre = time.time()
+        raw = make_raw(b, flip)
+        batch = pre(raw)
+        timing["pre"] += time.time() - t_pre
+        t_inf = time.time()
         with torch.inference_mode():
-            act = policy.select_action(batch)
-        queries += 1
-        a = post(act).detach().cpu().numpy().reshape(-1)
-        b.step(a)
-        step += 1
-        if b.check_success():
-            succ = True
+            if exec_mode == "chunk":
+                chunk = policy.predict_action_chunk(batch)[0, :nact]
+            else:
+                act = policy.select_action(batch)
+        timing["infer"] += time.time() - t_inf
+        infer_calls += 1
+        if exec_mode == "chunk":
+            for j in range(chunk.shape[0]):
+                if step >= max_steps:
+                    break
+                tp = time.time()
+                a = post(chunk[j:j+1]).detach().cpu().numpy().reshape(-1)
+                timing["post"] += time.time() - tp
+                te = time.time()
+                b.step(a)
+                timing["env"] += time.time() - te
+                step += 1
+                if b.check_success():
+                    succ = True
+                    break
+        else:
+            tp = time.time()
+            a = post(act).detach().cpu().numpy().reshape(-1)
+            timing["post"] += time.time() - tp
+            te = time.time()
+            b.step(a)
+            timing["env"] += time.time() - te
+            step += 1
+            if b.check_success():
+                succ = True
+        if succ:
             break
     wall = round(time.time() - t0, 1)
-    return succ, step, queries, wall
+    timing = {k: round(v, 2) for k, v in timing.items()}
+    return succ, step, infer_calls, wall, timing
 
 
 def main():
@@ -115,6 +152,8 @@ def main():
     ap.add_argument("--nact", type=int, default=8)
     ap.add_argument("--max-steps", type=int, default=520)
     ap.add_argument("--warmup-open", type=int, default=5)
+    ap.add_argument("--exec-mode", default="chunk", choices=["chunk", "select"],
+                    help="chunk: skip render/preprocess during cached action execution; select: legacy select_action loop")
     ap.add_argument("--out", required=True, help="summary JSON path")
     ap.add_argument("--jsonl", default="", help="incremental per-episode JSONL path (default: out + .jsonl)")
     args = ap.parse_args()
@@ -174,22 +213,25 @@ def main():
             try:
                 b.reset(ep)
                 instr = b.instruction
-                succ, step, queries, wall = eval_one(policy, pre, post, b, args.flip, args.max_steps, args.warmup_open)
+                succ, step, queries, wall, timing = eval_one(
+                    policy, pre, post, b, args.flip, args.max_steps, args.warmup_open,
+                    exec_mode=args.exec_mode, nact=args.nact)
                 err = None
             except Exception as e:  # noqa: BLE001
                 import traceback
                 traceback.print_exc()
                 instr = getattr(b, "instruction", "")
-                succ, step, queries, wall, err = False, 0, 0, 0.0, str(e)
+                succ, step, queries, wall, timing, err = False, 0, 0, 0.0, {}, str(e)
             r = {"suite": args.suite, "task": task, "episode": ep, "instruction": instr,
-                 "success": bool(succ), "steps": step, "queries": queries, "wall": wall}
+                 "success": bool(succ), "steps": step, "queries": queries, "wall": wall,
+                 "exec_mode": args.exec_mode, "timing": timing}
             if err:
                 r["error"] = err
             results.append(r)
             with jsonl_path.open("a") as f:
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")
             save_summary()
-            print(f"[result] suite={args.suite} task={task} ep={ep} success={int(succ)} steps={step} q={queries} wall={wall:.1f}s instr={instr!r}", flush=True)
+            print(f"[result] suite={args.suite} task={task} ep={ep} success={int(succ)} steps={step} q={queries} wall={wall:.1f}s timing={timing} instr={instr!r}", flush=True)
         if b is not None:
             b.close()
 

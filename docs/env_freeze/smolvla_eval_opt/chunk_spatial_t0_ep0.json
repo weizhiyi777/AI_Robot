@@ -1,0 +1,51 @@
+{
+  "config": {
+    "model": "/hy-tmp/smol_multi_ft2/checkpoints/015000/pretrained_model",
+    "suite": "libero_spatial",
+    "tasks": "0",
+    "episodes": "0",
+    "flip": "rot180",
+    "nact": 8,
+    "max_steps": 520,
+    "warmup_open": 5,
+    "exec_mode": "chunk",
+    "out": "/hy-tmp/eval_opt_bench/chunk_spatial_t0_ep0.json",
+    "jsonl": ""
+  },
+  "partial": false,
+  "summary": {
+    "total": 1,
+    "success": 0,
+    "suites": {
+      "libero_spatial": {
+        "total": 1,
+        "success": 0,
+        "tasks": {
+          "0": {
+            "total": 1,
+            "success": 0
+          }
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "suite": "libero_spatial",
+      "task": 0,
+      "episode": 0,
+      "instruction": "Pick the akita black bowl between the plate and the ramekin and place it on the plate",
+      "success": false,
+      "steps": 520,
+      "queries": 65,
+      "wall": 105.4,
+      "exec_mode": "chunk",
+      "timing": {
+        "pre": 19.04,
+        "infer": 63.26,
+        "post": 0.12,
+        "env": 22.76
+      }
+    }
+  ]
+}

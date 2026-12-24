@@ -153,7 +153,7 @@ SMOL_WARMUP_OPEN=5 HF_HUB_OFFLINE=1 PYTHONPATH=src .venv-smol/bin/python -u \
 
 ## 8. TODO：SmolVLA 评测 CPU/GPU 异步与吞吐优化（暂缓）
 
-状态：**TODO，后续再改**（2026-12-24 记录；当前 stage2 多任务基线仍使用同步版本，保持协议一致）。
+状态：**部分完成**（2026-12-24 记录；后续再改）。第一项 action chunk 循环优化已实现并验证（见下），多任务基线 stage2 结果使用旧 `select` 同步模式采集。
 
 ### 现象
 
@@ -169,7 +169,16 @@ SMOL_WARMUP_OPEN=5 HF_HUB_OFFLINE=1 PYTHONPATH=src .venv-smol/bin/python -u \
 
 ### 建议优化项
 
-- [ ] **Action chunk 级循环**：队列空时才 render + preprocess + `predict_action_chunk()`，随后执行 nact 步不再调 `make_raw()` / `pre()`；先验证与原 `select_action` 动作序列一致。
-- [ ] **多 worker / 多环境并行**：当前单进程 ~2.5/80 核、显存 1.7/12GB；可并行 3–4 个 worker（或集中 batch 推理服务），重叠 CPU 渲染与 GPU 推理。
+- [x] **Action chunk 级循环（已完成）**：`scripts/smolvla_libero_batch_eval.py` 增加 `--exec-mode chunk`（新默认）：
+  - 仅在 action 队列空时 render + `pre()` + `policy.predict_action_chunk()`；
+  - 随后执行 `nact` 步缓存动作时不再调用 `make_raw()` / `pre()`；
+  - 保留 `--exec-mode select` 旧同步循环用于对照；
+  - **等价性验证**：同一观测、同一随机种子下，`select_action` 队列的 8 个归一化动作与 `predict_action_chunk()[:8]` 逐动作 max diff = **0.0**，postprocess 后 max diff = **0.0**。
+  - **实测加速**（ck15000）：
+    - `libero_10 task1 ep0` 成功：252 步 **44.4s**（旧同步 253 步 ~97.5s）≈ **2.2×**；耗时分解 `infer=28.64s, pre=6.76s, env=8.91s, post=0.05s`，GPU 推理已成为主要部分（~65%）。
+    - `libero_spatial task0 ep0` 失败 520 步：**105.4s**（旧同步 250.0s）≈ **2.4×**；`infer=63.26s, pre=19.04s, env=22.76s`。
+    - 模型加载 30s/进程不变（批量评测按进程摊销）；结果 JSON 见 `docs/env_freeze/smolvla_eval_opt/`。
+  - 注意：SmolVLA flow-matching 每次采样有随机性，因此同一 episode 两次运行的步数/动作不完全逐位相同（252 vs 253 步），等价性用固定种子验证。
+- [ ] **多 worker / 多环境并行**：优化后单进程 GPU 推理占比已到 ~60%，CPU 渲染/环境 ~35%；用 2 个 worker 重叠 CPU/GPU 理论上限约 1.5–1.6×；进一步可做多环境 batch 推理（收益更高但实现更复杂）。
 - [ ] 评测脚本加 resume/分片，支持中断后继续与按任务并行。
 - [ ] 优化版用于后续原子子任务评测 / DeepSeek+SmolVLA A-B-C 对照时，记录 wall time 与 GPU 利用率对比。

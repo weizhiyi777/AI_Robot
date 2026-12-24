@@ -7,7 +7,8 @@
 - **纯 SmolVLA**（无 DeepSeek、无工具层、无视觉伺服、无额外重试）
 - 输入：`rot180` 的 front/wrist 256×256 图像 + 8 维 state + 完整任务指令
 - `flip=rot180`，`SMOL_WARMUP_OPEN=5`，`nact=8`，`max_steps=520`，控制频率 20Hz
-- 批量脚本：`scripts/smolvla_libero_batch_eval.py`（单进程同步，单次加载模型，任务内复用 env 并 `reset`）
+- 批量脚本：`scripts/smolvla_libero_batch_eval.py`（单进程，单次加载模型，任务内复用 env 并 `reset`）
+- 注：本次基线结果（2026-12-24）采集时使用旧的 `--exec-mode select` 同步循环；之后脚本默认已切到 `--exec-mode chunk`（动作等价性已验证，单集评测提速约 2.2–2.4×，见 `docs/smolvla-minimal.md` 第 8 节）
 - 增量结果：`/hy-tmp/eval_multi_ck15000/*.jsonl`（已归档 `docs/env_freeze/smolvla_multitask/`）
 
 ## 结果汇总

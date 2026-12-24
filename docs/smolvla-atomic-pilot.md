@@ -35,14 +35,19 @@
 - Checkpoint：`/hy-tmp/smol_atomic_ft1/checkpoints/{002500,005000}`，`last -> 005000`，总计 3.6G
 - 训练后 GPU 已释放；`/hy-tmp` 约剩 21G
 
-## 验证进行中
+## 完整任务保持性验证结果（已完成）
 
-- 完整任务保持性（`libero_10 task1` ep0–9，`smol_atomic_ft1/005000`）已启动：
-  - 脚本：`/hy-tmp/run_eval_atomic_ck5000.sh`
-  - 输出：`/hy-tmp/eval_atomic_ck5000/full_task1_ep0_9.json`
-  - 日志：`/hy-tmp/logs/eval_atomic_ck5000_fullt1.log`
-  - 状态：`/hy-tmp/logs/eval_atomic_ck5000_fullt1.status`
-  - 对照：`smol_min_ft5/015000` 为 7/10
+- 模型：`smol_atomic_ft1/checkpoints/005000/pretrained_model`
+- 任务：`libero_10 task1` ep0–9，优化后的 `chunk` 模式
+- 结果：**4/10**（ep3/4/5/7 成功，success 步数 241–264；ep0/1/2/6/8/9 失败跑满 520 步）
+- 对照：
+  - 单任务初始 checkpoint `smol_min_ft5/015000`：**7/10**
+  - 多任务基线 `smol_multi_ft2/015000`：**3/10**（同任务其他评测集总 14/40）
+- 结论：混合原子数据训练后仍保留部分完整任务能力（略高于多任务基线），但相比单任务 7/10 有明显遗忘（降到 4/10）；符合完整任务数据只占 20%、完整任务实际训练不足约 1 epoch 的预期。原子指令执行能力需单独评测确认。
+- 评测脚本：`/hy-tmp/run_eval_atomic_ck5000.sh`
+- 输出：`/hy-tmp/eval_atomic_ck5000/full_task1_ep0_9.json`（已归档 `docs/env_freeze/smolvla_atomic/`）
+- 日志：`/hy-tmp/logs/eval_atomic_ck5000_fullt1.log`
+- 状态：`/hy-tmp/logs/eval_atomic_ck5000_fullt1.status`（2026-12-24 23:38:21 rc=0）
 
 ## 后续验证计划
 

@@ -1,0 +1,185 @@
+selected source episodes: 503 across tasks [7, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
+  source task 7: 49 eps | put both the cream cheese box and the butter in the basket
+  source task 20: 45 eps | pick up the orange juice and place it in the basket
+  source task 21: 45 eps | pick up the ketchup and place it in the basket
+  source task 22: 45 eps | pick up the cream cheese and place it in the basket
+  source task 23: 46 eps | pick up the bbq sauce and place it in the basket
+  source task 24: 44 eps | pick up the alphabet soup and place it in the basket
+  source task 25: 45 eps | pick up the milk and place it in the basket
+  source task 26: 47 eps | pick up the salad dressing and place it in the basket
+  source task 27: 45 eps | pick up the butter and place it in the basket
+  source task 28: 42 eps | pick up the tomato sauce and place it in the basket
+  source task 29: 50 eps | pick up the chocolate pudding and place it in the basket
+plan: source_eps=499 output_eps=1145 frames=91583 rejected=4
+  task 0 eps=  49 frames= 12702 len 234-322 | put both the cream cheese box and the butter in the basket
+  task 1 eps=  94 frames=  8020 len 71-121 | pick up the cream cheese box
+  task 2 eps=  94 frames=  5351 len 40-105 | place the cream cheese box in the basket
+  task 3 eps=  94 frames=  7430 len 63-132 | pick up the butter
+  task 4 eps=  94 frames=  5381 len 29-95 | place the butter in the basket
+  task 5 eps=  43 frames=  3438 len 65-145 | pick up the orange juice
+  task 6 eps=  43 frames=  2431 len 40-83 | place the orange juice in the basket
+  task 7 eps=  45 frames=  3783 len 70-152 | pick up the ketchup
+  task 8 eps=  45 frames=  3136 len 58-106 | place the ketchup in the basket
+  task 9 eps=  44 frames=  3986 len 71-126 | pick up the bbq sauce
+  task10 eps=  44 frames=  2354 len 44-76 | place the bbq sauce in the basket
+  task11 eps=  44 frames=  3731 len 72-125 | pick up the alphabet soup
+  task12 eps=  44 frames=  3136 len 55-96 | place the alphabet soup in the basket
+  task13 eps=  45 frames=  3530 len 70-122 | pick up the milk
+  task14 eps=  45 frames=  2913 len 53-94 | place the milk in the basket
+  task15 eps=  47 frames=  3712 len 66-123 | pick up the salad dressing
+  task16 eps=  47 frames=  2488 len 40-99 | place the salad dressing in the basket
+  task17 eps=  42 frames=  3912 len 79-128 | pick up the tomato sauce
+  task18 eps=  42 frames=  2185 len 39-73 | place the tomato sauce in the basket
+  task19 eps=  50 frames=  4201 len 72-150 | pick up the chocolate pudding
+  task20 eps=  50 frames=  3763 len 67-84 | place the chocolate pudding in the basket
+rejected: 4; first 5: [{'src_episode': 866, 'src_task_id': 20, 'src_task_name': 'pick up the orange juice and place it in the basket', 'length': 254, 'dataset_from_index': 162137, 'dataset_to_index': 162391, 'file_path': '/hy-tmp/data/HuggingFaceVLA/libero/data/chunk-000/file-224.parquet', 'reason': 'task20 expected 1 main grasp, got [(45, 111), (205, 234)]'}, {'src_episode': 1005, 'src_task_id': 23, 'src_task_name': 'pick up the bbq sauce and place it in the basket', 'length': 162, 'dataset_from_index': 182724, 'dataset_to_index': 182886, 'file_path': '/hy-tmp/data/HuggingFaceVLA/libero/data/chunk-000/file-253.parquet', 'reason': 'task23 expected 1 main grasp, got [(43, 69), (87, 146)]'}, {'src_episode': 1121, 'src_task_id': 20, 'src_task_name': 'pick up the orange juice and place it in the basket', 'length': 168, 'dataset_from_index': 199936, 'dataset_to_index': 200104, 'file_path': '/hy-tmp/data/HuggingFaceVLA/libero/data/chunk-000/file-278.parquet', 'reason': 'task20 expected 1 main grasp, got [(51, 126), (130, 161)]'}, {'src_episode': 1181, 'src_task_id': 23, 'src_task_name': 'pick up the bbq sauce and place it in the basket', 'length': 221, 'dataset_from_index': 208757, 'dataset_to_index': 208978, 'file_path': '/hy-tmp/data/HuggingFaceVLA/libero/data/chunk-000/file-291.parquet', 'reason': 'task23 expected 1 main grasp, got [(59, 86), (112, 202)]'}]
+DONE {"total_source_episodes": 499, "total_episodes": 1145, "total_frames": 91583, "rejected_count": 4}
+task_counts {
+ "0": {
+  "instruction": "put both the cream cheese box and the butter in the basket",
+  "episodes": 49,
+  "frames": 12702,
+  "min_len": 234,
+  "max_len": 322
+ },
+ "1": {
+  "instruction": "pick up the cream cheese box",
+  "episodes": 94,
+  "frames": 8020,
+  "min_len": 71,
+  "max_len": 121
+ },
+ "2": {
+  "instruction": "place the cream cheese box in the basket",
+  "episodes": 94,
+  "frames": 5351,
+  "min_len": 40,
+  "max_len": 105
+ },
+ "3": {
+  "instruction": "pick up the butter",
+  "episodes": 94,
+  "frames": 7430,
+  "min_len": 63,
+  "max_len": 132
+ },
+ "4": {
+  "instruction": "place the butter in the basket",
+  "episodes": 94,
+  "frames": 5381,
+  "min_len": 29,
+  "max_len": 95
+ },
+ "5": {
+  "instruction": "pick up the orange juice",
+  "episodes": 43,
+  "frames": 3438,
+  "min_len": 65,
+  "max_len": 145
+ },
+ "6": {
+  "instruction": "place the orange juice in the basket",
+  "episodes": 43,
+  "frames": 2431,
+  "min_len": 40,
+  "max_len": 83
+ },
+ "7": {
+  "instruction": "pick up the ketchup",
+  "episodes": 45,
+  "frames": 3783,
+  "min_len": 70,
+  "max_len": 152
+ },
+ "8": {
+  "instruction": "place the ketchup in the basket",
+  "episodes": 45,
+  "frames": 3136,
+  "min_len": 58,
+  "max_len": 106
+ },
+ "9": {
+  "instruction": "pick up the bbq sauce",
+  "episodes": 44,
+  "frames": 3986,
+  "min_len": 71,
+  "max_len": 126
+ },
+ "10": {
+  "instruction": "place the bbq sauce in the basket",
+  "episodes": 44,
+  "frames": 2354,
+  "min_len": 44,
+  "max_len": 76
+ },
+ "11": {
+  "instruction": "pick up the alphabet soup",
+  "episodes": 44,
+  "frames": 3731,
+  "min_len": 72,
+  "max_len": 125
+ },
+ "12": {
+  "instruction": "place the alphabet soup in the basket",
+  "episodes": 44,
+  "frames": 3136,
+  "min_len": 55,
+  "max_len": 96
+ },
+ "13": {
+  "instruction": "pick up the milk",
+  "episodes": 45,
+  "frames": 3530,
+  "min_len": 70,
+  "max_len": 122
+ },
+ "14": {
+  "instruction": "place the milk in the basket",
+  "episodes": 45,
+  "frames": 2913,
+  "min_len": 53,
+  "max_len": 94
+ },
+ "15": {
+  "instruction": "pick up the salad dressing",
+  "episodes": 47,
+  "frames": 3712,
+  "min_len": 66,
+  "max_len": 123
+ },
+ "16": {
+  "instruction": "place the salad dressing in the basket",
+  "episodes": 47,
+  "frames": 2488,
+  "min_len": 40,
+  "max_len": 99
+ },
+ "17": {
+  "instruction": "pick up the tomato sauce",
+  "episodes": 42,
+  "frames": 3912,
+  "min_len": 79,
+  "max_len": 128
+ },
+ "18": {
+  "instruction": "place the tomato sauce in the basket",
+  "episodes": 42,
+  "frames": 2185,
+  "min_len": 39,
+  "max_len": 73
+ },
+ "19": {
+  "instruction": "pick up the chocolate pudding",
+  "episodes": 50,
+  "frames": 4201,
+  "min_len": 72,
+  "max_len": 150
+ },
+ "20": {
+  "instruction": "place the chocolate pudding in the basket",
+  "episodes": 50,
+  "frames": 3763,
+  "min_len": 67,
+  "max_len": 84
+ }
+}

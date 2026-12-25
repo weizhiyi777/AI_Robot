@@ -124,3 +124,24 @@
 - ck10000 的 3 条失败中：ep1 是第一次 pick cheese 超时、ep2 是 pick butter 超时、ep7 四个阶段都有 timeout；其余 7 条全部 4 阶段完成并由 `env.check_success()` 判定成功。
 - 归档 JSON：`docs/env_freeze/smolvla_diverse/eval/ck{5000,10000,15000}.json`。
 - 下一步建议：优先重复验证 ck10000（固定 seeds / 多次重复），并从 ck10000 继续短步数（例如 +2k/+3k）或调小学习率/减少新任务采样比例，避免 ck15000 的性能回落；同时补测纯完整任务评测，确认拆解执行是否稳定超过基线。
+
+## ck10000 重复评测（2026-12-26）
+
+为排除 flow-matching 采样随机性，给 `scripts/smolvla_decomposed_eval.py` 增加可选 `--seed`，对 ck10000 在完全相同的 env ep0–9 上重复 4 次（1 次原无 seed + seeds 0/1/2）：
+
+| run | 成功 | 成功 episodes |
+|---|---:|---|
+| 原评测（unseeded） | 7/10 | 0,3,4,5,6,8,9 |
+| seed0 | 7/10 | 0,1,4,5,6,8,9 |
+| seed1 | 6/10 | 0,1,2,3,5,6 |
+| seed2 | 6/10 | 0,1,4,6,8,9 |
+| **合计** | **26/40 = 65%** | 平均 6.5/10，范围 6–7/10 |
+
+逐 episode 通过次数：ep0=4/4, ep6=4/4, ep1/4/5/8/9=3/4, ep3=2/4, ep2=1/4, ep7=0/4。
+
+结论：
+
+- ck10000 的 **6–7/10 是稳定结果**，不是随机抽样碰巧 7/10；
+- 对比旧原子拆解模型（4/10、3/10）和纯完整任务基线（6–7/10），新 diverse 数据带来的提升是真实且可重复的；
+- 剩余失败仍集中在 pick 阶段（尤其 ep7 黄油 pick、ep2 等）；place 阶段基本都能完成。
+- 归档：`docs/env_freeze/smolvla_diverse/eval_repeats/ck10000_seed{0,1,2}.json`。

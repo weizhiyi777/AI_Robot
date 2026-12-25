@@ -24,6 +24,7 @@ import base64
 import io
 import json
 import os
+import random
 import sys
 import time
 from pathlib import Path
@@ -388,8 +389,17 @@ def main():
     ap.add_argument("--hold-max", type=float, default=0.032)
     ap.add_argument("--open-threshold", type=float, default=0.034)
     ap.add_argument("--save-images", action="store_true")
+    ap.add_argument("--seed", type=int, default=None,
+                    help="optional RNG seed for reproducible SmolVLA flow sampling")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
+
+    if args.seed is not None:
+        random.seed(args.seed)
+        np.random.seed(args.seed)
+        torch.manual_seed(args.seed)
+        torch.cuda.manual_seed_all(args.seed)
+        print(f"[seed] {args.seed}", flush=True)
 
     episodes = parse_int_spec(args.episodes, 1)
     out_path = Path(args.out)

@@ -95,3 +95,32 @@
 - 训练时必须设置 `HF_DATASETS_CACHE=/hy-tmp/hf_cache/datasets`；
 - 在真实环境上先用 `scripts/smolvla_decomposed_eval.py --episodes 0-9` 对比旧权重 4/10，重点看 pick cheese / pick butter 的阶段完成率；再做源轨迹重建原子评测检查原子段是否仍稳定；
 - 固定种子/多次重复，减少 flow matching 随机性对 A/B 的影响。
+
+## 评测结果（2026-12-26，真实 env `libero_10 task1 ep0–9`）
+
+训练完成后按固定的拆解执行协议评测：
+
+`--flip rot180 --nact 8 --max-steps 520 --warmup-open 5 --pick-hold-frames 26 --place-open-frames 6`
+
+| checkpoint | 成功 | 成功 episode | pick 阶段完成 | place 阶段完成 |
+|---|---:|---|---:|---:|
+| ck5000 | **0/10** | — | 5/20 | 20/20 |
+| **ck10000** | **7/10** | ep0,3,4,5,6,8,9 | **17/20** | 18/20 |
+| ck15000 | 3/10 | ep1,4,5 | 13/20 | 20/20 |
+
+对比：
+
+| 方案 | 成功 |
+|---|---:|
+| 旧原子模型拆解执行（ck5000） | 4/10 |
+| 旧原子模型拆解执行（ck13500） | 3/10 |
+| 新 diverse 原子模型拆解执行（ck10000） | **7/10** |
+| 纯完整任务基线（`smol_min_ft5/015000`） | 6/10 retest / 7/10 original |
+
+分析：
+
+- **新数据多样性有效**：同样 `steps=10000` 水平的拆解执行达到 7/10，已追平纯完整任务模型；pick 阶段完成率从旧模型的约一半提升到 17/20。
+- **非单调**：ck5000 只有 0/10（pick 5/20），ck10000 达到 7/10，ck15000 又降到 3/10；说明从单任务初始权重适配 21 任务 heterogeneous 数据时，早期还没完成适配，10k 附近是当前最佳，15k 继续训练反而对 task1 变差/过拟合。
+- ck10000 的 3 条失败中：ep1 是第一次 pick cheese 超时、ep2 是 pick butter 超时、ep7 四个阶段都有 timeout；其余 7 条全部 4 阶段完成并由 `env.check_success()` 判定成功。
+- 归档 JSON：`docs/env_freeze/smolvla_diverse/eval/ck{5000,10000,15000}.json`。
+- 下一步建议：优先重复验证 ck10000（固定 seeds / 多次重复），并从 ck10000 继续短步数（例如 +2k/+3k）或调小学习率/减少新任务采样比例，避免 ck15000 的性能回落；同时补测纯完整任务评测，确认拆解执行是否稳定超过基线。

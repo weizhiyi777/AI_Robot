@@ -1,0 +1,2705 @@
+{
+  "config": {
+    "model": "/hy-tmp/smol_atomic_ft1/checkpoints/005000/pretrained_model",
+    "suite": "libero_10",
+    "task": 1,
+    "episodes": "0-9",
+    "flip": "rot180",
+    "nact": 8,
+    "max_steps": 520,
+    "warmup_open": 5,
+    "pick_max_steps": 140,
+    "place_max_steps": 120,
+    "pick_retries": 0,
+    "pick_hold_frames": 26,
+    "place_open_frames": 6,
+    "hold_min": 0.01,
+    "hold_max": 0.032,
+    "open_threshold": 0.034,
+    "save_images": true,
+    "out": "/hy-tmp/eval_decomposed_ck5000/run/full_task1_ep0_9.json"
+  },
+  "partial": false,
+  "decomposer": {
+    "calls": 1,
+    "tokens": 765,
+    "latency_s": 3.08,
+    "cache": {
+      "put both the cream cheese box and the butter in the basket": {
+        "task_understanding": "把奶油奶酪盒和黄油都放进篮子里。",
+        "subtasks": [
+          {
+            "kind": "pick",
+            "instruction": "pick up the cream cheese box",
+            "object": "cream cheese box"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the cream cheese box in the basket",
+            "object": "cream cheese box",
+            "receptacle": "basket"
+          },
+          {
+            "kind": "pick",
+            "instruction": "pick up the butter",
+            "object": "butter"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the butter in the basket",
+            "object": "butter",
+            "receptacle": "basket"
+          }
+        ]
+      }
+    }
+  },
+  "summary": {
+    "total": 10,
+    "success": 4,
+    "episodes": [
+      {
+        "episode": 0,
+        "success": 1,
+        "steps": 227,
+        "stages": [
+          [
+            "pick",
+            83,
+            1,
+            "holding_frames"
+          ],
+          [
+            "place",
+            54,
+            1,
+            "open_frames"
+          ],
+          [
+            "pick",
+            69,
+            1,
+            "holding_frames"
+          ],
+          [
+            "place",
+            21,
+            1,
+            "env_success"
+          ]
+        ]
+      },
+      {
+        "episode": 1,
+        "success": 0,
+        "steps": 372,
+        "stages": [
+          [
+            "pick",
+            94,
+            1,
+            "holding_frames"
+          ],
+          [
+            "place",
+            65,
+            1,
+            "open_frames"
+          ],
+          [
+            "pick",
+            140,
+            0,
+            "timeout"
+          ],
+          [
+            "place",
+            73,
+            1,
+            "open_frames"
+          ]
+        ]
+      },
+      {
+        "episode": 2,
+        "success": 0,
+        "steps": 281,
+        "stages": [
+          [
+            "pick",
+            81,
+            1,
+            "holding_frames"
+          ],
+          [
+            "place",
+            54,
+            1,
+            "open_frames"
+          ],
+          [
+            "pick",
+            140,
+            0,
+            "timeout"
+          ],
+          [
+            "place",
+            6,
+            1,
+            "open_frames"
+          ]
+        ]
+      },
+      {
+        "episode": 3,
+        "success": 1,
+        "steps": 250,
+        "stages": [
+          [
+            "pick",
+            85,
+            1,
+            "holding_frames"
+          ],
+          [
+            "place",
+            62,
+            1,
+            "open_frames"
+          ],
+          [
+            "pick",
+            70,
+            1,
+            "holding_frames"
+          ],
+          [
+            "place",
+            33,
+            1,
+            "env_success"
+          ]
+        ]
+      },
+      {
+        "episode": 4,
+        "success": 0,
+        "steps": 254,
+        "stages": [
+          [
+            "pick",
+            140,
+            0,
+            "timeout"
+          ],
+          [
+            "place",
+            10,
+            1,
+            "open_frames"
+          ],
+          [
+            "pick",
+            73,
+            1,
+            "holding_frames"
+          ],
+          [
+            "place",
+            31,
+            1,
+            "open_frames"
+          ]
+        ]
+      },
+      {
+        "episode": 5,
+        "success": 1,
+        "steps": 341,
+        "stages": [
+          [
+            "pick",
+            91,
+            1,
+            "holding_frames"
+          ],
+          [
+            "place",
+            62,
+            1,
+            "open_frames"
+          ],
+          [
+            "pick",
+            140,
+            0,
+            "timeout"
+          ],
+          [
+            "place",
+            48,
+            1,
+            "env_success"
+          ]
+        ]
+      },
+      {
+        "episode": 6,
+        "success": 0,
+        "steps": 332,
+        "stages": [
+          [
+            "pick",
+            140,
+            0,
+            "timeout"
+          ],
+          [
+            "place",
+            52,
+            1,
+            "open_frames"
+          ],
+          [
+            "pick",
+            99,
+            1,
+            "holding_frames"
+          ],
+          [
+            "place",
+            41,
+            1,
+            "open_frames"
+          ]
+        ]
+      },
+      {
+        "episode": 7,
+        "success": 1,
+        "steps": 305,
+        "stages": [
+          [
+            "pick",
+            94,
+            1,
+            "holding_frames"
+          ],
+          [
+            "place",
+            63,
+            1,
+            "open_frames"
+          ],
+          [
+            "pick",
+            115,
+            1,
+            "holding_frames"
+          ],
+          [
+            "place",
+            33,
+            1,
+            "env_success"
+          ]
+        ]
+      },
+      {
+        "episode": 8,
+        "success": 0,
+        "steps": 251,
+        "stages": [
+          [
+            "pick",
+            140,
+            0,
+            "timeout"
+          ],
+          [
+            "place",
+            6,
+            1,
+            "open_frames"
+          ],
+          [
+            "pick",
+            68,
+            1,
+            "holding_frames"
+          ],
+          [
+            "place",
+            37,
+            1,
+            "open_frames"
+          ]
+        ]
+      },
+      {
+        "episode": 9,
+        "success": 0,
+        "steps": 385,
+        "stages": [
+          [
+            "pick",
+            86,
+            1,
+            "holding_frames"
+          ],
+          [
+            "place",
+            62,
+            1,
+            "open_frames"
+          ],
+          [
+            "pick",
+            140,
+            0,
+            "timeout"
+          ],
+          [
+            "place",
+            97,
+            1,
+            "open_frames"
+          ]
+        ]
+      }
+    ]
+  },
+  "results": [
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 0,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "decomposition": {
+        "task_understanding": "把奶油奶酪盒和黄油都放进篮子里。",
+        "subtasks": [
+          {
+            "kind": "pick",
+            "instruction": "pick up the cream cheese box",
+            "object": "cream cheese box"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the cream cheese box in the basket",
+            "object": "cream cheese box",
+            "receptacle": "basket"
+          },
+          {
+            "kind": "pick",
+            "instruction": "pick up the butter",
+            "object": "butter"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the butter in the basket",
+            "object": "butter",
+            "receptacle": "basket"
+          }
+        ]
+      },
+      "stages": [
+        {
+          "index": 0,
+          "kind": "pick",
+          "instruction": "pick up the cream cheese box",
+          "steps": 83,
+          "queries": 11,
+          "start_total_step": 0,
+          "end_total_step": 83,
+          "completed": true,
+          "reason": "holding_frames",
+          "min_z": 0.4479,
+          "eef_start": [
+            -0.0564,
+            -0.0099,
+            0.681
+          ],
+          "eef_end": [
+            0.1158,
+            -0.1226,
+            0.6486
+          ],
+          "grip_start": 0.0339,
+          "grip_end": 0.021,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 83,
+              "queries": 11,
+              "completed": true,
+              "reason": "holding_frames",
+              "min_z": 0.4479,
+              "eef_end": [
+                0.1158,
+                -0.1226,
+                0.6486
+              ],
+              "grip_end": 0.021
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s0_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s0_pick_wrist.png"
+          }
+        },
+        {
+          "index": 1,
+          "kind": "place",
+          "instruction": "place the cream cheese box in the basket",
+          "steps": 54,
+          "queries": 7,
+          "start_total_step": 83,
+          "end_total_step": 137,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.6486,
+          "eef_start": [
+            0.1158,
+            -0.1226,
+            0.6486
+          ],
+          "eef_end": [
+            0.0163,
+            0.2311,
+            0.6423
+          ],
+          "grip_start": 0.021,
+          "grip_end": 0.0387,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 54,
+              "queries": 7,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.6486,
+              "eef_end": [
+                0.0163,
+                0.2311,
+                0.6423
+              ],
+              "grip_end": 0.0387
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s1_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s1_place_wrist.png"
+          }
+        },
+        {
+          "index": 2,
+          "kind": "pick",
+          "instruction": "pick up the butter",
+          "steps": 69,
+          "queries": 9,
+          "start_total_step": 137,
+          "end_total_step": 206,
+          "completed": true,
+          "reason": "holding_frames",
+          "min_z": 0.4479,
+          "eef_start": [
+            0.0163,
+            0.2311,
+            0.6423
+          ],
+          "eef_end": [
+            0.0597,
+            0.1431,
+            0.6443
+          ],
+          "grip_start": 0.0387,
+          "grip_end": 0.0195,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 69,
+              "queries": 9,
+              "completed": true,
+              "reason": "holding_frames",
+              "min_z": 0.4479,
+              "eef_end": [
+                0.0597,
+                0.1431,
+                0.6443
+              ],
+              "grip_end": 0.0195
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s2_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s2_pick_wrist.png"
+          }
+        },
+        {
+          "index": 3,
+          "kind": "place",
+          "instruction": "place the butter in the basket",
+          "steps": 21,
+          "queries": 3,
+          "start_total_step": 206,
+          "end_total_step": 227,
+          "completed": true,
+          "reason": "env_success",
+          "min_z": 0.6443,
+          "eef_start": [
+            0.0597,
+            0.1431,
+            0.6443
+          ],
+          "eef_end": [
+            -0.0215,
+            0.2612,
+            0.5773
+          ],
+          "grip_start": 0.0195,
+          "grip_end": 0.0194,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 21,
+              "queries": 3,
+              "completed": true,
+              "reason": "env_success",
+              "min_z": 0.6443,
+              "eef_end": [
+                -0.0215,
+                0.2612,
+                0.5773
+              ],
+              "grip_end": 0.0194
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s3_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s3_place_wrist.png"
+          }
+        }
+      ],
+      "success": true,
+      "success_stage": 3,
+      "steps": 227,
+      "queries": 30,
+      "warmup_open": 5,
+      "wall": 49.6,
+      "timing": {
+        "pre": 5.41,
+        "infer": 31.51,
+        "post": 0.05,
+        "env": 8.2
+      },
+      "saved_images": [
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s0_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s0_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s1_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s1_place_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s2_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s2_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s3_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep0_s3_place_wrist.png"
+      ]
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 1,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "decomposition": {
+        "task_understanding": "把奶油奶酪盒和黄油都放进篮子里。",
+        "subtasks": [
+          {
+            "kind": "pick",
+            "instruction": "pick up the cream cheese box",
+            "object": "cream cheese box"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the cream cheese box in the basket",
+            "object": "cream cheese box",
+            "receptacle": "basket"
+          },
+          {
+            "kind": "pick",
+            "instruction": "pick up the butter",
+            "object": "butter"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the butter in the basket",
+            "object": "butter",
+            "receptacle": "basket"
+          }
+        ]
+      },
+      "stages": [
+        {
+          "index": 0,
+          "kind": "pick",
+          "instruction": "pick up the cream cheese box",
+          "steps": 94,
+          "queries": 12,
+          "start_total_step": 0,
+          "end_total_step": 94,
+          "completed": true,
+          "reason": "holding_frames",
+          "min_z": 0.4457,
+          "eef_start": [
+            -0.0476,
+            0.0089,
+            0.6899
+          ],
+          "eef_end": [
+            0.1065,
+            -0.196,
+            0.651
+          ],
+          "grip_start": 0.0339,
+          "grip_end": 0.022,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 94,
+              "queries": 12,
+              "completed": true,
+              "reason": "holding_frames",
+              "min_z": 0.4457,
+              "eef_end": [
+                0.1065,
+                -0.196,
+                0.651
+              ],
+              "grip_end": 0.022
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s0_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s0_pick_wrist.png"
+          }
+        },
+        {
+          "index": 1,
+          "kind": "place",
+          "instruction": "place the cream cheese box in the basket",
+          "steps": 65,
+          "queries": 9,
+          "start_total_step": 94,
+          "end_total_step": 159,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.651,
+          "eef_start": [
+            0.1065,
+            -0.196,
+            0.651
+          ],
+          "eef_end": [
+            0.0347,
+            0.2418,
+            0.654
+          ],
+          "grip_start": 0.022,
+          "grip_end": 0.0387,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 65,
+              "queries": 9,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.651,
+              "eef_end": [
+                0.0347,
+                0.2418,
+                0.654
+              ],
+              "grip_end": 0.0387
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s1_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s1_place_wrist.png"
+          }
+        },
+        {
+          "index": 2,
+          "kind": "pick",
+          "instruction": "pick up the butter",
+          "steps": 140,
+          "queries": 18,
+          "start_total_step": 159,
+          "end_total_step": 299,
+          "completed": false,
+          "reason": "timeout",
+          "min_z": 0.4552,
+          "eef_start": [
+            0.0347,
+            0.2418,
+            0.654
+          ],
+          "eef_end": [
+            0.0663,
+            0.1582,
+            0.5722
+          ],
+          "grip_start": 0.0387,
+          "grip_end": 0.0086,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 140,
+              "queries": 18,
+              "completed": false,
+              "reason": "timeout",
+              "min_z": 0.4552,
+              "eef_end": [
+                0.0663,
+                0.1582,
+                0.5722
+              ],
+              "grip_end": 0.0086
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s2_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s2_pick_wrist.png"
+          }
+        },
+        {
+          "index": 3,
+          "kind": "place",
+          "instruction": "place the butter in the basket",
+          "steps": 73,
+          "queries": 10,
+          "start_total_step": 299,
+          "end_total_step": 372,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.5722,
+          "eef_start": [
+            0.0663,
+            0.1582,
+            0.5722
+          ],
+          "eef_end": [
+            0.0273,
+            0.2688,
+            0.6212
+          ],
+          "grip_start": 0.0086,
+          "grip_end": 0.0388,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 73,
+              "queries": 10,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.5722,
+              "eef_end": [
+                0.0273,
+                0.2688,
+                0.6212
+              ],
+              "grip_end": 0.0388
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s3_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s3_place_wrist.png"
+          }
+        }
+      ],
+      "success": false,
+      "success_stage": null,
+      "steps": 372,
+      "queries": 49,
+      "warmup_open": 5,
+      "wall": 66.5,
+      "timing": {
+        "pre": 8.95,
+        "infer": 43.11,
+        "post": 0.07,
+        "env": 12.98
+      },
+      "saved_images": [
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s0_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s0_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s1_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s1_place_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s2_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s2_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s3_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep1_s3_place_wrist.png"
+      ]
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 2,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "decomposition": {
+        "task_understanding": "把奶油奶酪盒和黄油都放进篮子里。",
+        "subtasks": [
+          {
+            "kind": "pick",
+            "instruction": "pick up the cream cheese box",
+            "object": "cream cheese box"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the cream cheese box in the basket",
+            "object": "cream cheese box",
+            "receptacle": "basket"
+          },
+          {
+            "kind": "pick",
+            "instruction": "pick up the butter",
+            "object": "butter"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the butter in the basket",
+            "object": "butter",
+            "receptacle": "basket"
+          }
+        ]
+      },
+      "stages": [
+        {
+          "index": 0,
+          "kind": "pick",
+          "instruction": "pick up the cream cheese box",
+          "steps": 81,
+          "queries": 11,
+          "start_total_step": 0,
+          "end_total_step": 81,
+          "completed": true,
+          "reason": "holding_frames",
+          "min_z": 0.4469,
+          "eef_start": [
+            -0.0625,
+            -0.0054,
+            0.678
+          ],
+          "eef_end": [
+            0.1569,
+            -0.1009,
+            0.6683
+          ],
+          "grip_start": 0.0339,
+          "grip_end": 0.0211,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 81,
+              "queries": 11,
+              "completed": true,
+              "reason": "holding_frames",
+              "min_z": 0.4469,
+              "eef_end": [
+                0.1569,
+                -0.1009,
+                0.6683
+              ],
+              "grip_end": 0.0211
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s0_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s0_pick_wrist.png"
+          }
+        },
+        {
+          "index": 1,
+          "kind": "place",
+          "instruction": "place the cream cheese box in the basket",
+          "steps": 54,
+          "queries": 7,
+          "start_total_step": 81,
+          "end_total_step": 135,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.6683,
+          "eef_start": [
+            0.1569,
+            -0.1009,
+            0.6683
+          ],
+          "eef_end": [
+            0.0063,
+            0.2246,
+            0.6496
+          ],
+          "grip_start": 0.0211,
+          "grip_end": 0.0387,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 54,
+              "queries": 7,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.6683,
+              "eef_end": [
+                0.0063,
+                0.2246,
+                0.6496
+              ],
+              "grip_end": 0.0387
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s1_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s1_place_wrist.png"
+          }
+        },
+        {
+          "index": 2,
+          "kind": "pick",
+          "instruction": "pick up the butter",
+          "steps": 140,
+          "queries": 18,
+          "start_total_step": 135,
+          "end_total_step": 275,
+          "completed": false,
+          "reason": "timeout",
+          "min_z": 0.4556,
+          "eef_start": [
+            0.0063,
+            0.2246,
+            0.6496
+          ],
+          "eef_end": [
+            0.0755,
+            0.0361,
+            0.4565
+          ],
+          "grip_start": 0.0387,
+          "grip_end": 0.0397,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 140,
+              "queries": 18,
+              "completed": false,
+              "reason": "timeout",
+              "min_z": 0.4556,
+              "eef_end": [
+                0.0755,
+                0.0361,
+                0.4565
+              ],
+              "grip_end": 0.0397
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s2_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s2_pick_wrist.png"
+          }
+        },
+        {
+          "index": 3,
+          "kind": "place",
+          "instruction": "place the butter in the basket",
+          "steps": 6,
+          "queries": 1,
+          "start_total_step": 275,
+          "end_total_step": 281,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.4565,
+          "eef_start": [
+            0.0755,
+            0.0361,
+            0.4565
+          ],
+          "eef_end": [
+            0.0677,
+            0.0396,
+            0.456
+          ],
+          "grip_start": 0.0397,
+          "grip_end": 0.0372,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 6,
+              "queries": 1,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.4565,
+              "eef_end": [
+                0.0677,
+                0.0396,
+                0.456
+              ],
+              "grip_end": 0.0372
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s3_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s3_place_wrist.png"
+          }
+        }
+      ],
+      "success": false,
+      "success_stage": null,
+      "steps": 281,
+      "queries": 37,
+      "warmup_open": 5,
+      "wall": 53.8,
+      "timing": {
+        "pre": 6.99,
+        "infer": 35.12,
+        "post": 0.07,
+        "env": 10.26
+      },
+      "saved_images": [
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s0_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s0_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s1_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s1_place_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s2_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s2_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s3_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep2_s3_place_wrist.png"
+      ]
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 3,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "decomposition": {
+        "task_understanding": "把奶油奶酪盒和黄油都放进篮子里。",
+        "subtasks": [
+          {
+            "kind": "pick",
+            "instruction": "pick up the cream cheese box",
+            "object": "cream cheese box"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the cream cheese box in the basket",
+            "object": "cream cheese box",
+            "receptacle": "basket"
+          },
+          {
+            "kind": "pick",
+            "instruction": "pick up the butter",
+            "object": "butter"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the butter in the basket",
+            "object": "butter",
+            "receptacle": "basket"
+          }
+        ]
+      },
+      "stages": [
+        {
+          "index": 0,
+          "kind": "pick",
+          "instruction": "pick up the cream cheese box",
+          "steps": 85,
+          "queries": 11,
+          "start_total_step": 0,
+          "end_total_step": 85,
+          "completed": true,
+          "reason": "holding_frames",
+          "min_z": 0.4462,
+          "eef_start": [
+            -0.0514,
+            0.0008,
+            0.6963
+          ],
+          "eef_end": [
+            0.1644,
+            -0.1569,
+            0.6736
+          ],
+          "grip_start": 0.0339,
+          "grip_end": 0.0211,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 85,
+              "queries": 11,
+              "completed": true,
+              "reason": "holding_frames",
+              "min_z": 0.4462,
+              "eef_end": [
+                0.1644,
+                -0.1569,
+                0.6736
+              ],
+              "grip_end": 0.0211
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s0_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s0_pick_wrist.png"
+          }
+        },
+        {
+          "index": 1,
+          "kind": "place",
+          "instruction": "place the cream cheese box in the basket",
+          "steps": 62,
+          "queries": 8,
+          "start_total_step": 85,
+          "end_total_step": 147,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.6736,
+          "eef_start": [
+            0.1644,
+            -0.1569,
+            0.6736
+          ],
+          "eef_end": [
+            0.0351,
+            0.2508,
+            0.6511
+          ],
+          "grip_start": 0.0211,
+          "grip_end": 0.0387,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 62,
+              "queries": 8,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.6736,
+              "eef_end": [
+                0.0351,
+                0.2508,
+                0.6511
+              ],
+              "grip_end": 0.0387
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s1_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s1_place_wrist.png"
+          }
+        },
+        {
+          "index": 2,
+          "kind": "pick",
+          "instruction": "pick up the butter",
+          "steps": 70,
+          "queries": 9,
+          "start_total_step": 147,
+          "end_total_step": 217,
+          "completed": true,
+          "reason": "holding_frames",
+          "min_z": 0.4482,
+          "eef_start": [
+            0.0351,
+            0.2508,
+            0.6511
+          ],
+          "eef_end": [
+            0.0853,
+            0.1111,
+            0.6617
+          ],
+          "grip_start": 0.0387,
+          "grip_end": 0.0194,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 70,
+              "queries": 9,
+              "completed": true,
+              "reason": "holding_frames",
+              "min_z": 0.4482,
+              "eef_end": [
+                0.0853,
+                0.1111,
+                0.6617
+              ],
+              "grip_end": 0.0194
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s2_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s2_pick_wrist.png"
+          }
+        },
+        {
+          "index": 3,
+          "kind": "place",
+          "instruction": "place the butter in the basket",
+          "steps": 33,
+          "queries": 5,
+          "start_total_step": 217,
+          "end_total_step": 250,
+          "completed": true,
+          "reason": "env_success",
+          "min_z": 0.6617,
+          "eef_start": [
+            0.0853,
+            0.1111,
+            0.6617
+          ],
+          "eef_end": [
+            0.0011,
+            0.2817,
+            0.6
+          ],
+          "grip_start": 0.0194,
+          "grip_end": 0.0227,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 33,
+              "queries": 5,
+              "completed": true,
+              "reason": "env_success",
+              "min_z": 0.6617,
+              "eef_end": [
+                0.0011,
+                0.2817,
+                0.6
+              ],
+              "grip_end": 0.0227
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s3_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s3_place_wrist.png"
+          }
+        }
+      ],
+      "success": true,
+      "success_stage": 3,
+      "steps": 250,
+      "queries": 33,
+      "warmup_open": 5,
+      "wall": 47.2,
+      "timing": {
+        "pre": 5.94,
+        "infer": 30.72,
+        "post": 0.06,
+        "env": 9.15
+      },
+      "saved_images": [
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s0_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s0_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s1_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s1_place_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s2_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s2_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s3_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep3_s3_place_wrist.png"
+      ]
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 4,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "decomposition": {
+        "task_understanding": "把奶油奶酪盒和黄油都放进篮子里。",
+        "subtasks": [
+          {
+            "kind": "pick",
+            "instruction": "pick up the cream cheese box",
+            "object": "cream cheese box"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the cream cheese box in the basket",
+            "object": "cream cheese box",
+            "receptacle": "basket"
+          },
+          {
+            "kind": "pick",
+            "instruction": "pick up the butter",
+            "object": "butter"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the butter in the basket",
+            "object": "butter",
+            "receptacle": "basket"
+          }
+        ]
+      },
+      "stages": [
+        {
+          "index": 0,
+          "kind": "pick",
+          "instruction": "pick up the cream cheese box",
+          "steps": 140,
+          "queries": 18,
+          "start_total_step": 0,
+          "end_total_step": 140,
+          "completed": false,
+          "reason": "timeout",
+          "min_z": 0.4535,
+          "eef_start": [
+            -0.0545,
+            -0.011,
+            0.6917
+          ],
+          "eef_end": [
+            0.0431,
+            0.2688,
+            0.5855
+          ],
+          "grip_start": 0.0339,
+          "grip_end": 0.0146,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 140,
+              "queries": 18,
+              "completed": false,
+              "reason": "timeout",
+              "min_z": 0.4535,
+              "eef_end": [
+                0.0431,
+                0.2688,
+                0.5855
+              ],
+              "grip_end": 0.0146
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s0_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s0_pick_wrist.png"
+          }
+        },
+        {
+          "index": 1,
+          "kind": "place",
+          "instruction": "place the cream cheese box in the basket",
+          "steps": 10,
+          "queries": 2,
+          "start_total_step": 140,
+          "end_total_step": 150,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.5855,
+          "eef_start": [
+            0.0431,
+            0.2688,
+            0.5855
+          ],
+          "eef_end": [
+            0.0378,
+            0.2548,
+            0.6081
+          ],
+          "grip_start": 0.0146,
+          "grip_end": 0.0388,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 10,
+              "queries": 2,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.5855,
+              "eef_end": [
+                0.0378,
+                0.2548,
+                0.6081
+              ],
+              "grip_end": 0.0388
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s1_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s1_place_wrist.png"
+          }
+        },
+        {
+          "index": 2,
+          "kind": "pick",
+          "instruction": "pick up the butter",
+          "steps": 73,
+          "queries": 10,
+          "start_total_step": 150,
+          "end_total_step": 223,
+          "completed": true,
+          "reason": "holding_frames",
+          "min_z": 0.4495,
+          "eef_start": [
+            0.0378,
+            0.2548,
+            0.6081
+          ],
+          "eef_end": [
+            0.0833,
+            0.1105,
+            0.638
+          ],
+          "grip_start": 0.0388,
+          "grip_end": 0.0194,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 73,
+              "queries": 10,
+              "completed": true,
+              "reason": "holding_frames",
+              "min_z": 0.4495,
+              "eef_end": [
+                0.0833,
+                0.1105,
+                0.638
+              ],
+              "grip_end": 0.0194
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s2_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s2_pick_wrist.png"
+          }
+        },
+        {
+          "index": 3,
+          "kind": "place",
+          "instruction": "place the butter in the basket",
+          "steps": 31,
+          "queries": 4,
+          "start_total_step": 223,
+          "end_total_step": 254,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.638,
+          "eef_start": [
+            0.0833,
+            0.1105,
+            0.638
+          ],
+          "eef_end": [
+            0.0099,
+            0.2343,
+            0.6172
+          ],
+          "grip_start": 0.0194,
+          "grip_end": 0.0388,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 31,
+              "queries": 4,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.638,
+              "eef_end": [
+                0.0099,
+                0.2343,
+                0.6172
+              ],
+              "grip_end": 0.0388
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s3_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s3_place_wrist.png"
+          }
+        }
+      ],
+      "success": false,
+      "success_stage": null,
+      "steps": 254,
+      "queries": 34,
+      "warmup_open": 5,
+      "wall": 49.6,
+      "timing": {
+        "pre": 5.97,
+        "infer": 33.23,
+        "post": 0.07,
+        "env": 9.08
+      },
+      "saved_images": [
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s0_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s0_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s1_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s1_place_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s2_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s2_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s3_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep4_s3_place_wrist.png"
+      ]
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 5,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "decomposition": {
+        "task_understanding": "把奶油奶酪盒和黄油都放进篮子里。",
+        "subtasks": [
+          {
+            "kind": "pick",
+            "instruction": "pick up the cream cheese box",
+            "object": "cream cheese box"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the cream cheese box in the basket",
+            "object": "cream cheese box",
+            "receptacle": "basket"
+          },
+          {
+            "kind": "pick",
+            "instruction": "pick up the butter",
+            "object": "butter"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the butter in the basket",
+            "object": "butter",
+            "receptacle": "basket"
+          }
+        ]
+      },
+      "stages": [
+        {
+          "index": 0,
+          "kind": "pick",
+          "instruction": "pick up the cream cheese box",
+          "steps": 91,
+          "queries": 12,
+          "start_total_step": 0,
+          "end_total_step": 91,
+          "completed": true,
+          "reason": "holding_frames",
+          "min_z": 0.4475,
+          "eef_start": [
+            -0.0619,
+            -0.0022,
+            0.6776
+          ],
+          "eef_end": [
+            0.0801,
+            -0.177,
+            0.6532
+          ],
+          "grip_start": 0.0339,
+          "grip_end": 0.0211,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 91,
+              "queries": 12,
+              "completed": true,
+              "reason": "holding_frames",
+              "min_z": 0.4475,
+              "eef_end": [
+                0.0801,
+                -0.177,
+                0.6532
+              ],
+              "grip_end": 0.0211
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s0_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s0_pick_wrist.png"
+          }
+        },
+        {
+          "index": 1,
+          "kind": "place",
+          "instruction": "place the cream cheese box in the basket",
+          "steps": 62,
+          "queries": 8,
+          "start_total_step": 91,
+          "end_total_step": 153,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.6532,
+          "eef_start": [
+            0.0801,
+            -0.177,
+            0.6532
+          ],
+          "eef_end": [
+            -0.0064,
+            0.243,
+            0.6613
+          ],
+          "grip_start": 0.0211,
+          "grip_end": 0.0387,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 62,
+              "queries": 8,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.6532,
+              "eef_end": [
+                -0.0064,
+                0.243,
+                0.6613
+              ],
+              "grip_end": 0.0387
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s1_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s1_place_wrist.png"
+          }
+        },
+        {
+          "index": 2,
+          "kind": "pick",
+          "instruction": "pick up the butter",
+          "steps": 140,
+          "queries": 18,
+          "start_total_step": 153,
+          "end_total_step": 293,
+          "completed": false,
+          "reason": "timeout",
+          "min_z": 0.4472,
+          "eef_start": [
+            -0.0064,
+            0.243,
+            0.6613
+          ],
+          "eef_end": [
+            0.0685,
+            0.0431,
+            0.4945
+          ],
+          "grip_start": 0.0387,
+          "grip_end": 0.02,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 140,
+              "queries": 18,
+              "completed": false,
+              "reason": "timeout",
+              "min_z": 0.4472,
+              "eef_end": [
+                0.0685,
+                0.0431,
+                0.4945
+              ],
+              "grip_end": 0.02
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s2_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s2_pick_wrist.png"
+          }
+        },
+        {
+          "index": 3,
+          "kind": "place",
+          "instruction": "place the butter in the basket",
+          "steps": 48,
+          "queries": 6,
+          "start_total_step": 293,
+          "end_total_step": 341,
+          "completed": true,
+          "reason": "env_success",
+          "min_z": 0.4945,
+          "eef_start": [
+            0.0685,
+            0.0431,
+            0.4945
+          ],
+          "eef_end": [
+            0.0061,
+            0.2449,
+            0.622
+          ],
+          "grip_start": 0.02,
+          "grip_end": 0.0261,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 48,
+              "queries": 6,
+              "completed": true,
+              "reason": "env_success",
+              "min_z": 0.4945,
+              "eef_end": [
+                0.0061,
+                0.2449,
+                0.622
+              ],
+              "grip_end": 0.0261
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s3_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s3_place_wrist.png"
+          }
+        }
+      ],
+      "success": true,
+      "success_stage": 3,
+      "steps": 341,
+      "queries": 44,
+      "warmup_open": 5,
+      "wall": 69.7,
+      "timing": {
+        "pre": 8.12,
+        "infer": 47.74,
+        "post": 0.08,
+        "env": 12.46
+      },
+      "saved_images": [
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s0_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s0_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s1_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s1_place_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s2_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s2_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s3_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep5_s3_place_wrist.png"
+      ]
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 6,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "decomposition": {
+        "task_understanding": "把奶油奶酪盒和黄油都放进篮子里。",
+        "subtasks": [
+          {
+            "kind": "pick",
+            "instruction": "pick up the cream cheese box",
+            "object": "cream cheese box"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the cream cheese box in the basket",
+            "object": "cream cheese box",
+            "receptacle": "basket"
+          },
+          {
+            "kind": "pick",
+            "instruction": "pick up the butter",
+            "object": "butter"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the butter in the basket",
+            "object": "butter",
+            "receptacle": "basket"
+          }
+        ]
+      },
+      "stages": [
+        {
+          "index": 0,
+          "kind": "pick",
+          "instruction": "pick up the cream cheese box",
+          "steps": 140,
+          "queries": 18,
+          "start_total_step": 0,
+          "end_total_step": 140,
+          "completed": false,
+          "reason": "timeout",
+          "min_z": 0.4549,
+          "eef_start": [
+            -0.0537,
+            0.0051,
+            0.6947
+          ],
+          "eef_end": [
+            0.0539,
+            0.3986,
+            0.7542
+          ],
+          "grip_start": 0.0339,
+          "grip_end": 0.0005,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 140,
+              "queries": 18,
+              "completed": false,
+              "reason": "timeout",
+              "min_z": 0.4549,
+              "eef_end": [
+                0.0539,
+                0.3986,
+                0.7542
+              ],
+              "grip_end": 0.0005
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s0_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s0_pick_wrist.png"
+          }
+        },
+        {
+          "index": 1,
+          "kind": "place",
+          "instruction": "place the cream cheese box in the basket",
+          "steps": 52,
+          "queries": 7,
+          "start_total_step": 140,
+          "end_total_step": 192,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.7542,
+          "eef_start": [
+            0.0539,
+            0.3986,
+            0.7542
+          ],
+          "eef_end": [
+            -0.0095,
+            0.48,
+            0.6102
+          ],
+          "grip_start": 0.0005,
+          "grip_end": 0.0388,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 52,
+              "queries": 7,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.7542,
+              "eef_end": [
+                -0.0095,
+                0.48,
+                0.6102
+              ],
+              "grip_end": 0.0388
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s1_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s1_place_wrist.png"
+          }
+        },
+        {
+          "index": 2,
+          "kind": "pick",
+          "instruction": "pick up the butter",
+          "steps": 99,
+          "queries": 13,
+          "start_total_step": 192,
+          "end_total_step": 291,
+          "completed": true,
+          "reason": "holding_frames",
+          "min_z": 0.4493,
+          "eef_start": [
+            -0.0095,
+            0.48,
+            0.6102
+          ],
+          "eef_end": [
+            0.0796,
+            0.1405,
+            0.6538
+          ],
+          "grip_start": 0.0388,
+          "grip_end": 0.0195,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 99,
+              "queries": 13,
+              "completed": true,
+              "reason": "holding_frames",
+              "min_z": 0.4493,
+              "eef_end": [
+                0.0796,
+                0.1405,
+                0.6538
+              ],
+              "grip_end": 0.0195
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s2_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s2_pick_wrist.png"
+          }
+        },
+        {
+          "index": 3,
+          "kind": "place",
+          "instruction": "place the butter in the basket",
+          "steps": 41,
+          "queries": 6,
+          "start_total_step": 291,
+          "end_total_step": 332,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.6538,
+          "eef_start": [
+            0.0796,
+            0.1405,
+            0.6538
+          ],
+          "eef_end": [
+            -0.0109,
+            0.2793,
+            0.6234
+          ],
+          "grip_start": 0.0195,
+          "grip_end": 0.0388,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 41,
+              "queries": 6,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.6538,
+              "eef_end": [
+                -0.0109,
+                0.2793,
+                0.6234
+              ],
+              "grip_end": 0.0388
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s3_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s3_place_wrist.png"
+          }
+        }
+      ],
+      "success": false,
+      "success_stage": null,
+      "steps": 332,
+      "queries": 44,
+      "warmup_open": 5,
+      "wall": 59.9,
+      "timing": {
+        "pre": 7.83,
+        "infer": 39.48,
+        "post": 0.07,
+        "env": 11.27
+      },
+      "saved_images": [
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s0_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s0_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s1_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s1_place_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s2_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s2_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s3_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep6_s3_place_wrist.png"
+      ]
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 7,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "decomposition": {
+        "task_understanding": "把奶油奶酪盒和黄油都放进篮子里。",
+        "subtasks": [
+          {
+            "kind": "pick",
+            "instruction": "pick up the cream cheese box",
+            "object": "cream cheese box"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the cream cheese box in the basket",
+            "object": "cream cheese box",
+            "receptacle": "basket"
+          },
+          {
+            "kind": "pick",
+            "instruction": "pick up the butter",
+            "object": "butter"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the butter in the basket",
+            "object": "butter",
+            "receptacle": "basket"
+          }
+        ]
+      },
+      "stages": [
+        {
+          "index": 0,
+          "kind": "pick",
+          "instruction": "pick up the cream cheese box",
+          "steps": 94,
+          "queries": 12,
+          "start_total_step": 0,
+          "end_total_step": 94,
+          "completed": true,
+          "reason": "holding_frames",
+          "min_z": 0.4488,
+          "eef_start": [
+            -0.0632,
+            -0.0002,
+            0.6793
+          ],
+          "eef_end": [
+            0.1278,
+            -0.1525,
+            0.6788
+          ],
+          "grip_start": 0.0339,
+          "grip_end": 0.0211,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 94,
+              "queries": 12,
+              "completed": true,
+              "reason": "holding_frames",
+              "min_z": 0.4488,
+              "eef_end": [
+                0.1278,
+                -0.1525,
+                0.6788
+              ],
+              "grip_end": 0.0211
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s0_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s0_pick_wrist.png"
+          }
+        },
+        {
+          "index": 1,
+          "kind": "place",
+          "instruction": "place the cream cheese box in the basket",
+          "steps": 63,
+          "queries": 8,
+          "start_total_step": 94,
+          "end_total_step": 157,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.6788,
+          "eef_start": [
+            0.1278,
+            -0.1525,
+            0.6788
+          ],
+          "eef_end": [
+            0.0359,
+            0.2171,
+            0.6682
+          ],
+          "grip_start": 0.0211,
+          "grip_end": 0.0387,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 63,
+              "queries": 8,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.6788,
+              "eef_end": [
+                0.0359,
+                0.2171,
+                0.6682
+              ],
+              "grip_end": 0.0387
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s1_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s1_place_wrist.png"
+          }
+        },
+        {
+          "index": 2,
+          "kind": "pick",
+          "instruction": "pick up the butter",
+          "steps": 115,
+          "queries": 15,
+          "start_total_step": 157,
+          "end_total_step": 272,
+          "completed": true,
+          "reason": "holding_frames",
+          "min_z": 0.4466,
+          "eef_start": [
+            0.0359,
+            0.2171,
+            0.6682
+          ],
+          "eef_end": [
+            0.0663,
+            0.1206,
+            0.6451
+          ],
+          "grip_start": 0.0387,
+          "grip_end": 0.0195,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 115,
+              "queries": 15,
+              "completed": true,
+              "reason": "holding_frames",
+              "min_z": 0.4466,
+              "eef_end": [
+                0.0663,
+                0.1206,
+                0.6451
+              ],
+              "grip_end": 0.0195
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s2_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s2_pick_wrist.png"
+          }
+        },
+        {
+          "index": 3,
+          "kind": "place",
+          "instruction": "place the butter in the basket",
+          "steps": 33,
+          "queries": 5,
+          "start_total_step": 272,
+          "end_total_step": 305,
+          "completed": true,
+          "reason": "env_success",
+          "min_z": 0.6451,
+          "eef_start": [
+            0.0663,
+            0.1206,
+            0.6451
+          ],
+          "eef_end": [
+            -0.0048,
+            0.244,
+            0.6126
+          ],
+          "grip_start": 0.0195,
+          "grip_end": 0.0261,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 33,
+              "queries": 5,
+              "completed": true,
+              "reason": "env_success",
+              "min_z": 0.6451,
+              "eef_end": [
+                -0.0048,
+                0.244,
+                0.6126
+              ],
+              "grip_end": 0.0261
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s3_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s3_place_wrist.png"
+          }
+        }
+      ],
+      "success": true,
+      "success_stage": 3,
+      "steps": 305,
+      "queries": 40,
+      "warmup_open": 5,
+      "wall": 60.3,
+      "timing": {
+        "pre": 7.33,
+        "infer": 40.59,
+        "post": 0.07,
+        "env": 10.92
+      },
+      "saved_images": [
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s0_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s0_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s1_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s1_place_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s2_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s2_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s3_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep7_s3_place_wrist.png"
+      ]
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 8,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "decomposition": {
+        "task_understanding": "把奶油奶酪盒和黄油都放进篮子里。",
+        "subtasks": [
+          {
+            "kind": "pick",
+            "instruction": "pick up the cream cheese box",
+            "object": "cream cheese box"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the cream cheese box in the basket",
+            "object": "cream cheese box",
+            "receptacle": "basket"
+          },
+          {
+            "kind": "pick",
+            "instruction": "pick up the butter",
+            "object": "butter"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the butter in the basket",
+            "object": "butter",
+            "receptacle": "basket"
+          }
+        ]
+      },
+      "stages": [
+        {
+          "index": 0,
+          "kind": "pick",
+          "instruction": "pick up the cream cheese box",
+          "steps": 140,
+          "queries": 18,
+          "start_total_step": 0,
+          "end_total_step": 140,
+          "completed": false,
+          "reason": "timeout",
+          "min_z": 0.4576,
+          "eef_start": [
+            -0.0601,
+            -0.0004,
+            0.6766
+          ],
+          "eef_end": [
+            0.0684,
+            0.257,
+            0.6057
+          ],
+          "grip_start": 0.0339,
+          "grip_end": 0.0372,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 140,
+              "queries": 18,
+              "completed": false,
+              "reason": "timeout",
+              "min_z": 0.4576,
+              "eef_end": [
+                0.0684,
+                0.257,
+                0.6057
+              ],
+              "grip_end": 0.0372
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s0_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s0_pick_wrist.png"
+          }
+        },
+        {
+          "index": 1,
+          "kind": "place",
+          "instruction": "place the cream cheese box in the basket",
+          "steps": 6,
+          "queries": 1,
+          "start_total_step": 140,
+          "end_total_step": 146,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.6057,
+          "eef_start": [
+            0.0684,
+            0.257,
+            0.6057
+          ],
+          "eef_end": [
+            0.0656,
+            0.2449,
+            0.6267
+          ],
+          "grip_start": 0.0372,
+          "grip_end": 0.039,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 6,
+              "queries": 1,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.6057,
+              "eef_end": [
+                0.0656,
+                0.2449,
+                0.6267
+              ],
+              "grip_end": 0.039
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s1_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s1_place_wrist.png"
+          }
+        },
+        {
+          "index": 2,
+          "kind": "pick",
+          "instruction": "pick up the butter",
+          "steps": 68,
+          "queries": 9,
+          "start_total_step": 146,
+          "end_total_step": 214,
+          "completed": true,
+          "reason": "holding_frames",
+          "min_z": 0.4478,
+          "eef_start": [
+            0.0656,
+            0.2449,
+            0.6267
+          ],
+          "eef_end": [
+            0.069,
+            0.0725,
+            0.6352
+          ],
+          "grip_start": 0.039,
+          "grip_end": 0.0193,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 68,
+              "queries": 9,
+              "completed": true,
+              "reason": "holding_frames",
+              "min_z": 0.4478,
+              "eef_end": [
+                0.069,
+                0.0725,
+                0.6352
+              ],
+              "grip_end": 0.0193
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s2_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s2_pick_wrist.png"
+          }
+        },
+        {
+          "index": 3,
+          "kind": "place",
+          "instruction": "place the butter in the basket",
+          "steps": 37,
+          "queries": 5,
+          "start_total_step": 214,
+          "end_total_step": 251,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.6352,
+          "eef_start": [
+            0.069,
+            0.0725,
+            0.6352
+          ],
+          "eef_end": [
+            0.017,
+            0.2393,
+            0.6396
+          ],
+          "grip_start": 0.0193,
+          "grip_end": 0.0388,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 37,
+              "queries": 5,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.6352,
+              "eef_end": [
+                0.017,
+                0.2393,
+                0.6396
+              ],
+              "grip_end": 0.0388
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s3_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s3_place_wrist.png"
+          }
+        }
+      ],
+      "success": false,
+      "success_stage": null,
+      "steps": 251,
+      "queries": 33,
+      "warmup_open": 5,
+      "wall": 47.7,
+      "timing": {
+        "pre": 5.84,
+        "infer": 31.69,
+        "post": 0.07,
+        "env": 8.79
+      },
+      "saved_images": [
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s0_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s0_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s1_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s1_place_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s2_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s2_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s3_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep8_s3_place_wrist.png"
+      ]
+    },
+    {
+      "suite": "libero_10",
+      "task": 1,
+      "episode": 9,
+      "instruction": "put both the cream cheese box and the butter in the basket",
+      "decomposition": {
+        "task_understanding": "把奶油奶酪盒和黄油都放进篮子里。",
+        "subtasks": [
+          {
+            "kind": "pick",
+            "instruction": "pick up the cream cheese box",
+            "object": "cream cheese box"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the cream cheese box in the basket",
+            "object": "cream cheese box",
+            "receptacle": "basket"
+          },
+          {
+            "kind": "pick",
+            "instruction": "pick up the butter",
+            "object": "butter"
+          },
+          {
+            "kind": "place",
+            "instruction": "place the butter in the basket",
+            "object": "butter",
+            "receptacle": "basket"
+          }
+        ]
+      },
+      "stages": [
+        {
+          "index": 0,
+          "kind": "pick",
+          "instruction": "pick up the cream cheese box",
+          "steps": 86,
+          "queries": 11,
+          "start_total_step": 0,
+          "end_total_step": 86,
+          "completed": true,
+          "reason": "holding_frames",
+          "min_z": 0.446,
+          "eef_start": [
+            -0.0571,
+            -0.009,
+            0.6922
+          ],
+          "eef_end": [
+            0.0967,
+            -0.1252,
+            0.6771
+          ],
+          "grip_start": 0.0339,
+          "grip_end": 0.0212,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 86,
+              "queries": 11,
+              "completed": true,
+              "reason": "holding_frames",
+              "min_z": 0.446,
+              "eef_end": [
+                0.0967,
+                -0.1252,
+                0.6771
+              ],
+              "grip_end": 0.0212
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s0_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s0_pick_wrist.png"
+          }
+        },
+        {
+          "index": 1,
+          "kind": "place",
+          "instruction": "place the cream cheese box in the basket",
+          "steps": 62,
+          "queries": 8,
+          "start_total_step": 86,
+          "end_total_step": 148,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.6771,
+          "eef_start": [
+            0.0967,
+            -0.1252,
+            0.6771
+          ],
+          "eef_end": [
+            0.0179,
+            0.2317,
+            0.6632
+          ],
+          "grip_start": 0.0212,
+          "grip_end": 0.0387,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 62,
+              "queries": 8,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.6771,
+              "eef_end": [
+                0.0179,
+                0.2317,
+                0.6632
+              ],
+              "grip_end": 0.0387
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s1_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s1_place_wrist.png"
+          }
+        },
+        {
+          "index": 2,
+          "kind": "pick",
+          "instruction": "pick up the butter",
+          "steps": 140,
+          "queries": 18,
+          "start_total_step": 148,
+          "end_total_step": 288,
+          "completed": false,
+          "reason": "timeout",
+          "min_z": 0.4544,
+          "eef_start": [
+            0.0179,
+            0.2317,
+            0.6632
+          ],
+          "eef_end": [
+            0.0729,
+            0.0328,
+            0.4569
+          ],
+          "grip_start": 0.0387,
+          "grip_end": 0.0384,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 140,
+              "queries": 18,
+              "completed": false,
+              "reason": "timeout",
+              "min_z": 0.4544,
+              "eef_end": [
+                0.0729,
+                0.0328,
+                0.4569
+              ],
+              "grip_end": 0.0384
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s2_pick_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s2_pick_wrist.png"
+          }
+        },
+        {
+          "index": 3,
+          "kind": "place",
+          "instruction": "place the butter in the basket",
+          "steps": 97,
+          "queries": 13,
+          "start_total_step": 288,
+          "end_total_step": 385,
+          "completed": true,
+          "reason": "open_frames",
+          "min_z": 0.4569,
+          "eef_start": [
+            0.0729,
+            0.0328,
+            0.4569
+          ],
+          "eef_end": [
+            -0.0011,
+            0.4448,
+            0.5357
+          ],
+          "grip_start": 0.0384,
+          "grip_end": 0.0388,
+          "attempts": [
+            {
+              "attempt": 0,
+              "steps": 97,
+              "queries": 13,
+              "completed": true,
+              "reason": "open_frames",
+              "min_z": 0.4569,
+              "eef_end": [
+                -0.0011,
+                0.4448,
+                0.5357
+              ],
+              "grip_end": 0.0388
+            }
+          ],
+          "images": {
+            "front": "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s3_place_front.png",
+            "wrist": "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s3_place_wrist.png"
+          }
+        }
+      ],
+      "success": false,
+      "success_stage": null,
+      "steps": 385,
+      "queries": 50,
+      "warmup_open": 5,
+      "wall": 70.3,
+      "timing": {
+        "pre": 9.26,
+        "infer": 46.12,
+        "post": 0.1,
+        "env": 13.5
+      },
+      "saved_images": [
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s0_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s0_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s1_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s1_place_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s2_pick_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s2_pick_wrist.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s3_place_front.png",
+        "/hy-tmp/eval_decomposed_ck5000/run/images/ep9_s3_place_wrist.png"
+      ]
+    }
+  ]
+}

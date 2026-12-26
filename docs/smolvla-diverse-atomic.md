@@ -88,13 +88,13 @@
 - 构建时重新计算了 `observation.state` 与 `action` 的统计量，并写入 `meta/stats.json`；
 - 构建期间只使用 CPU 数据读写；为腾出空间清理了旧 atomic / balanced 的 arrow 缓存（3.4G + 6.7G，数据集 parquet 保留，可自动重建）；新数据集 arrow 缓存约 12G；当前 `/hy-tmp` 剩余约 24G。
 
-## 下一步训练计划（等 GPU 空闲）
+## 训练执行（2026-12-25）
 
-- 建议以 `/hy-tmp/smol_min_ft5/checkpoints/015000/pretrained_model` 为初始化（与之前原子实验一致），在新 diverse 数据集上继续 fine-tune；
-- 起始配置：`steps=15000`（约 240K samples / 2.6 epoch）、`batch_size=16`、`save_freq=4500`、`seed=7`、`num_workers=4`，离线 HF，输出 `/hy-tmp/smol_atomic_diverse_ft1`；
+- 以 `/hy-tmp/smol_min_ft5/checkpoints/015000/pretrained_model` 为初始化，在新 diverse 数据集上 fine-tune；
+- 配置：`steps=15000`（约 240K samples / 2.62 epoch）、`batch_size=16`、`save_freq=5000`、`seed=7`、`num_workers=4`，离线 HF，输出 `/hy-tmp/smol_atomic_diverse_ft1`；
+- 训练耗时 6h12m51s，最终 loss ≈ 0.054–0.057；保存 ck5000 / ck10000 / ck15000；
 - 训练时必须设置 `HF_DATASETS_CACHE=/hy-tmp/hf_cache/datasets`；
-- 在真实环境上先用 `scripts/smolvla_decomposed_eval.py --episodes 0-9` 对比旧权重 4/10，重点看 pick cheese / pick butter 的阶段完成率；再做源轨迹重建原子评测检查原子段是否仍稳定；
-- 固定种子/多次重复，减少 flow matching 随机性对 A/B 的影响。
+- 真实环境评测使用 `scripts/smolvla_decomposed_eval.py --episodes 0-9`，并用 `--seed` 做多次重复。
 
 ## 评测结果（2026-12-26，真实 env `libero_10 task1 ep0–9`）
 
@@ -145,3 +145,55 @@
 - 对比旧原子拆解模型（4/10、3/10）和纯完整任务基线（6–7/10），新 diverse 数据带来的提升是真实且可重复的；
 - 剩余失败仍集中在 pick 阶段（尤其 ep7 黄油 pick、ep2 等）；place 阶段基本都能完成。
 - 归档：`docs/env_freeze/smolvla_diverse/eval_repeats/ck10000_seed{0,1,2}.json`。
+
+
+## 定向失败分析（2026-12-26，ck10000）
+
+对 4 次 ck10000 重复评测（orig + seeds 0/1/2）的失败模式做了阶段级排查，证据保存在 `docs/env_freeze/smolvla_diverse/failure_ep2_ep7/`（`initial_layouts.json` 为 ep0–9 初始物体位置，`sheet1.png` 为 ep7/ep2 初始与阶段结束图像；涉及物体 GT 位置只用于离线诊断，不进入策略或评测切换）。
+
+### 全局阶段统计（4 runs × 10 eps）
+
+- pick 阶段完成 **62/80（77.5%）**，18 次 timeout；
+- place 阶段完成 **76/80（95.0%）**，4 次 timeout；
+- 成功/失败集中在少数 episode：ep0=4/4、ep6=4/4；ep7=0/4、ep2=1/4；其余 ep 为 2–3/4。
+
+### ep7（0/4）
+
+- 初始布局正常：cheese `[0.0877, -0.2018, 0.4457]`，butter `[0.0515, 0.0681, 0.4455]`，basket `[0.0012, 0.2567, 0.4322]`，均在 ep0–9 正常范围内；
+- 4 次评测全部在 **stage0 `pick up the cream cheese box` 就 140 步 timeout**；
+- 失败轨迹收尾 eef 约 `[0.056~0.071, 0.343~0.363, 0.733~0.780]`，夹爪 `0.034 → 0.000~0.002`（完全合拢、空夹）；即策略把机械臂带到了篮筐上方/高处，而没有到达 cheese 所在 `y≈-0.20` 区域；
+- 后续 place 从失败的物理状态继续，往往也无法完成。属于 **pick 策略方向性漂移/模式失败**，不是 ep7 初始物体位置极端或夹爪没闭合。
+
+### ep2（1/4）
+
+- 初始布局：cheese `[0.1116, -0.1990, 0.4457]`，butter `[0.0260, 0.0745, 0.4455]`，basket `[-0.0050, 0.2528, 0.4322]`；其中 butter 的 x=0.0260 位于 ep0–9 butter x 范围 `[0.0260, 0.0716]` 的边界；
+- 4 次评测中 cheese 的 pick/place 都稳定完成；3/4 在 **stage2 `pick up the butter` timeout**（seed1 成功，用了 118 步）；
+- 失败收尾 eef 在 `[0.05~0.063, 0.13~0.28, 0.62~0.75]` 或靠近篮筐一侧，夹爪 `0.039 → 0.001~0.009`（已闭合但没夹到物体）；随后 place 阶段仍然能走完 open_frames，但 butter 不在篮筐里，最终 `env.check_success()` 失败；
+- 说明 **从篮筐上方状态切换到 pick butter 时存在脆弱性**，可能与物体靠近左侧边界以及 handoff 状态有关；place 本身不是主因。
+
+### 结论与候选修复方向
+
+1. 剩余失败几乎全部是 **pick 失败**（空夹/走错区域），尤其 ep7 stage0 的 cheese pick 和 ep2 stage2 的 butter pick；
+2. 直接继续原混合数据训练不会解决（ck15000 已证明回落）；
+3. 定向候选：给 atomic pick 数据补充任务初始状态/边缘布局（如 butter 左边界）、以及从篮筐上方 handoff 开始的 pick 状态；或者用 ck10000 + task1 高占比小步数微调并每一步监控；执行侧可评估失败检测+重试/DeepSeek 视觉校验（需保持 GT-free）；
+4. ep7 的失败不是布局 OOD 能解释的，需优先检查 pick 策略视觉定位/指令条件是否被篮筐区域吸引（或训练数据中类似首步漂移样本不足）。
+
+## 阿里云盘备份（2026-12-26）
+
+远端目录：`/Private_Cloud/AI_Robot/`（阿里云盘，`gpushare-cli ali up`；已有旧的 `libero_datasets_20261224.tar` 含 `libero` + `smol-libero`，本次不重复上传）。
+
+本次新增两个归档：
+
+| 归档 | 内容 |
+|---|---|
+| `smolvla_diverse_20261226.tar`（18G） | `data/HuggingFaceVLA/smol-libero-atomic-diverse`；`smol_atomic_diverse_ft1`（ck5000/10000/15000）；`eval_diverse_*`；`diag_ep2_ep7`；`logs`；`AI_Robot_da69130.bundle` |
+| `smolvla_old_atomic_balanced_20261226.tar`（约 23G） | `smol-libero-atomic`、`smol-libero-atomic-balanced` 数据集；`smol_min_ft5`、`smol_multi_ft2`、`smol_atomic_ft1`、`smol_atomic_balanced_ft1`；旧评测结果和日志 |
+
+备份已完成（2026-12-26 09:02）：两个归档均上传成功，远端 `ali ls` 校验存在，本地 tar 已删除；状态/日志：`/hy-tmp/logs/backup_20261226.status`、`/hy-tmp/logs/backup_20261226.log`。流程为逐个 tar 打包→上传→用 `ali ls` 校验远端存在→删除本地 tar，再处理下一个。清单副本见 `docs/env_freeze/smolvla_diverse/BACKUP_README_20261226.txt`。
+
+恢复示例：
+
+```bash
+tar xf smolvla_diverse_20261226.tar -C /hy-tmp
+git clone /path/to/AI_Robot_da69130.bundle AI_Robot
+```

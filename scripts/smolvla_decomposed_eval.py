@@ -146,6 +146,13 @@ def _grip_width(obs: dict) -> float:
     return float(np.mean(np.abs(q))) if q.size else 0.0
 
 
+def _seed_rng(seed: int) -> None:
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+
+
 def run_episode(
     policy, pre, post, b, flip, nact, max_steps, warmup_open,
     decomposer: AtomicDecomposer, args, ep: int,
@@ -391,14 +398,14 @@ def main():
     ap.add_argument("--save-images", action="store_true")
     ap.add_argument("--seed", type=int, default=None,
                     help="optional RNG seed for reproducible SmolVLA flow sampling")
+    ap.add_argument("--seed-per-episode", action="store_true",
+                    help="derive deterministic per-episode RNG seed as seed*100000+ep "
+                         "(makes results independent of worker sharding)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
     if args.seed is not None:
-        random.seed(args.seed)
-        np.random.seed(args.seed)
-        torch.manual_seed(args.seed)
-        torch.cuda.manual_seed_all(args.seed)
+        _seed_rng(args.seed)
         print(f"[seed] {args.seed}", flush=True)
 
     episodes = parse_int_spec(args.episodes, 1)
@@ -447,6 +454,10 @@ def main():
                       on_demand_render=True)
     try:
         for ep in episodes:
+            if args.seed is not None and args.seed_per_episode:
+                ep_seed = int(args.seed) * 100000 + int(ep)
+                _seed_rng(ep_seed)
+                print(f"[seed] ep={ep} seed={ep_seed}", flush=True)
             try:
                 r = run_episode(
                     policy, pre, post, b, args.flip, args.nact, args.max_steps,

@@ -1,0 +1,246 @@
+{
+  "prefix": "smolvla_diverse_base_20261227",
+  "created": "2026-12-27 09:41:36",
+  "remote_dir": "/Private_Cloud/AI_Robot/",
+  "components": {
+    "dataset_20261226": {
+      "parts": [
+        {
+          "name": "smolvla_diverse_base_20261226_dataset.tar.part-000",
+          "bytes": 1073741824,
+          "sha256": "10a59a4f389c427ecc9fa34ed5afbf2f069b1a55f2449819e95b61928395834d"
+        },
+        {
+          "name": "smolvla_diverse_base_20261226_dataset.tar.part-001",
+          "bytes": 1073741824,
+          "sha256": "6151fbecd2721dce1944c41e0cdfc128397ae3ecd6b7be366bde9358d04f343c"
+        },
+        {
+          "name": "smolvla_diverse_base_20261226_dataset.tar.part-002",
+          "bytes": 1073741824,
+          "sha256": "8ab5667cca47583ad5aa81f8303504622a998a8577173cf8be39dc14af05f021"
+        },
+        {
+          "name": "smolvla_diverse_base_20261226_dataset.tar.part-003",
+          "bytes": 1073741824,
+          "sha256": "313ce86e1ce0d42e0028a29ba252e9d46b8a393a08e31911614ffb089eec1b22"
+        },
+        {
+          "name": "smolvla_diverse_base_20261226_dataset.tar.part-004",
+          "bytes": 1073741824,
+          "sha256": "9df11d4fef65819922f8a98c13235a6f77cf53e713b1e057c1a06f5e521a448d"
+        },
+        {
+          "name": "smolvla_diverse_base_20261226_dataset.tar.part-005",
+          "bytes": 1073741824,
+          "sha256": "e1b060f3f642d86f16d36889a2769a537c4887913305f3e97af6da6372a168dd"
+        },
+        {
+          "name": "smolvla_diverse_base_20261226_dataset.tar.part-006",
+          "bytes": 1073741824,
+          "sha256": "675c02ce9e2865fa4b38e6c9948084bdf2d4feb279eb9510aef5103ab5f8acaa"
+        },
+        {
+          "name": "smolvla_diverse_base_20261226_dataset.tar.part-007",
+          "bytes": 1073741824,
+          "sha256": "a76ada38dd3d420e7b80652179da4d5c2cde2f6d48e27f5ccb8906dfdf471eee"
+        },
+        {
+          "name": "smolvla_diverse_base_20261226_dataset.tar.part-008",
+          "bytes": 1073741824,
+          "sha256": "e8c7576bec62ef647a9df6bd385b0da74bc2261bdec438d1ae3c936135187716"
+        },
+        {
+          "name": "smolvla_diverse_base_20261226_dataset.tar.part-009",
+          "bytes": 1073741824,
+          "sha256": "a4dfa086bfb471f2432d9bcb5b6be4b241f51bb6b408e6f4945d63706d2a5532"
+        },
+        {
+          "name": "smolvla_diverse_base_20261226_dataset.tar.part-010",
+          "bytes": 1073741824,
+          "sha256": "9cf1f3ca15e767cbbcad15244fc559bbd72deea8d7e145a59ebf1ee4c64dca7a"
+        },
+        {
+          "name": "smolvla_diverse_base_20261226_dataset.tar.part-011",
+          "bytes": 855515136,
+          "sha256": "ab7633b84a0ef2a2d7376bfdfd1e7253e452a0b314422b94ac4b86a0ca164f99"
+        }
+      ],
+      "total_bytes": 12666675200,
+      "source": "smolvla_diverse_base_20261226_dataset.tar",
+      "status": "already uploaded 2026-12-26; remote presence verified 2026-12-27"
+    },
+    "models_20261226": {
+      "parts": [
+        {
+          "name": "smolvla_diverse_base_20261226_models.tar.part-000",
+          "bytes": 1073741824,
+          "sha256": "ccd9524d63c63554a02aee48fa547209ccb6342246710ff6e0da188523d33dab"
+        },
+        {
+          "name": "smolvla_diverse_base_20261226_models.tar.part-001",
+          "bytes": 149231616,
+          "sha256": "276a6cdae83a0d86889f5a84057726d9d0306b47dcef3ce82888d85244dbfb7c"
+        }
+      ],
+      "total_bytes": 1222973440,
+      "source": "smolvla_diverse_base_20261226_models.tar",
+      "status": "already uploaded 2026-12-26; remote presence verified 2026-12-27"
+    },
+    "snapshot_20261226": {
+      "parts": [
+        {
+          "name": "smolvla_diverse_base_20261226_snapshot.tar.part-000",
+          "bytes": 550236160,
+          "sha256": "470dd664749cfdb1c58d44fa3cdd594512ecbfbfbd26ba94498e798bbca63d74"
+        }
+      ],
+      "total_bytes": 550236160,
+      "source": "smolvla_diverse_base_20261226_snapshot.tar",
+      "status": "already uploaded 2026-12-26; remote presence verified 2026-12-27"
+    },
+    "checkpoints_20261227": {
+      "description": "smol_atomic_diverse_ft1_base (all 9 checkpoints 002000..018000) + eval_diverse_base + logs",
+      "parts": [
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-000",
+          "bytes": 1073741824,
+          "sha256": "5a376d12057884782ed259850f56bce4b9228c572b407114a6e206f00919b08f"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-001",
+          "bytes": 1073741824,
+          "sha256": "878be3b597109e2aea1b19fd62304d1074351564794efbf1ad56f283de2aaf93"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-002",
+          "bytes": 1073741824,
+          "sha256": "2cf227e87380a1ce4afc942d81e88e896cb461ab2280209b18a35d88b0f5c670"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-003",
+          "bytes": 1073741824,
+          "sha256": "d01b56227c0802cb33095287f03ab93e07bc8d81a56fc353668e03f326a07373"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-004",
+          "bytes": 1073741824,
+          "sha256": "170af9312c9d69f7b42387ffee54bc871a07078e75590449741a5c7b2c4587f9"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-005",
+          "bytes": 1073741824,
+          "sha256": "b5a0b9e5ccb9edb4abfec71afbfde6ab8429b94106f1888858edaacd80da7a57"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-006",
+          "bytes": 1073741824,
+          "sha256": "918f868ad7d7b6fb56aa595525c5a5d40a9ba8e610a5249d92cc7b159635861d"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-007",
+          "bytes": 1073741824,
+          "sha256": "1ececbe6d7f8296ff91790b47d56e7238f4bb715d94a24f32b007770db64836e"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-008",
+          "bytes": 1073741824,
+          "sha256": "e16ff0ff8913255e286f76fc417f28097163c212df85a79fda39a8c8e72ea381"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-009",
+          "bytes": 1073741824,
+          "sha256": "8b2558806e03d9ad9a014d38b8eea0bc91a88a4dda44d947c97e1c84a56ab725"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-010",
+          "bytes": 1073741824,
+          "sha256": "1b3ecad19b26e61736640252d6f42e0079b2d21e0c87bcd83bce1b3018aff4fa"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-011",
+          "bytes": 1073741824,
+          "sha256": "5a60f10aa4ff52ef1edfe0bf55a46607a4807a4d435da0ea30a9cf28dc9527b6"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-012",
+          "bytes": 1073741824,
+          "sha256": "547472594fdc042f9016ad26f1185ce4710e2426e71c9ea705444abbde6792d0"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-013",
+          "bytes": 1073741824,
+          "sha256": "76f940a44d56e4ba1243b2a82fdcc0aa765bcf65c0764f214a7611e01167d322"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-014",
+          "bytes": 1073741824,
+          "sha256": "73858b443c9f4164cbf404149dadd6017b5bc1510f16187d52d4cfbfb5418e7b"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-015",
+          "bytes": 1073741824,
+          "sha256": "fe1c22c050b7aa79f90978cfdc7434fbcf3048dc5f089b1dc8cf0729682ad06b"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_checkpoints.tar.part-016",
+          "bytes": 59283456,
+          "sha256": "0c7931ee02d4d2f926b89d631aea95ece5beda4a2b28297e2ac6d526f30b30b1"
+        }
+      ],
+      "total_bytes": 17239152640,
+      "part_count": 17
+    },
+    "env_20261227": {
+      "description": ".venv-smol + .venv-libero + third_party/LIBERO + assets + env_aux",
+      "parts": [
+        {
+          "name": "smolvla_diverse_base_20261227_env.tar.gz.part-000",
+          "bytes": 1073741824,
+          "sha256": "6588bd98a8ed5a98a81d3fc711efd36c8c6847ca0a26d05170694f117bf67e5a"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_env.tar.gz.part-001",
+          "bytes": 1073741824,
+          "sha256": "f024cc9dcb7d27b517947aae42914068fb9e640f6be45ac8b3d319398b090f7d"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_env.tar.gz.part-002",
+          "bytes": 1073741824,
+          "sha256": "a111350998bdb20f7cc8b10f63a1a3efbf5fc21915bbc9ce8c1803b0cffa603e"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_env.tar.gz.part-003",
+          "bytes": 1073741824,
+          "sha256": "e4c41aac9c1470ef7964e18c30c95235fbb1584b3ceeb13c33168ffa76c9e64a"
+        },
+        {
+          "name": "smolvla_diverse_base_20261227_env.tar.gz.part-004",
+          "bytes": 363586498,
+          "sha256": "875c6b76d0045ff3c9827ae488363967fb6f6ed2e26639fe4f0db7724d9fe64e"
+        }
+      ],
+      "total_bytes": 4658553794,
+      "part_count": 5
+    },
+    "snapshot_20261227": {
+      "description": "current AI_Robot working tree + git bundle + git diff/status",
+      "parts": [
+        {
+          "name": "smolvla_diverse_base_20261227_snapshot.tar.gz",
+          "bytes": 29476773,
+          "sha256": "b25325507efc3ce7cafe7fa0175db239ff21cf6a0193f4a06801cfff60bafc80"
+        }
+      ],
+      "total_bytes": 29476773,
+      "part_count": 1
+    }
+  },
+  "notes": [
+    "dataset: /hy-tmp/data/HuggingFaceVLA/smol-libero-atomic-diverse (12,666,675,200 bytes tar)",
+    "models: /hy-tmp/models (smolvla_libero + smolvlm2-500m-instruct)",
+    "checkpoints: all 9 checkpoints of smol_atomic_diverse_ft1_base (002000..018000), eval_diverse_base and logs",
+    "env: full .venv-smol/.venv-libero/third_party/LIBERO/assets plus env_extras/openvla-oft/config/version metadata",
+    "Previously documented old archives (smolvla_diverse_20261226.tar, smolvla_old_atomic_balanced_20261226.tar, AI_Robot_venv_libero_20261222.tar.gz, oft-object.tar, oft-spatial.tar) were not present in the remote listing on 2026-12-27."
+  ]
+}

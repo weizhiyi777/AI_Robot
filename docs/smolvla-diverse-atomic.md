@@ -180,6 +180,8 @@
 
 ## 阿里云盘备份（2026-12-26）
 
+> **2026-12-27 核查更新**：下面提到的两个 20261226 归档、`AI_Robot_venv_libero_20261222.tar.gz`、`oft-object.tar`、`oft-spatial.tar` 在当前 `/Private_Cloud/AI_Robot/` 列表中已不存在；旧 ck10000 / `smol_min_ft5` 权重因此无法从当前云盘恢复（仓库仅保留旧评测 JSON/诊断）。本地相关旧权重目录也已清理。
+
 远端目录：`/Private_Cloud/AI_Robot/`（阿里云盘，`gpushare-cli ali up`；已有旧的 `libero_datasets_20261224.tar` 含 `libero` + `smol-libero`，本次不重复上传）。
 
 本次新增两个归档：
@@ -197,3 +199,19 @@
 tar xf smolvla_diverse_20261226.tar -C /hy-tmp
 git clone /path/to/AI_Robot_da69130.bundle AI_Robot
 ```
+
+## 阿里云盘备份（2026-12-27，当前 base-init 轮次）
+
+远端目录 `/Private_Cloud/AI_Robot/`，新前缀 `smolvla_diverse_base_20261227_`。每个分片上传后立即下载回做 SHA256 校验，校验通过后才删除本地分片。
+
+| 组件 | 远端文件 | 分片 | 大小 | 内容 |
+|---|---|---:|---:|---|
+| checkpoints | `smolvla_diverse_base_20261227_checkpoints.tar.part-*` | 17 | 17,239,152,640 B | `/hy-tmp/smol_atomic_diverse_ft1_base/` 全部 9 个 checkpoint（002000–018000，含 `pretrained_model` + `training_state`）、`/hy-tmp/eval_diverse_base/`、`/hy-tmp/logs/` |
+| env | `smolvla_diverse_base_20261227_env.tar.gz.part-*` | 5 | 4,658,553,794 B | 完整 `.venv-smol`、`.venv-libero`、`third_party/LIBERO`、`assets`，以及 `env_aux/`（env_extras、openvla-oft、libero-config、pip freeze、versions） |
+| snapshot | `smolvla_diverse_base_20261227_snapshot.tar.gz` | 1 | 29,476,773 B | 当前工作树 `repo_current.tar`、`AI_Robot_current_smolvla_diverse_base_20261227.bundle`、git diff/status |
+
+同时上传 `smolvla_diverse_base_20261227_manifest.json`、`..._SHA256SUMS.txt`、`..._BACKUP_README.txt`、`..._backup.log`。清单/校验/恢复说明仓库副本：`docs/env_freeze/smolvla_diverse/BACKUP_README_20261227.txt`、`BACKUP_MANIFEST_20261227.json`、`BACKUP_SHA256SUMS_20261227.txt`。
+
+- **数据与初始化模型**已由 20261226 备份覆盖并复核仍在远端：`smolvla_diverse_base_20261226_dataset.tar.part-000..011`（`smol-libero-atomic-diverse`，12,666,675,200 B）、`..._models.tar.part-000..001`（`/hy-tmp/models`，1,222,973,440 B）、`..._snapshot.tar.part-000`（550,236,160 B）。
+- **part-003 已修正（2026-12-27）**：checkpoints 的 part-003 首次上传曾截断为 310 MiB，重传文件曾被网盘命名为 `...(1).part-003`；现已删除残片并把完整文件重命名为标准 `smolvla_diverse_base_20261227_checkpoints.tar.part-003`（1,073,741,824 B，SHA256 `d01b56227c0802cb33095287f03ab93e07bc8d81a56fc353668e03f326a07373` 复核一致）。远端 17 个分片现均为标准命名，按 `part-000..016` 顺序拼接即可。
+- 恢复命令见 `BACKUP_README_20261227.txt`（checkpoints 解压到 `/hy-tmp`；env 解压到 `/root/Code/AI_Robot` 后把 `env_aux/*` 拷回 `/hy-tmp` 与 `~/.libero`；dataset 解压到 `/hy-tmp/data/HuggingFaceVLA`；models 解压到 `/hy-tmp`）。
